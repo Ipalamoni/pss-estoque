@@ -145,6 +145,11 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
   const fora = prods.filter((p) => !p.programacao_id && diaLocal(p.data_hora) === dia);
   const atraso = engenharia ? dados.programacoes.filter((p) => aberta(p) && p.data < hojeISO()) : [];
   const pend = (p) => Math.max(Number(p.quantidade) - p.feito, 0);
+  const pas = useProdutosComerciais();
+  const nomePa = (id) => pas.find((x) => x.id === id)?.nome;
+  const temMarcas = (fichaId) => pas.some((x) => x.ativo && x.ficha_id === fichaId);
+  const semDestino = engenharia ? ativas.filter((p) => !p.produto_comercial_id && temMarcas(p.ficha_id)) : [];
+  const [destino, setDestino] = useState(null);
 
   const colExp = [
     { titulo: 'Dia', valor: (p) => data(p.data) }, { titulo: 'Código', valor: (p) => ficha(p.ficha_id)?.codigo },
@@ -166,6 +171,9 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
   return html`
     <${SeletorDia} dia=${dia} setDia=${setDia} />
     ${atraso.length > 0 && html`<${AvisoFinalizar} progs=${atraso} aoAbrir=${setDia} />`}
+    ${semDestino.length > 0 && html`<div class="avisos-linha" role="status"><div class="aviso-chip">
+      <${Icone} nome="produtos-comerciais" tam=${18} /><span>${pl(semDestino.length, 'lançamento sem marca definida', 'lançamentos sem marca definida')} (${rec(semDestino.reduce((s, p) => s + Number(p.quantidade), 0))})</span>
+      <button type="button" class="btn btn-destaque btn-peq" onClick=${() => setDestino(semDestino[0])}>Definir</button></div></div>`}
     <div class="cartoes">
       <${Cartao} titulo="Programado" valor=${rec(tProg)} sub=${pl(ativas.length, 'linha', 'linhas')} />
       <${Cartao} titulo="Pesado" valor=${rec(tFeito)} sub=${tProg ? `${num((tFeito / tProg) * 100, 0)}% do programado` : '–'} cor=${tProg && tFeito >= tProg ? '' : ''} />
@@ -174,7 +182,7 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
     </div>
     ${pesagem && html`<${EnviarMisturas} fluxo=${fluxo?.fluxo || []} />`}
     ${(pesagem || engenharia) && html`<${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${engenharia} pesagem=${pesagem} aoPesar=${setBaixa} />`}
-    ${engenharia && html`<${ProgramarRapido} dia=${dia} aoAlterar=${(f) => setEditar({ data: dia, ficha_id: f || null, alterar: true })} />`}
+    ${engenharia && html`<${ProgramarRapido} dia=${dia} aoAlterar=${(f, pa) => setEditar({ data: dia, ficha_id: f || null, produto_comercial_id: pa || null, alterar: true })} />`}
     <div class="titulo-com-acao">
       <h3>Receitas programadas</h3>
       <div class="exportar">
@@ -188,6 +196,8 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
         { chave: 'r', titulo: 'Receita', valor: (p) => ficha(p.ficha_id)?.nome, render: (p) => html`<b>${ficha(p.ficha_id)?.codigo} · ${ficha(p.ficha_id)?.nome}</b>
           ${p.itens_alterados && html` <${Etiqueta} cor="laranja" titulo=${textoAlteracao(p, dados)}>receita alterada</${Etiqueta}>`}
           ${p.observacao && html`<br /><small>${p.observacao}</small>`}` },
+        { chave: 'destino', titulo: 'Destino (marca)', valor: (p) => nomePa(p.produto_comercial_id) || 'a definir',
+          render: (p) => (p.produto_comercial_id ? nomePa(p.produto_comercial_id) || '–' : html`<${Etiqueta} cor="laranja">a definir</${Etiqueta}>`) },
         { chave: 'mac', titulo: 'Masseira', valor: (p) => dados.mapa.maceira.get(p.maceira_id)?.nome || '', render: (p) => html`${dados.mapa.maceira.get(p.maceira_id)?.nome || html`<small class="texto-cinza">sem masseira</small>`}` },
         { chave: 'padeiro', titulo: 'Padeiro', valor: (p) => dados.mapa.operador.get(p.operador_id)?.nome || '', render: (p) => dados.mapa.operador.get(p.operador_id)?.nome || '–' },
         { chave: 'quantidade', titulo: 'Programado', num: true, valor: (p) => Number(p.quantidade), render: (p) => num(p.quantidade, 3) },
@@ -198,7 +208,8 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
         { chave: 'acao', titulo: '', ordenar: false, render: (p) => aberta(p) && html`<span class="acoes-linha" onClick=${(e) => e.stopPropagation()}>
           ${pesagem && html`<button class="btn btn-pri btn-peq" onClick=${() => setBaixa(p)}>Pesar</button>`}
           ${engenharia && (p.feito > 0 || p.data < hojeISO()) && html`<button class="btn btn-destaque btn-peq" onClick=${() => setFinalizar(p)}>Finalizar</button>`}
-          ${engenharia && html`<button class="btn btn-sec btn-peq" onClick=${() => setEditar(p)}>Editar</button>`}</span>` },
+          ${engenharia && html`<button class="btn btn-sec btn-peq" onClick=${() => setEditar(p)}>Editar</button>`}
+          ${engenharia && temMarcas(p.ficha_id) && html`<button class="btn btn-sec btn-peq" onClick=${() => setDestino(p)}>${p.produto_comercial_id ? 'Trocar destino' : 'Definir destino'}</button>`}</span>` },
       ]} />
     ${fora.length > 0 && html`<h3>Produções fora da programação</h3>
       <${Tabela} id="producao.programacaodia-2" linhas=${fora} colunas=${[
@@ -209,39 +220,94 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
       ]} />`}
     ${editar && html`<${ModalProgramar} pg=${editar.id ? editar : null} inicial=${editar} feito=${editar.id ? feito(editar) : 0} aoFechar=${() => setEditar(null)} />`}
     ${baixa && html`<${ModalBaixa} pg=${baixa} feito=${feito(baixa)} aoFechar=${() => setBaixa(null)} />`}
+    ${destino && html`<${DefinirDestino} pg=${destino} pas=${pas} aoFechar=${() => setDestino(null)} />`}
     ${finalizar && html`<${ModalFinalizar} pg=${finalizar} feito=${feito(finalizar)} prods=${prods.filter((x) => x.programacao_id === finalizar.id)} aoFechar=${() => setFinalizar(null)} />`}
     ${abertaDet && html`<${DetalheProgramacao} pg=${abertaDet} prods=${prods.filter((x) => x.programacao_id === abertaDet.id)} feito=${feito(abertaDet)}
       engenharia=${engenharia} pesagem=${pesagem} aoFechar=${() => setAberta(null)} aoFinalizar=${() => { setFinalizar(abertaDet); setAberta(null); }}
       aoBaixa=${() => { setBaixa(abertaDet); setAberta(null); }} aoEditar=${() => { setEditar(abertaDet); setAberta(null); }} />`}`;
 }
 
-// Lembrete da engenharia: produções de dias anteriores ainda não finalizadas
-// Programar rápido: só o código (ou nome) da receita e a quantidade
+// v2.29: PRODUTOS COMERCIAIS (PA) para programar pela marca. Quem não vê o cadastro programa só pela massa (PI).
+function useProdutosComerciais() {
+  const { api, dados, podeFazer } = useApp();
+  const [l, setL] = useState([]);
+  useEffect(() => {
+    if (!podeFazer('produto_comercial_ver')) return undefined;
+    let vivo = true;
+    api.listar('produtos_comerciais').then((r) => { if (vivo) setL(r); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [dados.carregadoEm]);
+  return l;
+}
+// estimativa de pacotes: massa em kg × 1000 ÷ peso do pacote (g)
+function pacotesEstimados(ficha, pa, receitas) {
+  if (!ficha || !pa || !pa.peso_pacote_g || !ficha.rendimento_qtd || !/^kg$/i.test(ficha.rendimento_unidade || '')) return null;
+  return Math.floor((Number(ficha.rendimento_qtd) * 1000 * receitas) / Number(pa.peso_pacote_g));
+}
+// lista única para escolher: as MASSAS (PI, marca a definir) e os PRODUTOS COMERCIAIS (PA, marca certa)
+function opcoesProgramar(dados, pas) {
+  const fichas = dados.fichas.filter((f) => f.ativo);
+  return [
+    ...fichas.map((f) => ({ id: 'f' + f.id, ficha_id: f.id, pa: null, rot: `${f.codigo} · ${f.nome}`, det: 'Massa (PI) · marca a definir' })),
+    ...pas.filter((p) => p.ativo && p.ficha_id && dados.mapa.ficha.get(p.ficha_id)?.ativo)
+      .map((p) => ({ id: 'p' + p.id, ficha_id: p.ficha_id, pa: p.id, rot: `${p.codigo} · ${p.nome}`, det: `Produto (PA) · massa: ${dados.mapa.ficha.get(p.ficha_id)?.nome}` })),
+  ];
+}
+// Programar rápido: o código (ou nome) da massa OU do produto comercial e a quantidade
 function ProgramarRapido({ dia, aoAlterar }) {
   const { dados, recarregar, api } = useApp();
-  const [fichaId, setFichaId] = useState(null);
+  const pas = useProdutosComerciais();
+  const [escolha, setEscolha] = useState(null);
   const [q, setQ] = useState('');
   const [ocupado, executar] = useAcao();
-  const fichas = dados.fichas.filter((f) => f.ativo);
+  const opcoes = opcoesProgramar(dados, pas);
+  const op = opcoes.find((o) => o.id === escolha);
+  const fichaId = op?.ficha_id || null;
   const [chave, setChave] = useState(0);
   async function adicionar() {
-    if (!fichaId) return avisar('Escolha a receita (digite o código, ex.: R001).', 'erro');
+    if (!op) return avisar('Escolha a massa ou o produto (digite o código, ex.: R001).', 'erro');
     if (!(n(q) > 0)) return avisar('Informe quantas receitas.', 'erro');
     const f = dados.mapa.ficha.get(fichaId);
+    const pa = pas.find((x) => x.id === op.pa);
     const r = await executar(() => api.rpc('salvar_programacao', { p: { data: dia, ficha_id: fichaId, quantidade: n(q) } }),
-      `Programado: ${rec(n(q))} de ${f.nome} para ${data(dia)}.`);
-    if (r) { setFichaId(null); setQ(''); setChave((k) => k + 1); await recarregar(); }
+      `Programado: ${rec(n(q))} de ${f.nome}${pa ? ` → ${pa.nome}` : ' (marca a definir)'} para ${data(dia)}.`);
+    if (r && op.pa) await executar(() => api.rpc('definir_destino_programacao', { p_id: r, p_produto: op.pa }));
+    if (r) { setEscolha(null); setQ(''); setChave((k) => k + 1); await recarregar(); }
   }
   return html`<section class="painel programar">
     <div class="programar-linha" onKeyDown=${(e) => { if (e.key === 'Enter' && fichaId && n(q) > 0) adicionar(); }}>
       <b class="programar-rotulo">Programar para ${data(dia)}</b>
-      <div class="programar-ficha"><${Escolher} key=${chave} itens=${fichas} valor=${fichaId} aoMudar=${setFichaId} placeholder="Código ou nome da receita (ex.: R001)"
-        rotuloDe=${(f) => `${f.codigo} · ${f.nome}`} detalheDe=${(f) => f.produto_final || ''} /></div>
+      <div class="programar-ficha"><${Escolher} key=${chave} itens=${opcoes} valor=${escolha} aoMudar=${setEscolha} placeholder="Código ou nome da massa ou do produto (ex.: R001)"
+        rotuloDe=${(o) => o.rot} detalheDe=${(o) => o.det} /></div>
       <div class="programar-qtd"><${Numero} valor=${q} aoMudar=${setQ} placeholder="Receitas" /></div>
       <button class="btn btn-pri" disabled=${ocupado} onClick=${adicionar}><${Icone} nome="mais" tam=${16} /> Programar</button>
-      <button class="btn btn-sec" onClick=${() => aoAlterar(fichaId)} title="Programar com outra farinha, outro melhorador…">Com alteração da receita…</button>
+      <button class="btn btn-sec" onClick=${() => aoAlterar(fichaId, op?.pa || null)} title="Programar com outra farinha, outro melhorador…">Com alteração da receita…</button>
     </div>
   </section>`;
+}
+
+// v2.29: DESTINO (marca) de uma programação: pode ser definido ou trocado a qualquer momento (não mexe na pesagem
+// nem na masseira: a massa é a mesma). Gestor da produção, engenharia e administrador.
+function DefinirDestino({ pg, pas, aoFechar }) {
+  const { dados, api, recarregar } = useApp();
+  const [pa, setPa] = useState(pg.produto_comercial_id || '');
+  const [ocupado, executar] = useAcao();
+  const f = dados.mapa.ficha.get(pg.ficha_id);
+  const opcoes = pas.filter((x) => x.ficha_id === pg.ficha_id && (x.ativo || x.id === pa));
+  const paSel = pas.find((x) => x.id === pa);
+  const est = pacotesEstimados(f, paSel, Number(pg.quantidade));
+  async function ok() {
+    if (await executar(() => api.rpc('definir_destino_programacao', { p_id: pg.id, p_produto: pa || null }), pa ? 'Destino definido.' : 'Destino voltou para "a definir".')) { await recarregar(); aoFechar(); }
+  }
+  return html`<${Modal} titulo=${`Destino · ${f?.nome}`} aoFechar=${aoFechar}
+    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button><button class="btn btn-pri" disabled=${ocupado} onClick=${ok}>Salvar destino</button>`}>
+    <p>${rec(Number(pg.quantidade))} de <b>${f?.nome}</b> em ${data(pg.data)}. A pesagem e a masseira não mudam: muda só a marca em que esta massa vai ser embalada.</p>
+    <div class="chips grandes">
+      <button type="button" class=${'chip' + (!pa ? ' ativo' : '')} aria-pressed=${!pa} onClick=${() => setPa('')}>A definir</button>
+      ${opcoes.map((x) => html`<button type="button" class=${'chip' + (pa === x.id ? ' ativo' : '')} aria-pressed=${pa === x.id} onClick=${() => setPa(x.id)}>${x.nome}</button>`)}
+    </div>
+    ${est !== null && html`<p class="nota">≈ ${num(est, 0)} pacotes de ${num(paSel.peso_pacote_g, 0)} g.</p>`}
+  </${Modal}>`;
 }
 
 // Criar / editar uma programação (com ou sem alteração de ingredientes)
@@ -255,6 +321,11 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
   const [alterar, setAlterar] = useState(!!(pg?.itens_alterados || inicial.alterar));
   const [mac, setMac] = useState(pg ? pg.maceira_id || '' : inicial.maceira_id || '');
   const [op, setOp] = useState(pg?.operador_id || '');
+  const pas = useProdutosComerciais();
+  const [pa, setPa] = useState(pg?.produto_comercial_id || inicial.produto_comercial_id || '');
+  const pasDaMassa = pas.filter((x) => x.ficha_id === fichaId && (x.ativo || x.id === pa));
+  const paSel = pas.find((x) => x.id === pa);
+  const estimativa = pacotesEstimados(dados.mapa.ficha.get(fichaId), paSel, n(q) || 0);
   const daFicha = (id) => dados.fichaItens.filter((i) => i.ficha_id === id && mp.get(i.produto_id)?.categoria === 'materia_prima').map((i) => ({ k: Math.random(), produto_id: i.produto_id, quantidade: virg(i.quantidade), unidade: mp.get(i.produto_id)?.unidade_estoque }));
   const [linhas, setLinhas] = useState(() => (pg?.itens_alterados ? pg.itens_alterados.map((i) => ({ k: Math.random(), produto_id: i.produto_id, quantidade: virg(i.quantidade), unidade: i.unidade }))
     : inicial.ficha_id ? daFicha(inicial.ficha_id) : []));
@@ -270,6 +341,8 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
     if (alterar && !resumoAlt) return avisar('Você marcou "alterar a receita" mas não mudou nenhum ingrediente.', 'aviso');
     const r = await executar(() => api.rpc('salvar_programacao', { p: { id: pg?.id || null, data: dia, ficha_id: fichaId, quantidade: n(q), observacao: obs,
       itens: alterar ? prov.itens_alterados : [], ...(mac !== '' || pg ? { maceira_id: mac || null } : {}), operador_id: op || null } }), pg ? 'Programação atualizada.' : 'Programação criada.');
+    const id = pg?.id || r;
+    if (r && (pa || null) !== (pg?.produto_comercial_id || null)) await executar(() => api.rpc('definir_destino_programacao', { p_id: id, p_produto: pa || null }));
     if (r) { await recarregar(); aoFechar(); }
   }
   async function cancelar() {
@@ -288,8 +361,11 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
     ${travado && html`<div class="alerta">Já houve baixa de ${rec(feito)}: dá para aumentar a quantidade ou ajustar a observação. Para mudar o dia, programe o restante em outro dia.</div>`}
     <div class="grade">
       <${Campo} rotulo="Dia da produção" obrigatorio><input class="entrada" type="date" value=${dia} disabled=${travado} onChange=${(e) => setDia(e.target.value)} /></${Campo}>
-      <${Campo} rotulo="Receita" obrigatorio><${Escolher} itens=${dados.fichas.filter((f) => f.ativo)} valor=${fichaId} desabilitado=${travado}
-        aoMudar=${(id) => { setFichaId(id); setLinhas(daFicha(id)); }} rotuloDe=${(f) => `${f.codigo} · ${f.nome}`} detalheDe=${(f) => f.produto_final || ''} /></${Campo}>
+      <${Campo} rotulo="Massa (nome da produção)" obrigatorio><${Escolher} itens=${dados.fichas.filter((f) => f.ativo)} valor=${fichaId} desabilitado=${travado}
+        aoMudar=${(id) => { setFichaId(id); setLinhas(daFicha(id)); if (!pas.some((x) => x.id === pa && x.ficha_id === id)) setPa(''); }} rotuloDe=${(f) => `${f.codigo} · ${f.nome}`} detalheDe=${(f) => f.produto_final || ''} /></${Campo}>
+      <${Campo} rotulo="Destino (produto comercial / marca)" ajuda=${estimativa !== null ? `≈ ${num(estimativa, 0)} pacotes de ${num(paSel.peso_pacote_g, 0)} g` : 'Não sabe ainda? Deixe "a definir" e defina depois.'}>
+        <select class="entrada" value=${pa} disabled=${!fichaId} onChange=${(e) => setPa(e.target.value ? Number(e.target.value) : '')}>
+          <option value="">A definir</option>${pasDaMassa.map((x) => html`<option value=${x.id}>${x.codigo} · ${x.nome}</option>`)}</select></${Campo}>
       <${Campo} rotulo="Quantas receitas" obrigatorio ajuda=${travado ? `mínimo ${num(feito, 3)} (já feitas)` : ''}><${Numero} valor=${q} aoMudar=${setQ} /></${Campo}>
       <${Campo} rotulo="Masseira" ajuda=${pg ? '' : 'Vazio = o sistema sugere pela linha da receita.'}><select class="entrada" value=${mac} onChange=${(e) => setMac(e.target.value ? Number(e.target.value) : '')}>
         <option value="">${pg ? 'Sem masseira' : 'Sugerir automaticamente'}</option>${dados.maceiras.filter((m) => m.ativa).map((m) => html`<option value=${m.id}>${m.nome}</option>`)}</select></${Campo}>

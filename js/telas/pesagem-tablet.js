@@ -31,7 +31,7 @@ export function TelaPesagemTablet() {
 
   return html`<${Cabecalho} titulo="Pesagem" semVoltar semTrilha />
   <div class="pesagem-tablet">
-    <${AvisoPesagem} />
+    <${AvisoPesagem} comOperador=${(f) => pedir((op) => f(op))} />
     <div class="mac-topo">
       <div class="mac-quem"><div class="mac-operador vazio mac-info" role="note">
         <span class="mac-avatar"><${Icone} nome="chave" tam=${22} /></span>

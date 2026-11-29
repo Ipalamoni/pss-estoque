@@ -66,7 +66,7 @@ export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar }) {
       const mac = dados.mapa.maceira.get(p.maceira_id);
       return html`<li class=${'op-item' + (i === 0 ? ' primeiro' : '')} key=${p.id}>
         <span class="fila-pos" aria-label=${`${i + 1}º da pesagem`}>${i + 1}º</span>
-        <div class="op-info"><b>${ficha(p)?.nome}</b>
+        <div class="op-info"><b>${!engenharia && ficha(p)?.nome_base ? ficha(p).nome_base : ficha(p)?.nome}</b>   ${''/* v2.29: a balança vê o nome da BASE */}
           <small>${mac ? `${mac.nome} · ${p.prioridade ?? '–'}º na masseira` : 'sem masseira'} · falta pesar <b>${num(falta(p), falta(p) % 1 ? 1 : 0)}</b> ${falta(p) === 1 ? 'receita' : 'receitas'}</small></div>
         <div class="op-acoes">
           ${engenharia && html`<button class="btn-icone op-seta" title="Subir" aria-label=${`Subir ${ficha(p)?.nome}`} disabled=${ocupado || i === 0} onClick=${() => mover(i, -1)}>▲</button>
@@ -80,16 +80,18 @@ export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar }) {
 }
 
 // faixa de aviso da PESAGEM: só para quem é da pesagem; confirma com o próprio login
-export function AvisoPesagem() {
+// comOperador (v2.29): no tablet da balança, quem viu o aviso confirma com o nome e a senha de 6 números
+export function AvisoPesagem({ comOperador } = {}) {
   const { dados, api, recarregar, papeis } = useApp();
   const [ocupado, executar] = useAcao();
   const ehPesagem = (papeis || []).includes('pesagem');
   const avisos = avisosPendentes(dados, 'pesagem');
   useAlertaSonoro(ehPesagem ? avisos.length : 0);
   if (!ehPesagem || !avisos.length) return null;
-  async function entendi() {
+  async function entendi(op) {
     if (ocupado) return;
-    if (await executar(() => api.rpc('confirmar_avisos_pesagem', { p: { ids: avisos.map((a) => a.id) } }), 'Obrigado! Aviso confirmado.')) await recarregar(true);
+    if (await executar(() => api.rpc('confirmar_avisos_pesagem', { p: { ids: avisos.map((a) => a.id), ...(op ? { operador_id: op.id, pin: op.pin } : {}) } }),
+      op ? `Obrigado, ${op.nome.split(' ')[0]}! Aviso confirmado.` : 'Obrigado! Aviso confirmado.')) await recarregar(true);
   }
-  return html`<${FaixaAviso} avisos=${avisos} setor="pesagem" podeConfirmar=${true} aoEntendi=${entendi} />`;
+  return html`<${FaixaAviso} avisos=${avisos} setor="pesagem" podeConfirmar=${true} aoEntendi=${() => (comOperador ? comOperador(entendi) : entendi())} />`;
 }

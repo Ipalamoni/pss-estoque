@@ -60,7 +60,7 @@ function FormFicha({ ficha, itens, aoFechar, somenteLeitura, aoUsar }) {
   const mps = dados.produtos.filter((p) => p.categoria === 'materia_prima' && p.ativo);
   const embs = dados.produtos.filter((p) => p.categoria === 'embalagem' && p.ativo);
   const ehEmb = (id) => dados.mapa.produto.get(id)?.categoria === 'embalagem';
-  const [f, setF] = useState({ codigo: ficha.codigo || '', nome: ficha.nome || '', produto_final: ficha.produto_final || '', rendimento: ficha.rendimento || '',
+  const [f, setF] = useState({ codigo: ficha.codigo || '', nome: ficha.nome || '', nome_base: ficha.nome_base || '', produto_final: ficha.produto_final || '', rendimento: ficha.rendimento || '',
     rendimento_qtd: ficha.rendimento_qtd ? String(Number(ficha.rendimento_qtd)).replace('.', ',') : '', rendimento_unidade: ficha.rendimento_unidade || 'pacotes',
     observacao: ficha.observacao || '', ativo: ficha.ativo !== false, linha_id: ficha.linha_id || null,
     tempo_batelada_min: ficha.tempo_batelada_min ? String(ficha.tempo_batelada_min) : '',
@@ -109,8 +109,10 @@ function FormFicha({ ficha, itens, aoFechar, somenteLeitura, aoUsar }) {
       <${Campo} rotulo="Código da receita" ajuda=${ficha.id ? '' : 'Deixe vazio para gerar automático (R001, R002…).'}>
         <input class="entrada" value=${f.codigo} placeholder=${ficha.id ? '' : 'automático'} onInput=${set('codigo')} /></${Campo}>
       <${Campo} rotulo="Nome da produção (a massa: aparece na programação, pesagem e masseiras)" obrigatorio classe="larga"><input class="entrada" value=${f.nome} onInput=${set('nome')} /></${Campo}>
+      <${Campo} rotulo="Nome da base (os pós que a balança pesa: 1 base por batelada)" classe="larga" ajuda=${`Ex.: Base do pão de forma tradicional. Vazio = "Base – ${f.nome || 'nome da massa'}".`}>
+        <input class="entrada" maxlength="120" value=${f.nome_base} onInput=${set('nome_base')} placeholder="Base do …" /></${Campo}>
       <${Campo} rotulo="Produto final"><input class="entrada" value=${f.produto_final} onInput=${set('produto_final')} /></${Campo}>
-      <${Campo} rotulo="Rende por receita" ajuda="Quanto 1 receita produz. Usado na previsão de produção.">
+      <${Campo} rotulo="Rende por receita (batelada)" ajuda="Quanto 1 batelada produz. Em kg de massa, o sistema calcula os pacotes de cada produto comercial pelo peso do pacote.">
         <div class="linha-campo"><input class="entrada" inputmode="decimal" placeholder="ex.: 180" value=${f.rendimento_qtd} onInput=${set('rendimento_qtd')} />
           <input class="entrada" list="unidades-rendimento" placeholder="pacotes" value=${f.rendimento_unidade} onInput=${set('rendimento_unidade')} />
           <datalist id="unidades-rendimento"><option value="pacotes" /><option value="unidades" /><option value="pães" /><option value="kg" /><option value="caixas" /></datalist></div></${Campo}>

@@ -35,7 +35,15 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   (aba Operadores): onde trabalha + "Redefinir senha" (a pessoa digita 2×; ninguém vê a senha). Atualização: confere
   versão nova a cada 30 min e aplica sozinha em momento seguro (quiosque 20 s parado; demais 10 min); recarrega se o
   CSS não carregar. Testado na demonstração (13 perfis, quiosque masseira e balança, base avulsa com operadora).
-  PENDENTE da nº 4: o "Entendi" do aviso da PESAGEM ainda confirma sem a senha da operadora (vai na v2.29).
+- Banco v2.29 APLICADO (5 × OK) + app v2.29.0 (melhoria nº 3): `programacoes.produto_comercial_id` (DESTINO; vazio = a
+  definir) + `definir_destino_programacao` (admin/engenharia/gestor; recusa PA de outra massa); `fichas_tecnicas.nome_base`
+  (nome da BASE; `_mistura_da_ficha` usa ele e acompanha ao salvar a ficha); `confirmar_avisos_pesagem` com a operadora.
+  Tela: programar escolhendo a MASSA (PI, "a definir") ou o PRODUTO COMERCIAL (PA) na mesma busca; coluna "Destino
+  (marca)"; "Definir/Trocar destino"; aviso "N lançamentos sem marca definida [Definir]"; estimativa de pacotes
+  (rendimento em kg × 1000 ÷ peso do pacote). Ficha: campo "Nome da base". Balança vê o nome da base.
+  FALTA da nº 3: SOMAR na balança e nas masseiras os lançamentos da mesma massa no mesmo dia (hoje aparecem
+  separados, com o mesmo nome). Proposta: na balança, uma linha por massa com o total, e "Pesar N" distribuindo pelos
+  lançamentos na ordem; na masseira, a fila por massa. Não feito para não arriscar o fluxo de pesagem/masseira.
 
 ## 📝 MELHORIAS ANOTADAS (dono passando em 29/11/2026: NÃO aplicar ainda; ao fim, sugerir ordem e pedir OK)
 1. **Tablet da produção direto na tela das masseiras:** quem entra só com o papel padeiro cai direto em "Produção
@@ -107,7 +115,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Pergunta aberta ao dono: padeiro criar a própria senha no 1º acesso do tablet (proposta feita, aguardando "pode fazer").
 
 ## Situação atual (24/11/2026)
-- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.28.0).
+- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.29.0).
 - Banco de produção (Supabase `kuttfnmjvzgzebjpjvvy`, "estoque-pss"): versão **2.24.0**, todas as
   conferências OK. Não mexer no projeto Supabase `pss-vendas`.
 - Robô do ERP (26/11/2026): 1º teste no servidor trouxe TODOS os pedidos não cancelados (13.115 em 90 dias).
