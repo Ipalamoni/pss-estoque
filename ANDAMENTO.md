@@ -42,6 +42,11 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
    etapa termina na finalização da masseira (kg de massa pronta, baixa da matéria-prima). FUTURO (não fazer): módulo
    de EMBALAGEM = fila do que foi finalizado por PI, separando o que já tem PA definido e o que está livre, onde se
    escolhe quantos pães de cada PA (estimativa de pães por massa pelo peso do pacote).
+   ESTRUTURA EM CASCATA (dono, 29/11): PA = embalagem(ns) da marca + PI pão ASSADO (qtd por pacote); PI assado vem
+   da MASSA (batelada da masseira = ficha técnica = matérias-primas). PAs da mesma massa (tradicional de várias
+   marcas) = mesma matéria-prima, só muda a embalagem; massa diferente (ex.: integral) = outro PI, outra ficha. Cada
+   PA aponta para UMA massa. Na programação, escolher PA ou PI muda só o destino; a baixa é a da massa do PA.
+   Futuro: o PA ganha a lista de embalagens (itens do estoque) e a qtd de pão assado por pacote, para baixar ao embalar.
 
 ## Anotações anteriores (25/11/2026)
 - **Backup do ESTOQUE (sistema inteiro) v2.23.0: FEITO**, restauração testada (43 conferências OK, 6170 registros,
