@@ -208,12 +208,12 @@ async function carregarDados(anterior, opcoes = {}) {
   if (leve) {
     base = anterior;
   } else {
-    const [parametros, fornecedores, fichas, fichaItens, pedidos, perfis, unidades, locais, linhas, maceiras, operadores] = await Promise.all([
+    const [parametros, fornecedores, fichas, fichaItens, pedidos, perfis, unidades, locais, linhas, maceiras, operadores, celulas] = await Promise.all([
       api.listar('parametros'), b.fornecedores ? api.listar('fornecedores') : vazio(), api.listar('fichas_tecnicas'), api.listar('ficha_itens'),
       b.compras ? Promise.all([api.listar('pedidos', { campoData: 'data_pedido', desde }), api.listar('pedidos', { em: { status: ['aberto', 'parcial'] } })]).then((x) => unir(...x)) : vazio(),
       api.listar('perfis'),
       seguro(api.listar('unidades')), seguro(api.listar('locais')), seguro(api.listar('linhas_producao')),
-      seguro(api.listar('maceiras')), seguro(api.listar('operadores')),
+      seguro(api.listar('maceiras')), seguro(api.listar('operadores')), seguro(api.listar('celulas')),
     ]);
     const params = Object.fromEntries(parametros.map((p) => [p.chave, p.valor]));
     const ids = pedidos.map((p) => p.id);
@@ -224,7 +224,7 @@ async function carregarDados(anterior, opcoes = {}) {
         seguro(api.listar('recebimentos', { eq: { divergencia: true }, nulo: ['ciente_por'] }))]).then((x) => unir(...x)) : vazio(),
       !b.consumo ? vazio() : statsVelhas ? Promise.resolve(statsVelhas) : api.rpc('estatisticas_estoque', { p_janela: Number(params.janela_consumo_dias || 90) }),
     ]);
-    base = { parametros, params, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, stats, unidades, locais, linhas, maceiras, operadores,
+    base = { parametros, params, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, stats, unidades, locais, linhas, maceiras, operadores, celulas,
       statsEm: statsVelhas ? anterior.statsEm : Date.now(), completoEm: Date.now() };
   }
   const [produtos, estoqueLocal, transferencias, requisicoes, programacoes, avisos, bateladasAbertas, vistos, frotaPend] = await opP;
@@ -232,7 +232,7 @@ async function carregarDados(anterior, opcoes = {}) {
     transferencias.length ? porIds('transferencia_itens', 'transferencia_id', transferencias.map((t) => t.id), seguro) : [],
     requisicoes.length ? porIds('requisicao_itens', 'requisicao_id', requisicoes.map((t) => t.id), seguro) : [],
   ]);
-  const { parametros, params, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, stats, unidades, locais, linhas, maceiras, operadores } = base;
+  const { parametros, params, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, stats, unidades, locais, linhas, maceiras, operadores, celulas = [] } = base;
   const ind = indicadores(produtos, stats || [], params, fornecedores);
   // índices (DESEMPENHO): as telas acham os itens/recebimentos de um pedido e o saldo de um produto num local
   // sem varrer a lista inteira para cada linha
@@ -242,10 +242,10 @@ async function carregarDados(anterior, opcoes = {}) {
   return {
     statsEm: base.statsEm, completoEm: base.completoEm,
     produtos, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, programacoes, parametros, params, stats, ind,
-    unidades, locais: [...locais].sort((a, b) => a.ordem - b.ordem || a.id - b.id), estoqueLocal, linhas, maceiras: [...maceiras].sort((a, b) => a.ordem - b.ordem || a.id - b.id), operadores,
+    celulas: [...celulas].sort((a, b) => a.ordem - b.ordem || a.id - b.id), unidades, locais: [...locais].sort((a, b) => a.ordem - b.ordem || a.id - b.id), estoqueLocal, linhas, maceiras: [...maceiras].sort((a, b) => a.ordem - b.ordem || a.id - b.id), operadores,
     transferencias, transfItens, requisicoes, reqItens, avisos: avisos || [], bateladasAbertas: bateladasAbertas || [], vistos: vistos || [], frotaPend: frotaPend || null, historicoDesde: desde,
     mapa: { produto: porId(produtos), fornecedor: porId(fornecedores), ficha: porId(fichas), perfil: porId(perfis), ind: porId(ind),
-      local: porId(locais), unidade: porId(unidades), maceira: porId(maceiras), operador: porId(operadores), linha: porId(linhas),
+      celula: porId(celulas), local: porId(locais), unidade: porId(unidades), maceira: porId(maceiras), operador: porId(operadores), linha: porId(linhas),
       itensPedido, recPedido, saldoLocal },
     carregadoEm: new Date(),
   };

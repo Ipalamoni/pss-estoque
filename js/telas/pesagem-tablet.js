@@ -62,7 +62,8 @@ function BaseAvulsa({ operador, aoFechar }) {
   const [motivo, setMotivo] = useState('');
   const [enviar, setEnviar] = useState(true);
   const [ocupado, executar] = useAcao();
-  const fichas = dados.fichas.filter((f) => f.ativo);
+  // as BASES (e receitas do modelo antigo): o que a balança faz. As massas em cascata ficam de fora (são da masseira).
+  const fichas = dados.fichas.filter((f) => f.ativo && dados.mapa.celula?.get(f.celula_id)?.area !== 'masseira');
   const f = dados.mapa.ficha.get(ficha);
   async function ok() {
     if (!ficha) return avisar('Escolha a base.', 'erro');

@@ -9,6 +9,7 @@ import { html, useState, useEffect, useRef, useApp, Cabecalho, Modal, Campo, Num
 import { qtd, num, qu, hojeISO, pl, mensagemErro } from '../util.js';
 import { Icone } from '../icones.js';
 import { EntrarOperador } from '../entrar-operador.js';
+import { itensDaMasseira, emCascata } from '../estrutura.js';
 import { FaixaAviso, useAlertaSonoro, avisosPendentes } from '../aviso-producao.js';
 import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, saldoLocal, localTipo, misturaDaFicha, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
 
@@ -252,14 +253,17 @@ function IniciarBatelada({ prog, maceira, operador, fluxo, agora, aoFechar }) {
   const dep = localTipo(dados, 'deposito');
   const m = dados.mapa.maceira.get(prog.maceira_destino) || maceira;
   // itens da maceira: da programação alterada pelo PCP ou da ficha
-  const base = (pg?.itens_alterados ? pg.itens_alterados.map((i) => ({ produto_id: i.produto_id, quantidade: Number(i.quantidade) }))
-    : dados.fichaItens.filter((i) => i.ficha_id === prog.ficha_id).map((i) => ({ produto_id: i.produto_id, quantidade: Number(i.quantidade) })))
-    .filter((i) => { const p = mp.get(i.produto_id); return p?.categoria === 'materia_prima' && p.usado_na === 'maceira' && p.baixa_producao; });
+  // v2.30: massa em cascata = o padeiro põe as matérias-primas da ficha da MASSA (farinha, fermento, água, gelo) + 1 base
+  const cascata = emCascata(dados, prog.ficha_id);
+  const base = cascata ? itensDaMasseira(dados, prog.ficha_id)
+    : (pg?.itens_alterados ? pg.itens_alterados.map((i) => ({ produto_id: i.produto_id, quantidade: Number(i.quantidade) }))
+      : dados.fichaItens.filter((i) => i.ficha_id === prog.ficha_id).map((i) => ({ produto_id: i.produto_id, quantidade: Number(i.quantidade) })))
+      .filter((i) => { const p = mp.get(i.produto_id); return p?.categoria === 'materia_prima' && p.usado_na === 'maceira' && p.baixa_producao; });
   const [itens, setItens] = useState(() => base.map((i) => ({ ...i, padrao: i.quantidade, original: i.produto_id, editar: false, txt: String(i.quantidade).replace('.', ',') })));
   const [trocando, setTrocando] = useState(null);
   const [ocupado, executar] = useAcao();
   const totalKg = itens.reduce((t, i) => t + (['kg'].includes(mp.get(i.produto_id)?.unidade_estoque) ? Number(i.quantidade) : 0), 0)
-    + dados.fichaItens.filter((i) => i.ficha_id === prog.ficha_id && mp.get(i.produto_id)?.usado_na !== 'maceira' && mp.get(i.produto_id)?.categoria === 'materia_prima' && mp.get(i.produto_id)?.unidade_estoque === 'kg').reduce((t, i) => t + Number(i.quantidade), 0);
+    + (cascata ? 0 : dados.fichaItens.filter((i) => i.ficha_id === prog.ficha_id && mp.get(i.produto_id)?.usado_na !== 'maceira' && mp.get(i.produto_id)?.categoria === 'materia_prima' && mp.get(i.produto_id)?.unidade_estoque === 'kg').reduce((t, i) => t + Number(i.quantidade), 0));
   const mudar = (k, ch) => setItens((l) => l.map((x, j) => (j === k ? { ...x, ...ch } : x)));
   const passo = (q) => (q >= 10 ? 0.5 : 0.1);
   async function ok() {
@@ -309,7 +313,7 @@ function TrocarFarinha({ atual, aoFechar, aoEscolher }) {
   const { dados } = useApp();
   const dep = localTipo(dados, 'deposito');
   const p0 = dados.mapa.produto.get(atual.produto_id);
-  const opcoes = dados.produtos.filter((p) => p.ativo && p.categoria === 'materia_prima' && p.usado_na === 'maceira' && p.id !== atual.produto_id
+  const opcoes = dados.produtos.filter((p) => p.ativo && p.categoria === 'materia_prima' && p.id !== atual.produto_id
       && (ehFarinha(p0) ? ehFarinha(p) : ehFermento(p0) ? ehFermento(p) : (p.grupo || '') === (p0?.grupo || '')))
     .map((p) => ({ p, s: dep ? saldoLocal(dados, p.id, dep.id).disponivel : 0 }))
     .sort((a, b) => b.s - a.s);

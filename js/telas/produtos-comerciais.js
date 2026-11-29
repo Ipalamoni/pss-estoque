@@ -11,6 +11,7 @@ import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Modal, C
 import { contem, hojeISO, pl, num, mensagemErro, data } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
+import { EstruturaProduto } from '../estrutura.js';
 
 const SEM_MASSA = 'sem';
 
@@ -24,6 +25,7 @@ export function TelaProdutosComerciais() {
   const [editando, setEditando] = useState(null);
   const [doErp, setDoErp] = useState(false);
   const [versao, setVersao] = useState(0);
+  const [estrutura, setEstrutura] = useState(null);   // v2.30: ficha completa / estrutura do produto do PA
   const [sugestoes, setSugestoes] = useState(null);   // produtos que vieram do ERP e não têm cadastro (só para quem cadastra)
 
   // carrega ao abrir e sempre que os dados do sistema se atualizam (sem apagar a tela)
@@ -84,7 +86,9 @@ export function TelaProdutosComerciais() {
         { chave: 'massa', titulo: 'Nome da produção', valor: (p) => nomeProducao(p), render: (p) => (p.ficha_id ? nomeProducao(p)
           : html`<${Etiqueta} cor="laranja">sem nome da produção</${Etiqueta}>`) },
         { chave: 'peso_pacote_g', titulo: 'Peso do pacote', num: true, valor: (p) => Number(p.peso_pacote_g || 0), render: (p) => (p.peso_pacote_g ? `${num(p.peso_pacote_g)} g` : '–') },
+        { chave: 'est', titulo: '', ordenar: false, render: (p) => p.ficha_id && html`<span class="acoes-linha" onClick=${(e) => e.stopPropagation()}><button class="btn btn-sec btn-peq" onClick=${() => setEstrutura(p)}>Estrutura do produto</button></span>` },
       ]} />
+    ${estrutura && html`<${EstruturaProduto} dados=${dados} fichaId=${estrutura.ficha_id} pa=${estrutura} verCusto=${podeFazer('custos')} abaInicial="estrutura" aoFechar=${() => setEstrutura(null)} />`}
     ${editando && html`<${FormProdutoComercial} produto=${editando} somenteLeitura=${!pode} aoFechar=${() => setEditando(null)} aoSalvar=${salvo} />`}
     ${doErp && html`<${EscolherDoErp} pronta=${sugestoes} aoFechar=${() => setDoErp(false)} aoEscolher=${(p) => { setDoErp(false); setEditando(p); }} />`}`;
 }

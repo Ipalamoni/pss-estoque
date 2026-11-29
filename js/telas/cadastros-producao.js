@@ -12,9 +12,10 @@ export function TelaCadastrosProducao() {
   const edita = pode(papeis, 'producao_config');
   return html`
     <${Cabecalho} titulo="Cadastros da produção" sub="Masseiras, linhas, operadores (padeiros e balança) e os tempos que acendem o semáforo." />
-    <${Abas} abas=${[{ id: 'maceiras', titulo: 'Masseiras' }, { id: 'padeiros', titulo: 'Operadores' }, { id: 'linhas', titulo: 'Linhas' }, { id: 'tempos', titulo: 'Tempos e semáforo' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'maceiras', titulo: 'Masseiras' }, { id: 'padeiros', titulo: 'Operadores' }, { id: 'celulas', titulo: 'Células produtivas' }, { id: 'linhas', titulo: 'Linhas' }, { id: 'tempos', titulo: 'Tempos e semáforo' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'maceiras' && html`<${Maceiras} edita=${edita} />`}
     ${aba === 'padeiros' && html`<${Padeiros} edita=${edita} />`}
+    ${aba === 'celulas' && html`<${Celulas} edita=${edita} />`}
     ${aba === 'linhas' && html`<${Linhas} edita=${edita} />`}
     ${aba === 'tempos' && html`<${Tempos} edita=${edita} />`}`;
 }
@@ -121,6 +122,41 @@ function EditarPadeiro({ o, aoFechar }) {
         <${Campo} rotulo="Digite de novo"><input class="entrada entrada-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" value=${pin2} onInput=${(e) => setPin2(so6(e.target.value))} placeholder="••••••" /></${Campo}>
       </div>`}
     <label class="check"><input type="checkbox" checked=${ativo} onChange=${(e) => setAtivo(e.target.checked)} /> Ativo</label>
+  </${Modal}>`;
+}
+
+// CÉLULAS PRODUTIVAS (v2.30): setores que fazem os PIs (Pesagem faz a base, Prod_Massas faz a massa, Prod_Pão de Alho…).
+// Cada PI (ficha técnica) diz em que célula é feito; a sequência sai da estrutura do produto.
+function Celulas({ edita }) {
+  const { dados } = useApp();
+  const [ed, setEd] = useState(null);
+  const pis = (id) => dados.fichas.filter((f) => f.ativo && f.celula_id === id).length;
+  return html`
+    ${edita && html`<div class="titulo-com-acao"><span></span><button class="btn btn-pri" onClick=${() => setEd({})}><${Icone} nome="mais" tam=${16} /> Nova célula</button></div>`}
+    <${Tabela} linhas=${dados.celulas || []} aoClicar=${edita ? setEd : null} vazio="Nenhuma célula cadastrada." colunas=${[
+      { chave: 'nome', titulo: 'Célula', render: (c) => html`<b>${c.nome}</b>${c.descricao ? html`<br /><small>${c.descricao}</small>` : ''}` },
+      { chave: 'local', titulo: 'Local de estoque', render: (c) => dados.mapa.local.get(c.local_id)?.nome || '–' },
+      { chave: 'pis', titulo: 'PIs feitos aqui', num: true, valor: (c) => pis(c.id), render: (c) => pis(c.id) },
+      { chave: 'tela', titulo: 'Tela no tablet', render: (c) => (c.area === 'pesagem' ? 'Pesagem' : c.area === 'masseira' ? 'Produção Masseiras' : html`<small class="texto-cinza">entra depois</small>`) },
+      { chave: 'ativa', titulo: 'Situação', render: (c) => (c.ativa ? html`<${Etiqueta} cor="verde">ativa</${Etiqueta}>` : html`<${Etiqueta} cor="cinza">inativa</${Etiqueta}>`) },
+    ]} />
+    <p class="nota">Em cada ficha técnica (PI) você escolhe a célula que faz. Ex.: a base é feita na Pesagem e vai para quem faz a massa (Prod_Massas).</p>
+    ${ed && html`<${EditarCelula} c=${ed} aoFechar=${() => setEd(null)} />`}`;
+}
+function EditarCelula({ c, aoFechar }) {
+  const { dados, api, recarregar } = useApp();
+  const [v, setV] = useState({ nome: c.nome || '', descricao: c.descricao || '', local_id: c.local_id || '', ativa: c.ativa !== false });
+  const [ocupado, executar] = useAcao();
+  async function salvar() {
+    if (await executar(() => api.rpc('salvar_celula', { p: { id: c.id || null, ...v, local_id: v.local_id || null } }), 'Célula salva.')) { await recarregar(true); aoFechar(); }
+  }
+  return html`<${Modal} titulo=${c.id ? c.nome : 'Nova célula produtiva'} aoFechar=${aoFechar}
+    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button><button class="btn btn-pri" disabled=${ocupado} onClick=${salvar}>Salvar célula</button>`}>
+    <${Campo} rotulo="Nome" obrigatorio><input class="entrada" maxlength="60" value=${v.nome} onInput=${(e) => setV({ ...v, nome: e.target.value })} placeholder="Ex.: Prod_Pão de Alho" /></${Campo}>
+    <${Campo} rotulo="O que faz"><input class="entrada" maxlength="300" value=${v.descricao} onInput=${(e) => setV({ ...v, descricao: e.target.value })} /></${Campo}>
+    <${Campo} rotulo="Local de estoque (onde fica o que ela produz)"><select class="entrada" value=${v.local_id} onChange=${(e) => setV({ ...v, local_id: e.target.value ? Number(e.target.value) : '' })}>
+      <option value="">–</option>${dados.locais.filter((l) => l.ativo || l.id === v.local_id).map((l) => html`<option value=${l.id}>${l.nome}</option>`)}</select></${Campo}>
+    <label class="check"><input type="checkbox" checked=${v.ativa} onChange=${(e) => setV({ ...v, ativa: e.target.checked })} /> Ativa</label>
   </${Modal}>`;
 }
 

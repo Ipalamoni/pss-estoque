@@ -135,7 +135,13 @@ export const nomeLocal = (dados, id) => {
   if (!l) return '–';
   return dados.unidades.filter((u) => u.ativa).length > 1 ? `${l.nome} (${dados.mapa.unidade.get(l.unidade_id)?.nome || ''})` : l.nome;
 };
-export const misturaDaFicha = (dados, fichaId) => dados.produtos.find((p) => p.categoria === 'intermediario' && p.ficha_id === fichaId);
+// v2.30: a base de uma massa em cascata é o PI que está dentro dela; no modelo antigo, a "mistura" da própria ficha
+export const misturaDaFicha = (dados, fichaId) => {
+  const it = dados.fichaItens.filter((i) => i.ficha_id === fichaId).sort((a, b) => a.id - b.id).find((i) => dados.mapa.produto.get(i.produto_id)?.categoria === 'intermediario');
+  return it ? dados.mapa.produto.get(it.produto_id) : dados.produtos.find((p) => p.categoria === 'intermediario' && p.ficha_id === fichaId);
+};
+// fichas que a programação usa: as MASSAS (as bases da célula da pesagem não se programam: vêm junto com a massa)
+export const fichasProgramaveis = (dados) => dados.fichas.filter((f) => f.ativo && dados.mapa.celula?.get(f.celula_id)?.area !== 'pesagem');
 export const fmtMin = (m) => tempoTexto(m);
 export const pctTxt = (a, b) => (b > 0 ? `${num((a / b) * 100, 0)}%` : '–');
 

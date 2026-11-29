@@ -47,6 +47,21 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   `somarFila`: números somados; iniciar/receber/devolver usam o 1º lançamento com base pronta/a caminho).
   Lançamentos com receita alterada ficam separados. Testado na demonstração (pesar 9 de 11 distribuído; iniciar).
 
+## ✅ v2.30 (29/11/2026): CÉLULAS PRODUTIVAS + ESTRUTURA DO PRODUTO (cascata de PIs) · banco APLICADO (6 × OK)
+- `celulas` (Pesagem → área pesagem/local Pesagem; Prod_Massas → área masseira/local Produção maceiras;
+  Prod_Pão de Alho → entra depois) + `salvar_celula` (admin/engenharia/gestor). Aba "Células produtivas" em
+  Masseiras e operadores. `fichas_tecnicas.celula_id` ("Feito na célula").
+- PI dentro de PI: item da ficha pode ser produto INTERMEDIÁRIO (o PI de outra ficha), sem laço (`_fichas_abaixo`).
+  `_mistura_da_ficha(massa)` = o PI que está dentro dela (a BASE); ficha com célula gera PI com o próprio nome.
+  `registrar_producao` pesa a ficha da BASE; masseira (`iniciar_batelada`, sem mudança) consome 1 base + os itens que o
+  tablet manda = as matérias-primas da ficha da MASSA (`js/estrutura.js`: itensDaPesagem/itensDaMasseira). Fichas sem
+  PI dentro (modelo antigo, `usado_na`) continuam funcionando.
+- Telas: Fichas técnicas (célula, PI como ingrediente, "+ Novo PI" = cadastro de cima para baixo, botão "Ficha
+  completa"); janela "Ficha completa | Estrutura do produto" com custo nível a nível (custo médio do estoque; "sem
+  preço"); Produtos comerciais → "Estrutura do produto" com o PA no topo. Programação só oferece massas (bases ficam de
+  fora); base avulsa da balança lista as bases. Testado: PGlite (pesagem baixa só os pós, masseira 1 base + farinha +
+  fermento, laço recusado, modelo antigo) e demonstração (telas e fluxo balança → masseira).
+
 ## ✔ MELHORIAS 1 a 5 FEITAS em 29/11/2026 (v2.28.0 a v2.29.1; detalhes acima). Registro das decisões do dono:
 1. **Tablet da produção direto na tela das masseiras:** quem entra só com o papel padeiro cai direto em "Produção
    Masseiras", SEM menu lateral nem barra de baixo; só aquela tela, com as ações do operador: iniciar batelada,
@@ -117,7 +132,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Pergunta aberta ao dono: padeiro criar a própria senha no 1º acesso do tablet (proposta feita, aguardando "pode fazer").
 
 ## Situação atual (24/11/2026)
-- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.29.1).
+- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.30.0).
 - Banco de produção (Supabase `kuttfnmjvzgzebjpjvvy`, "estoque-pss"): versão **2.24.0**, todas as
   conferências OK. Não mexer no projeto Supabase `pss-vendas`.
 - Robô do ERP (26/11/2026): 1º teste no servidor trouxe TODOS os pedidos não cancelados (13.115 em 90 dias).

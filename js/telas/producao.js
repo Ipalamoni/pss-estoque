@@ -11,7 +11,8 @@ import { Icone } from '../icones.js';
 import { ResumoPrevisao } from './previsao.js';
 import { AvisoFinalizar } from '../resumos.js';
 export { AvisoFinalizar };   // (mudou para resumos.js)
-import { useFluxo, ETAPAS, localTipo, saldoLocal, useEventos, LinhaTempo } from '../producao-util.js';
+import { useFluxo, ETAPAS, localTipo, saldoLocal, useEventos, LinhaTempo, misturaDaFicha, fichasProgramaveis } from '../producao-util.js';
+import { itensDaPesagem, emCascata } from '../estrutura.js';
 import { QuadroMaceiras } from './quadro-maceiras.js';
 import { OrdemPesagem, AvisoPesagem } from './ordem-pesagem.js';
 
@@ -52,6 +53,7 @@ const aberta = (pg) => pg.situacao === 'ativa' && !pg.finalizada_em;
 function ingredientes(pg, dados) {
   const mp = dados.mapa.produto;
   if (pg.itens_alterados) return pg.itens_alterados.map((i) => ({ produto_id: i.produto_id, base: Number(i.quantidade) * fator(mp.get(i.produto_id), i.unidade) }));
+  if (emCascata(dados, pg.ficha_id)) return itensDaPesagem(dados, pg.ficha_id);   // v2.30: a balança pesa a ficha da BASE
   return dados.fichaItens.filter((i) => i.ficha_id === pg.ficha_id).map((i) => ({ produto_id: i.produto_id, base: Number(i.quantidade) }));
 }
 function textoAlteracao(pg, dados) {
@@ -246,7 +248,7 @@ function pacotesEstimados(ficha, pa, receitas) {
 }
 // lista única para escolher: as MASSAS (PI, marca a definir) e os PRODUTOS COMERCIAIS (PA, marca certa)
 function opcoesProgramar(dados, pas) {
-  const fichas = dados.fichas.filter((f) => f.ativo);
+  const fichas = fichasProgramaveis(dados);
   return [
     ...fichas.map((f) => ({ id: 'f' + f.id, ficha_id: f.id, pa: null, rot: `${f.codigo} · ${f.nome}`, det: 'Massa (PI) · marca a definir' })),
     ...pas.filter((p) => p.ativo && p.ficha_id && dados.mapa.ficha.get(p.ficha_id)?.ativo)
@@ -361,7 +363,7 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
     ${travado && html`<div class="alerta">Já houve baixa de ${rec(feito)}: dá para aumentar a quantidade ou ajustar a observação. Para mudar o dia, programe o restante em outro dia.</div>`}
     <div class="grade">
       <${Campo} rotulo="Dia da produção" obrigatorio><input class="entrada" type="date" value=${dia} disabled=${travado} onChange=${(e) => setDia(e.target.value)} /></${Campo}>
-      <${Campo} rotulo="Massa (nome da produção)" obrigatorio><${Escolher} itens=${dados.fichas.filter((f) => f.ativo)} valor=${fichaId} desabilitado=${travado}
+      <${Campo} rotulo="Massa (nome da produção)" obrigatorio><${Escolher} itens=${fichasProgramaveis(dados)} valor=${fichaId} desabilitado=${travado}
         aoMudar=${(id) => { setFichaId(id); setLinhas(daFicha(id)); if (!pas.some((x) => x.id === pa && x.ficha_id === id)) setPa(''); }} rotuloDe=${(f) => `${f.codigo} · ${f.nome}`} detalheDe=${(f) => f.produto_final || ''} /></${Campo}>
       <${Campo} rotulo="Destino (produto comercial / marca)" ajuda=${estimativa !== null ? `≈ ${num(estimativa, 0)} pacotes de ${num(paSel.peso_pacote_g, 0)} g` : 'Não sabe ainda? Deixe "a definir" e defina depois.'}>
         <select class="entrada" value=${pa} disabled=${!fichaId} onChange=${(e) => setPa(e.target.value ? Number(e.target.value) : '')}>
@@ -399,7 +401,7 @@ export function ModalBaixa({ pg, feito, aoFechar, operador }) {
   const [alterar, setAlterar] = useState(false);
   const [enviar, setEnviar] = useState(true);
   const pesLocal = localTipo(dados, 'pesagem');
-  const ehPesagem = (id) => { const x = mp.get(id); return x && x.categoria === 'materia_prima' && (x.usado_na || 'pesagem') === 'pesagem' && x.baixa_producao !== false && x.controla_estoque !== false; };
+  const ehPesagem = (id) => { const x = mp.get(id); return x && x.categoria === 'materia_prima' && (emCascata(dados, pg.ficha_id) || (x.usado_na || 'pesagem') === 'pesagem') && x.baixa_producao !== false && x.controla_estoque !== false; };
   const base = ingredientes(pg, dados);
   const [linhas, setLinhas] = useState(() => base.map((e) => ({ k: Math.random(), produto_id: e.produto_id, quantidade: virg(e.base), unidade: mp.get(e.produto_id)?.unidade_estoque })));
   const mudar = (k, ch) => setLinhas((l) => l.map((x) => (x.k === k ? { ...x, ...ch } : x)));
@@ -547,7 +549,7 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
   const [ocupado, executar] = useAcao();
   const m = n(mult) || 0;
   const pesLocal = localTipo(dados, 'pesagem');
-  const ehPesagem = (id) => { const x = mp.get(id); return x && x.categoria === 'materia_prima' && (x.usado_na || 'pesagem') === 'pesagem' && x.baixa_producao !== false && x.controla_estoque !== false; };
+  const ehPesagem = (id) => { const x = mp.get(id); return x && x.categoria === 'materia_prima' && (emCascata(dados, pg.ficha_id) || (x.usado_na || 'pesagem') === 'pesagem') && x.baixa_producao !== false && x.controla_estoque !== false; };
   const its = ingredientes(pg, dados);
   async function confirmarBaixa() {
     if (!(m > 0)) return avisar('Informe quantas bases foram pesadas.', 'erro');
@@ -599,7 +601,7 @@ export function EnviarMisturas({ fluxo, comOperador }) {
   if (!pes || !mac || !pend.length) return null;
   const total = pend.reduce((s, f) => s + f.na_pesagem, 0);
   async function enviar(op) {
-    const itens = pend.map((f) => { const m = dados.produtos.find((p) => p.categoria === 'intermediario' && p.ficha_id === f.ficha_id); return m && { produto_id: m.id, quantidade: f.na_pesagem, programacao_id: f.programacao_id }; }).filter(Boolean);
+    const itens = pend.map((f) => { const m = misturaDaFicha(dados, f.ficha_id); return m && { produto_id: m.id, quantidade: f.na_pesagem, programacao_id: f.programacao_id }; }).filter(Boolean);
     const disp = new Map(); itens.forEach((i) => disp.set(i.produto_id, saldoLocal(dados, i.produto_id, pes.id).disponivel));
     const ok = itens.filter((i) => { const d = disp.get(i.produto_id); const q = Math.min(i.quantidade, d); disp.set(i.produto_id, d - q); i.quantidade = q; return q > 0.0001; });
     if (!ok.length) return avisar('Não há base disponível na pesagem para enviar.', 'erro');
