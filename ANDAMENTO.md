@@ -34,6 +34,14 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
    números e, ao confirmar (ex.: "Iniciar batelada"), o padeiro é desconectado na hora; a próxima ação (mesmo
    padeiro ou outro) pede a senha de novo. Continua registrando quem, quando e em qual tablet. Ninguém fica
    identificado parado na tela: olhar não pede senha, só AGIR pede.
+3. **Programação por PA ou por PI** (depende da v2.27 aplicada): PI = produto intermediário = a MASSA = ficha técnica
+   (nome da produção); PA = produto acabado = produto comercial (marca/embalagem). Vários PAs saem do mesmo PI (ex.:
+   pão de forma tradicional de várias marcas). Programa-se no dia anterior e muitas vezes ainda não se sabe a marca:
+   o programador escolhe OU o PA (quando tem certeza: o PI vem dele) OU só o PI (destino a decidir). Matéria-prima,
+   pesagem, masseira e finalização mostram SEMPRE o PI (a massa); o registro guarda o PA escolhido (destino). Esta
+   etapa termina na finalização da masseira (kg de massa pronta, baixa da matéria-prima). FUTURO (não fazer): módulo
+   de EMBALAGEM = fila do que foi finalizado por PI, separando o que já tem PA definido e o que está livre, onde se
+   escolhe quantos pães de cada PA (estimativa de pães por massa pelo peso do pacote).
 
 ## Anotações anteriores (25/11/2026)
 - **Backup do ESTOQUE (sistema inteiro) v2.23.0: FEITO**, restauração testada (43 conferências OK, 6170 registros,
