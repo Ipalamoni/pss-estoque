@@ -53,9 +53,12 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
    farinha/fermento pelo nome do produto, `produtos.usado_na`); balança vê a base, masseira vê a massa; base pronta
    fica em estoque no local Produção Masseiras (hoje = "mistura"); custo em cascata. Perguntas em aberto: sempre 1
    base por massa? água entra? base pesada sem programação? nomes "Base …"/"Massa …"?
-   RESPOSTA do dono: quem define o destino das massas "a definir" (depois de prontas) = gestor da produção e
-   engenharia (+ admin), com aviso "N bateladas sem destino". Explicados com exemplo, aguardando confirmação: uma marca
-   por linha de programação; somar linhas da mesma massa no mesmo dia na balança/masseiras.
+   DECIDIDO pelo dono (29/11): (a) uma marca (ou "a definir") por LANÇAMENTO de programação; para dividir, mais de um
+   lançamento da mesma massa; (b) balança vê SOMADO "Base do pão de forma tradicional: 150 bases" e padeiro "Massa do
+   pão de forma tradicional: 150" (receitas diferentes aparecem separadas); programador/gestor veem os lançamentos;
+   (c) nomes de cada nível cadastrados ("Base do …", "Massa do …"), cada PA aponta para a massa; (d) destino das
+   massas "a definir" é definido depois por gestor da produção e engenharia (+ admin), com aviso "N bateladas sem
+   destino". EM ABERTO: sempre 1 base por massa? água entra? base pesada sem programação? rendimento da massa em kg?
 
 ## Anotações anteriores (25/11/2026)
 - **Backup do ESTOQUE (sistema inteiro) v2.23.0: FEITO**, restauração testada (43 conferências OK, 6170 registros,
