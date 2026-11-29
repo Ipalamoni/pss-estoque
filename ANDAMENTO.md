@@ -47,6 +47,12 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
    marcas) = mesma matéria-prima, só muda a embalagem; massa diferente (ex.: integral) = outro PI, outra ficha. Cada
    PA aponta para UMA massa. Na programação, escolher PA ou PI muda só o destino; a baixa é a da massa do PA.
    Futuro: o PA ganha a lista de embalagens (itens do estoque) e a qtd de pão assado por pacote, para baixar ao embalar.
+   NÍVEIS (dono, 29/11; proposta aguardando respostas): 1 BASE (os pós pesados na BALANÇA) → 2 MASSA (1 base +
+   farinha + fermento, batida na MASSEIRA, ~150 kg) → 3 PÃO ASSADO (futuro, forno) → 4 PA (futuro, assado + embalagens).
+   Proposta: fichas técnicas com TIPO (base/massa); a ficha da massa usa a base como ingrediente (fim da adivinhação
+   farinha/fermento pelo nome do produto, `produtos.usado_na`); balança vê a base, masseira vê a massa; base pronta
+   fica em estoque no local Produção Masseiras (hoje = "mistura"); custo em cascata. Perguntas em aberto: sempre 1
+   base por massa? água entra? base pesada sem programação? nomes "Base …"/"Massa …"?
 
 ## Anotações anteriores (25/11/2026)
 - **Backup do ESTOQUE (sistema inteiro) v2.23.0: FEITO**, restauração testada (43 conferências OK, 6170 registros,
