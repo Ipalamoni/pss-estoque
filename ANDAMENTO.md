@@ -62,6 +62,18 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   fora); base avulsa da balança lista as bases. Testado: PGlite (pesagem baixa só os pós, masseira 1 base + farinha +
   fermento, laço recusado, modelo antigo) e demonstração (telas e fluxo balança → masseira).
 
+## ✅ CARGA DE DADOS PARA TESTE (29/11/2026, banco oficial; dados da empresa FORA do repositório)
+- 77 matérias-primas (MP001…) e 64 embalagens (EM001…) da planilha de fichas técnicas; custo médio inicial = preço da
+  planilha (a 1ª compra real substitui). Água e gelo sem controle de estoque. Locais padrão: farinha/fermento/água/gelo
+  = Depósito produção; pós = Pesagem; embalagens = Almoxarifado.
+- 27 receitas em cascata: BASE (B001…B027, célula Pesagem, rende 1 base) + MASSA (M001…M027, célula Prod_Massas,
+  1 base + farinha/fermento/água/gelo, rendimento = unidades por batelada da planilha). Pão de alho, panetone e
+  chocotone NÃO carregados (mais níveis: o dono monta).
+- 63 produtos comerciais (PA) ligados às massas (os "encontrados" do cruzamento, sem alho/panetone/chocotone).
+- PARA O DONO CONFERIR: glúten sem quantidade na planilha (Hot Dog 275g, Hot Dog 580g, Pão de Leite 400g: ficou de
+  fora); "Leite em pó" estava como embalagem 1 un na planilha e entrou como matéria-prima 1 kg na base do pão de leite;
+  itens que ficaram na base pela regra (gergelim, dourador, uva passa); os 22 produtos "Apontar ficha técnica".
+
 ## ✔ MELHORIAS 1 a 5 FEITAS em 29/11/2026 (v2.28.0 a v2.29.1; detalhes acima). Registro das decisões do dono:
 1. **Tablet da produção direto na tela das masseiras:** quem entra só com o papel padeiro cai direto em "Produção
    Masseiras", SEM menu lateral nem barra de baixo; só aquela tela, com as ações do operador: iniciar batelada,
