@@ -1811,3 +1811,14 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
   .menu.recolhido .menu-grupo { background: var(--grupo-fundo); padding: 10px 10px 8px; margin: 10px 2px 3px; pointer-events: auto; cursor: pointer; }
   .menu.recolhido .menu-grupo span { display: inline; }
 }
+
+/* v2.27.1: QUIOSQUE (tablet da produção): só a tela de trabalho, sem menu */
+.topo-quiosque .marca { pointer-events: none; }
+.quiosque-telas { display: flex; gap: 8px; margin-left: 8px; }
+.quiosque-telas .btn { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.conteudo.quiosque { min-height: calc(100vh - var(--topo)); min-height: calc(100dvh - var(--topo)); }
+.form-acoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.mac-info { cursor: default; }
+.mac-info > span:nth-child(2) small:last-child { font-size: .82rem; color: var(--texto-2); font-weight: 400; }
+.pes-dias { margin: 12px 0; }
+.pes-dias .chip { min-height: 48px; min-width: 96px; font-size: 1rem; }

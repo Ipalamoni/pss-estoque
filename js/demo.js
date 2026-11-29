@@ -77,7 +77,7 @@ function erroAmigavel(e) {
   return new Error(m.replace(/^error:\s*/i, ''));
 }
 
-const COLUNAS = { operadores: 'id, nome, ativo, criado_em' };   // senha do padeiro nunca vem para a tela
+const COLUNAS = { operadores: 'id, nome, ativo, criado_em, areas' };   // senha do padeiro nunca vem para a tela
 
 export const apiDemo = {
   modo: 'demo',

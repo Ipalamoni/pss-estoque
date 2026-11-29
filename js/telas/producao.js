@@ -83,7 +83,7 @@ export function useProducoes(de, ate, progIds) {
   }, [de, ate, chave, dados.carregadoEm]);
   return lista;
 }
-const somaFeito = (prods) => { const m = new Map(); (prods || []).forEach((p) => { if (p.programacao_id) m.set(p.programacao_id, (m.get(p.programacao_id) || 0) + Number(p.multiplicador)); }); return m; };
+export const somaFeito = (prods) => { const m = new Map(); (prods || []).forEach((p) => { if (p.programacao_id) m.set(p.programacao_id, (m.get(p.programacao_id) || 0) + Number(p.multiplicador)); }); return m; };
 
 // =====================================================================
 // PROGRAMAÇÃO DE PRODUÇÃO
@@ -313,7 +313,8 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
 }
 
 // Pesagem: dar baixa de N receitas de uma programação
-function ModalBaixa({ pg, feito, aoFechar }) {
+// operador (v2.28): no tablet da balança, a operadora que pesou (senha de 6 números)
+export function ModalBaixa({ pg, feito, aoFechar, operador }) {
   const { dados, recarregar, api } = useApp();
   const mp = dados.mapa.produto;
   const pend = Math.max(Number(pg.quantidade) - feito, 0);
@@ -339,11 +340,12 @@ function ModalBaixa({ pg, feito, aoFechar }) {
     if (m > pend + 0.0005 && !(await confirmar({ titulo: 'Mais que o programado', ok: 'Dar baixa mesmo assim', mensagem: `Faltavam ${rec(pend)} e você vai dar baixa de ${rec(m)}. Confirma?` }))) return;
     const texto = alterar ? `Alterada na pesagem: ${resumoAlt || 'mesmos ingredientes'}.` : pg.itens_alterados ? `Receita alterada (programação): ${textoAlteracao(pg, dados)}.` : '';
     const r = await executar(() => api.rpc('registrar_producao', { p: { programacao_id: pg.id, ficha_id: pg.ficha_id, multiplicador: m,
-      alterada: alterar, itens: alterar ? itensAlt : undefined, observacao: [texto, obs].filter(Boolean).join(' '), enviar } }),
+      alterada: alterar, itens: alterar ? itensAlt : undefined, observacao: [texto, obs].filter(Boolean).join(' '), enviar,
+      ...(operador ? { operador_id: operador.id, pin: operador.pin } : {}) } }),
       `Pesado: ${rec(m)} de ${f.nome}${enviar ? ' — base enviada para as masseiras' : ' — base ficou na pesagem'}.`);
     if (r) { await recarregar(); aoFechar(); }
   }
-  return html`<${Modal} titulo=${`Pesar · ${f.codigo} ${f.nome}`} aoFechar=${aoFechar} largo
+  return html`<${Modal} titulo=${`Pesar · ${f.codigo} ${f.nome}${operador ? ` · ${operador.nome}` : ''}`} aoFechar=${aoFechar} largo
     rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button>
       <button class="btn btn-pri" disabled=${ocupado || !(m > 0)} onClick=${confirmarBaixa}>${ocupado ? 'Registrando…' : `Pesar ${rec(m)}`}</button>`}>
     <p>Programado <b>${rec(Number(pg.quantidade))}</b> · pesado <b>${rec(feito)}</b> · falta <b>${rec(pend)}</b></p>
@@ -453,22 +455,24 @@ function DetalheProgramacao({ pg, prods, feito, engenharia, pesagem, aoFechar, a
 }
 
 // Pesagem: manda para as maceiras as bases pesadas que ficaram na pesagem
-function EnviarMisturas({ fluxo }) {
+// comOperador (v2.28): no tablet da balança, pede a operadora antes de enviar
+export function EnviarMisturas({ fluxo, comOperador }) {
   const { dados, api, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
   const pes = localTipo(dados, 'pesagem'); const mac = localTipo(dados, 'maceiras');
   const pend = fluxo.filter((f) => f.na_pesagem > 0.0001);
   if (!pes || !mac || !pend.length) return null;
   const total = pend.reduce((s, f) => s + f.na_pesagem, 0);
-  async function enviar() {
+  async function enviar(op) {
     const itens = pend.map((f) => { const m = dados.produtos.find((p) => p.categoria === 'intermediario' && p.ficha_id === f.ficha_id); return m && { produto_id: m.id, quantidade: f.na_pesagem, programacao_id: f.programacao_id }; }).filter(Boolean);
     const disp = new Map(); itens.forEach((i) => disp.set(i.produto_id, saldoLocal(dados, i.produto_id, pes.id).disponivel));
     const ok = itens.filter((i) => { const d = disp.get(i.produto_id); const q = Math.min(i.quantidade, d); disp.set(i.produto_id, d - q); i.quantidade = q; return q > 0.0001; });
     if (!ok.length) return avisar('Não há base disponível na pesagem para enviar.', 'erro');
-    if (await executar(() => api.rpc('criar_transferencia', { p: { origem_id: pes.id, destino_id: mac.id, enviar: true, observacao: 'Bases da pesagem', itens: ok } }), 'Bases enviadas para as masseiras.')) await recarregar(true);
+    if (await executar(() => api.rpc('criar_transferencia', { p: { origem_id: pes.id, destino_id: mac.id, enviar: true, observacao: 'Bases da pesagem', itens: ok,
+      ...(op ? { operador_id: op.id, pin: op.pin } : {}) } }), 'Bases enviadas para as masseiras.')) await recarregar(true);
   }
   return html`<div class="aviso-faixa azul"><span><${Icone} nome="caminhao" tam=${18} /> <b>${rec(total)}</b> pesada(s) e ainda na pesagem: ${pend.map((f) => `${dados.mapa.ficha.get(f.ficha_id)?.codigo} (${num(f.na_pesagem, 1)})`).join(', ')}</span>
-    <button class="btn btn-pri btn-peq" disabled=${ocupado} onClick=${enviar}>Enviar para as masseiras</button></div>`;
+    <button class="btn btn-pri btn-peq" disabled=${ocupado} onClick=${() => (comOperador ? comOperador(enviar) : enviar())}>Enviar para as masseiras</button></div>`;
 }
 
 // Etapas da programação em miniatura (a pesar → finalizado)

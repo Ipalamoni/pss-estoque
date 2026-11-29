@@ -23,6 +23,20 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   papel), v2.27.0 (nome da produção × produto comercial), integração ERP 1.1.0 (2º destino vendas, rodando no
   servidor desde 26/11 21:42, valores em R$ chegando). Pacote de instruções do VENDAS entregue ao dono.
 
+## ✅ FEITO em 29/11/2026 (dono autorizou tudo e saiu; token novo "claude-artas-2" funcionando)
+- Banco v2.27 (Produtos comerciais) APLICADO em produção (6 × OK).
+- Banco v2.28 APLICADO (5 × OK): `operadores.areas` (masseira/pesagem), `producoes.operador_id`,
+  `_operador_ok_area`, `entrar_operador_area`, `salvar_operador` com áreas, `registrar_producao` com operadora
+  (opcional) e MOTIVO obrigatório na base fora da programação.
+- App v2.28.0: melhorias 5, 1, 2 e 4 (lista abaixo). QUIOSQUE = quem tem só papéis padeiro/pesagem (`ehQuiosque`):
+  sem menu/sininho/barra; só a tela de trabalho (masseiras e/ou `#pesagem` = `js/telas/pesagem-tablet.js`); não sai
+  por falta de uso; "Sair do tablet" pede a senha do usuário do tablet. Masseiras e balança: cada ação pede nome +
+  senha (`js/entrar-operador.js`, filtrado por área) e a pessoa sai depois da ação. Cadastro "Masseiras e operadores"
+  (aba Operadores): onde trabalha + "Redefinir senha" (a pessoa digita 2×; ninguém vê a senha). Atualização: confere
+  versão nova a cada 30 min e aplica sozinha em momento seguro (quiosque 20 s parado; demais 10 min); recarrega se o
+  CSS não carregar. Testado na demonstração (13 perfis, quiosque masseira e balança, base avulsa com operadora).
+  PENDENTE da nº 4: o "Entendi" do aviso da PESAGEM ainda confirma sem a senha da operadora (vai na v2.29).
+
 ## 📝 MELHORIAS ANOTADAS (dono passando em 29/11/2026: NÃO aplicar ainda; ao fim, sugerir ordem e pedir OK)
 1. **Tablet da produção direto na tela das masseiras:** quem entra só com o papel padeiro cai direto em "Produção
    Masseiras", SEM menu lateral nem barra de baixo; só aquela tela, com as ações do operador: iniciar batelada,
@@ -93,7 +107,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Pergunta aberta ao dono: padeiro criar a própria senha no 1º acesso do tablet (proposta feita, aguardando "pode fazer").
 
 ## Situação atual (24/11/2026)
-- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.27.0).
+- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.28.0).
 - Banco de produção (Supabase `kuttfnmjvzgzebjpjvvy`, "estoque-pss"): versão **2.24.0**, todas as
   conferências OK. Não mexer no projeto Supabase `pss-vendas`.
 - Robô do ERP (26/11/2026): 1º teste no servidor trouxe TODOS os pedidos não cancelados (13.115 em 90 dias).

@@ -71,12 +71,15 @@ const TelaCadastrosProducao = preguicosa(() => import('./telas/cadastros-produca
 const TelaHistoricoProducao = preguicosa(() => import('./telas/historico-producao.js'), 'TelaHistoricoProducao');
 const TelaPedidosErp = preguicosa(() => import('./telas/pedidos-erp.js'), 'TelaPedidosErp');
 const TelaProdutosComerciais = preguicosa(() => import('./telas/produtos-comerciais.js'), 'TelaProdutosComerciais');
+const TelaPesagemTablet = preguicosa(() => import('./telas/pesagem-tablet.js'), 'TelaPesagemTablet');
 
 const CFG = window.CONFIG || {};
 const TODOS = Object.keys(PAPEIS).filter((p) => !['financeiro', 'faturamento', 'padeiro', 'frota', 'integracao'].includes(p));   // frota: só o módulo de veículos   // financeiro: só pedidos/pagamentos e previsão; faturamento: só previsão; padeiro: só a produção
 const GESTAO = ['admin', 'diretoria', 'engenharia', 'gestor_producao'];
 // QUIOSQUE (tablet da produção): quem tem SÓ papéis de chão de fábrica (padeiro e/ou pesagem)
 export const ehQuiosque = (papeis) => !!papeis && papeis.length > 0 && papeis.every((p) => ['padeiro', 'pesagem'].includes(p));
+// no quiosque a pessoa só tem a tela de trabalho dela: masseiras (padeiro) e/ou pesagem (balança)
+const TELAS_QUIOSQUE = ['maceiras', 'pesagem'];
 
 // Menu: quem vê cada tela (as gravações são conferidas de novo no banco)
 const MENU = [
@@ -95,6 +98,7 @@ const MENU = [
   { id: 'finalizar', titulo: 'Finalizar bateladas', papeis: ['admin', 'engenharia', 'diretoria', 'gestor_producao'], tela: TelaFinalizar, aoVivo: true },
   { id: 'historico-producao', titulo: 'Histórico da produção', papeis: ['admin', 'engenharia', 'gestor_producao', 'diretoria'], tela: TelaHistoricoProducao, aoVivo: true },
   { id: 'saidas-producao', titulo: 'Saídas da produção', papeis: ['admin', 'engenharia', 'pesagem', 'almoxarifado', 'diretoria', 'gestor_producao'], tela: TelaSaidasProducao },
+  { id: 'pesagem', titulo: 'Pesagem', papeis: ['pesagem'], tela: TelaPesagemTablet, aoVivo: true, soQuiosque: true },   // v2.27.1: tablet da balança
   { grupo: 'Estoque' },
   { id: 'estoque-local', titulo: 'Estoque por local', papeis: TODOS, tela: TelaEstoqueLocal, aoVivo: true },
   { id: 'transferencias', titulo: 'Transferências', papeis: ['admin', 'almoxarifado', 'recebimento', 'pesagem', 'engenharia', 'diretoria', 'gestor_producao'], tela: TelaTransferencias, aoVivo: true },
@@ -113,7 +117,7 @@ const MENU = [
   { id: 'fornecedores', titulo: 'Fornecedores', papeis: ['admin', 'comprador', 'almoxarifado', 'recebimento', 'diretoria'], tela: TelaFornecedores },
   { id: 'fichas', titulo: 'Fichas técnicas', papeis: ['admin', 'engenharia', 'pesagem', 'almoxarifado', 'diretoria'], tela: TelaFichas },
   { id: 'produtos-comerciais', titulo: 'Produtos comerciais', papeis: ['admin', 'engenharia', 'gestor_producao'], tela: TelaProdutosComerciais },   // v2.27: de-para pão comercial × nome da produção
-  { id: 'cadastros-producao', titulo: 'Masseiras e padeiros', papeis: ['admin', 'engenharia', 'diretoria', 'gestor_producao'], tela: TelaCadastrosProducao },
+  { id: 'cadastros-producao', titulo: 'Masseiras e operadores', papeis: ['admin', 'engenharia', 'diretoria', 'gestor_producao'], tela: TelaCadastrosProducao },
   { grupo: 'Manutenção de veículos', papeis: ['admin', 'frota'] },
   { id: 'frota', titulo: 'Painel da frota', papeis: ['admin', 'frota'], tela: TelaFrotaPainel },
   { id: 'frota-apontar', titulo: 'Apontar despesas', papeis: ['admin', 'frota'], tela: TelaFrotaApontar },
@@ -146,10 +150,11 @@ const BLOCOS = {
   frota: ['frota', 'frota-apontar', 'frota-placas'],
 };
 export function blocosDoUsuario(papeisReais) {
-  const telas = new Set(MENU.filter((m) => m.id && m.papeis.some((x) => (papeisReais || []).includes(x))).map((m) => m.id));
+  const q = ehQuiosque(papeisReais);
+  const telas = new Set(MENU.filter((m) => m.id && m.papeis.some((x) => (papeisReais || []).includes(x)) && (q ? TELAS_QUIOSQUE.includes(m.id) : !m.soQuiosque)).map((m) => m.id));
   const tem = (b) => BLOCOS[b].some((id) => telas.has(id));
   const papel = (x) => (papeisReais || []).includes(x);
-  const b = { compras: tem('compras') || papel('comprador') || papel('financeiro'), consumo: tem('consumo'), requisicoes: tem('requisicoes'), frota: tem('frota') };
+  const b = { compras: tem('compras') || papel('comprador') || papel('financeiro'), consumo: tem('consumo'), requisicoes: tem('requisicoes'), frota: tem('frota') && !q };
   b.fornecedores = b.compras || b.consumo;   // o consumo médio usa o prazo de entrega do fornecedor
   return b;
 }
@@ -356,6 +361,41 @@ function Sininho({ dados, papeis, ir, usuario, recarregar }) {
       ${podeAvisar && html`<button class="btn btn-sec btn-peq" onClick=${() => Notification.requestPermission()}>Ativar avisos neste aparelho</button>`}
     </div>`}
   </div>`;
+}
+
+// ------------------------- Topo do QUIOSQUE (tablet da produção) -------------------
+// Sem menu, sem sininho, sem "sair" ao alcance do operador: para sair é preciso a senha do usuário do tablet.
+function TopoQuiosque({ atual, real, visao, telas, ativa, sair, voltarAoMeu }) {
+  const [sairAberto, setSairAberto] = useState(false);
+  return html`<header class="topo topo-quiosque">
+      <span class="marca"><img src="icons/logo-pss.png" alt="Pães São Sebastião" /><span class="marca-sep" aria-hidden="true"></span><${MarcaArtas} classe="marca-sistema" /></span>
+      ${telas.length > 1 && html`<nav class="quiosque-telas" aria-label="Telas">${telas.map((t) => html`<a href=${'#' + t.id} class=${'btn ' + (t.id === ativa ? 'btn-pri' : 'btn-sec')} aria-current=${t.id === ativa ? 'page' : null}>${t.titulo}</a>`)}</nav>`}
+      <div class="topo-usuario">
+        <span class="so-tela"><strong>${atual.nome}</strong><small>${atual.funcao || 'Tablet da produção'}</small></span>
+        <${BotaoTema} />
+        ${visao ? html`<button class="btn btn-sec btn-peq" onClick=${voltarAoMeu}>Voltar ao meu acesso</button>`
+          : html`<button class="btn-icone" title="Sair do tablet (pede a senha do usuário do tablet)" aria-label="Sair do tablet" onClick=${() => setSairAberto(true)}><${Icone} nome="sair" /></button>`}
+      </div>
+    </header>
+    ${visao && html`<div class="faixa-vendo"><${Icone} nome="usuarios" tam=${16} /> Vendo como <b>${visao.nome}</b> (tablet da produção). O que você fizer fica registrado em seu nome (${real.nome}).</div>`}
+    ${sairAberto && html`<${SairQuiosque} usuario=${real} sair=${sair} aoFechar=${() => setSairAberto(false)} />`}`;
+}
+function SairQuiosque({ usuario, sair, aoFechar }) {
+  const [s, setS] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  async function ok(e) {
+    e.preventDefault();
+    if (!s) return;
+    setOcupado(true);
+    try { await api.entrar(usuario.usuario, s); await sair(); } catch { avisar('Senha incorreta. O tablet continua conectado.', 'erro'); setS(''); } finally { setOcupado(false); }
+  }
+  return html`<${Modal} semProtecao titulo="Sair do tablet" aoFechar=${aoFechar}>
+    <form onSubmit=${ok}>
+      <p>Para sair, digite a senha do usuário <b>${usuario.usuario}</b> (a do tablet, não a de 6 números). Depois será preciso entrar de novo.</p>
+      <${Campo} rotulo="Senha do tablet"><input class="entrada" type="password" autocomplete="current-password" value=${s} onInput=${(e) => setS(e.target.value)} /></${Campo}>
+      <div class="form-acoes"><button type="button" class="btn btn-sec" onClick=${aoFechar}>Voltar</button><button class="btn btn-perigo" disabled=${ocupado || !s}>${ocupado ? 'Saindo…' : 'Sair do tablet'}</button></div>
+    </form>
+  </${Modal}>`;
 }
 
 // ------------------------- Login ------------------------------------
@@ -618,6 +658,9 @@ function App() {
   // Sai sozinho depois de muito tempo sem uso (computador compartilhado)
   useEffect(() => {
     if (!usuario) return;
+    // QUIOSQUE (tablet da produção, fixo na tela e no carregador): não sai por falta de uso. Ninguém da produção
+    // sabe a senha do tablet; a proteção é o papel mínimo do usuário e a senha de 6 números a cada ação.
+    if (ehQuiosque(usuario.papeis)) return;
     // SEGURANÇA: perfis com mais poder (administrador, diretoria, financeiro) saem antes (2 h parado);
     // os demais em 8 h. Com algo digitado e não salvo, espera o prazo maior (não perder o que foi digitado).
     const gestao = (usuario.papeis || []).some((p) => ['admin', 'diretoria', 'financeiro'].includes(p));
@@ -764,7 +807,9 @@ function App() {
   const atual = visao || usuario;             // de quem são as telas mostradas
   const papeis = atual.papeis || [];
   definirOcultarValores(!veValores(papeis));   // pesagem/padeiro: nenhum R$ na tela
-  const visiveis = MENU.filter((m) => !m.papeis || m.papeis.some((x) => papeis.includes(x)))
+  const quiosque = ehQuiosque(papeis);
+  const visiveis = (quiosque ? MENU.filter((m) => TELAS_QUIOSQUE.includes(m.id) && m.papeis.some((x) => papeis.includes(x)))
+    : MENU.filter((m) => !m.soQuiosque && (!m.papeis || m.papeis.some((x) => papeis.includes(x)))))
     .filter((m, i, l) => !m.grupo || (l[i + 1] && !l[i + 1].grupo));   // esconde grupo vazio
   const padrao = papeis.length === 1 && papeis[0] === 'padeiro' ? visiveis.find((m) => m.id === 'maceiras') : null;
   const itemAtual = (rota === 'inicio' && padrao) || visiveis.find((m) => m.id === rota) || visiveis.find((m) => !m.grupo);
@@ -773,7 +818,19 @@ function App() {
   const grupoAtual = (() => { let g = null; for (const m of visiveis) { if (m.grupo) g = m.grupo; else if (m.id === itemAtual.id) return g; } return null; })();
   const Tela = itemAtual.tela;
   telasRef.current = visiveis;
-  const ctx = { usuario: atual, real, vendoComo: !!visao, verComo: escolherVisao, papeis, dados, recarregar, ir, voltar, rota: itemAtual.id, garantirHistorico, trilha: { grupo: grupoAtual, titulo: itemAtual.titulo }, estadoRota, setEstadoRota, podeFazer: (a) => pode(papeis, a), api };
+  const ctx = { quiosque, usuario: atual, real, vendoComo: !!visao, verComo: escolherVisao, papeis, dados, recarregar, ir, voltar, rota: itemAtual.id, garantirHistorico, trilha: { grupo: grupoAtual, titulo: itemAtual.titulo }, estadoRota, setEstadoRota, podeFazer: (a) => pode(papeis, a), api };
+
+  if (quiosque) return html`<${Ctx.Provider} value=${ctx}>
+    ${api.modo === 'demo' && html`<div class="faixa-demo">MODO DEMONSTRAÇÃO · dados fictícios
+      <button class="btn-link" onClick=${async () => { await api.reiniciarDemo(); location.reload(); }}>reiniciar dados</button></div>`}
+    <${TopoQuiosque} atual=${atual} real=${real} visao=${visao} telas=${visiveis} ativa=${itemAtual.id} sair=${sair} voltarAoMeu=${() => escolherVisao(null)} />
+    <main class="conteudo quiosque" id="conteudo" tabindex="-1">
+      <div class="conteudo-miolo">${dados ? html`<${Tela} key=${itemAtual.id} />` : html`<${Carregando} texto="Carregando dados…" />`}</div>
+    </main>
+    ${novaVersao && html`<div class="faixa-versao">Há uma versão nova do sistema. <button class="btn btn-pri btn-peq" onClick=${protegido(() => location.reload())}>Atualizar agora</button></div>`}
+    <${HostConfirmacao} />
+    <${Avisos} />
+  </${Ctx.Provider}>`;
 
   return html`<${Ctx.Provider} value=${ctx}>
     ${api.modo === 'demo' && html`<div class="faixa-demo">MODO DEMONSTRAÇÃO · dados fictícios
@@ -849,6 +906,25 @@ if (CFG.MODO === 'supabase' && dentroDeOutroSite) {
 } else {
   render(html`<${App} />`, document.getElementById('app'));
 }
+
+// v2.27.1: o VISUAL (css/app.css) não carregou (internet oscilou na hora): tenta de novo e, se não vier, recarrega a
+// página uma vez (no tablet da produção ninguém vai saber recarregar uma tela "sem formatação").
+function conferirVisual(tentativa = 0) {
+  const ok = getComputedStyle(document.documentElement).getPropertyValue('--cor').trim() !== '';
+  if (ok) return;
+  if (tentativa === 0) {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/app.css?r=' + Date.now();
+    document.head.appendChild(l);
+    setTimeout(() => conferirVisual(1), 4000);
+    return;
+  }
+  let ultima = 0; try { ultima = Number(sessionStorage.getItem('pss-recarregou-visual')) || 0; } catch { /* ignora */ }
+  if (Date.now() - ultima > 120000) {
+    try { sessionStorage.setItem('pss-recarregou-visual', String(Date.now())); } catch { /* ignora */ }
+    location.reload();
+  }
+}
+window.addEventListener('load', () => setTimeout(() => conferirVisual(0), 1500));
 
 // App instalável (PWA): registra o service worker quando possível
 // funciona offline e pode ser instalado como aplicativo (fora da prévia, que roda dentro de um quadro)

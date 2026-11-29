@@ -2,21 +2,24 @@
 // PRODUÇÃO MACEIRAS — tela do padeiro (pensada para tablet)
 // Quadrados grandes por maceira, semáforo, fila por prioridade,
 // receber bases da pesagem, iniciar 1 batelada por vez, saída avulsa.
-// O padeiro se identifica com o nome + senha de 6 números (troca rápida).
+// v2.27.1: cada AÇÃO pede o padeiro (nome + senha de 6 números) e ele SAI sozinho depois da ação.
+// Olhar a tela (masseiras, fila, o que está batendo) é livre, sem senha.
 // =====================================================================
 import { html, useState, useEffect, useRef, useApp, Cabecalho, Modal, Campo, Numero, Escolher, Etiqueta, Carregando, Vazio, useAcao, confirmar, avisar, n } from '../ui.js';
 import { qtd, num, qu, hojeISO, pl, mensagemErro } from '../util.js';
 import { Icone } from '../icones.js';
+import { EntrarOperador } from '../entrar-operador.js';
 import { FaixaAviso, useAlertaSonoro, avisosPendentes } from '../aviso-producao.js';
 import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, saldoLocal, localTipo, misturaDaFicha, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
 
 const ehFermento = (p) => /ferment/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
 const ehFarinha = (p) => /farinha/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
-const SAIR_APOS_MIN = 10;   // padeiro sem mexer no tablet: volta para a escolha de nome
+const SAIR_APOS_MIN = 2;   // rede de segurança: ninguém fica identificado parado no tablet
 
 export function TelaMaceiras() {
   const { dados, podeFazer, papeis, api, recarregar } = useApp();
-  const soPadeiro = (papeis || []).length === 1 && papeis[0] === 'padeiro';
+  const { quiosque } = useApp();
+  const soPadeiro = quiosque || ((papeis || []).length === 1 && papeis[0] === 'padeiro');
   const opera = podeFazer('batelada');
   const [operador, setOperador] = useState(null);       // { id, nome, pin }
   const [trocar, setTrocar] = useState(false);
@@ -27,7 +30,7 @@ export function TelaMaceiras() {
   useEffect(() => {   // troca rápida: sem uso por alguns minutos, pede o nome de novo
     const marcar = () => { ultimo.current = Date.now(); };
     ['click', 'touchstart', 'keydown'].forEach((e) => document.addEventListener(e, marcar, { passive: true }));
-    const t = setInterval(() => { if (operador && Date.now() - ultimo.current > SAIR_APOS_MIN * 60000) setOperador(null); }, 30000);
+    const t = setInterval(() => { if (operador && Date.now() - ultimo.current > SAIR_APOS_MIN * 60000 && !document.querySelector('.modal-fundo')) setOperador(null); }, 30000);
     return () => { clearInterval(t); ['click', 'touchstart', 'keydown'].forEach((e) => document.removeEventListener(e, marcar)); };
   }, [operador]);
   const [aberta, setAberta] = useState(null);
@@ -50,6 +53,7 @@ export function TelaMaceiras() {
   const emProd = fluxo.bateladas.filter((b) => b.situacao === 'em_producao').sort((a, b) => String(a.iniciada_em).localeCompare(String(b.iniciada_em)));
   const resumoChegando = [...dados.transfItens.filter((i) => chegando.some((t) => t.id === i.transferencia_id))
     .reduce((m, i) => { const d = dados.mapa.produto.get(i.produto_id)?.descricao || 'Base'; return m.set(d, (m.get(d) || 0) + Number(i.quantidade)); }, new Map()).entries()];
+  const sair = () => setOperador(null);   // depois de cada ação o padeiro sai (a próxima pede a senha de novo)
   const exigir = (f) => () => { if (!opera) return avisar('Só o padeiro (ou o PCP) opera esta tela.', 'aviso'); if (!operador) { pendente.current = f; return setTrocar(true); } f(); };
 
   return html`<${Cabecalho} titulo="Produção Masseiras" semVoltar=${soPadeiro} semTrilha=${soPadeiro} />
@@ -74,10 +78,9 @@ export function TelaMaceiras() {
     </section>`}
     <div class="mac-topo">
       <div class="mac-quem">
-        ${opera ? html`<button class=${'mac-operador' + (operador ? '' : ' vazio')} onClick=${() => setTrocar(true)}>
-          <span class="mac-avatar">${operador ? operador.nome.slice(0, 1) : '?'}</span>
-          <span><small>${operador ? 'Padeiro' : 'Toque para entrar'}</small><b>${operador ? operador.nome : 'Quem está trabalhando?'}</b></span>
-          <span class="mac-trocar"><${Icone} nome="trocar" tam=${16} /> ${operador ? 'Trocar' : 'Entrar'}</span></button>`
+        ${opera ? html`<div class="mac-operador vazio mac-info" role="note">
+          <span class="mac-avatar"><${Icone} nome="chave" tam=${22} /></span>
+          <span><small>Como usar</small><b>Toque no que vai fazer</b><small>Cada ação pede o seu nome e a sua senha. Depois a tela fica livre de novo.</small></span></div>`
         : html`<div class="alerta">Visualização: só o padeiro (ou o PCP) inicia bateladas nesta tela.</div>`}
       </div>
       <div class="mac-contadores">
@@ -118,18 +121,19 @@ export function TelaMaceiras() {
         if (abertas.length) setFinalizar({ bs: abertas, depois: () => setIniciar({ prog: p, maceira: aberta }) });
         else setIniciar({ prog: p, maceira: aberta });
       }, pendente)}
-      aoFinalizar=${exigir2(opera, operador, setTrocar, (bs) => setFinalizar({ bs }), pendente)} operador=${operador} />`}
+      aoFinalizar=${exigir2(opera, operador, setTrocar, (bs) => setFinalizar({ bs }), pendente)} operador=${operador}
+      exigirAcao=${(f) => exigir2(opera, operador, setTrocar, f, pendente)} aoTerminarAcao=${sair} />`}
     ${finalizar && html`<${FinalizarBatelada} bs=${finalizar.bs} operador=${operador} antes=${!!finalizar.depois}
-      aoFechar=${(ok) => { const d = finalizar.depois; setFinalizar(null); if (ok && d) d(); }} />`}
+      aoFechar=${(ok) => { const d = finalizar.depois; setFinalizar(null); if (ok && d) d(); else sair(); }} />`}
     ${iniciar && html`<${IniciarBatelada} prog=${iniciar.prog} maceira=${iniciar.maceira} operador=${operador} fluxo=${fluxo} agora=${agora}
-      aoFechar=${(ok) => { setIniciar(null); if (ok) setAberta(null); }} />`}
-    ${receber && html`<${ReceberMisturas} chegando=${chegando} operador=${operador} aoFechar=${() => setReceber(false)} />`}
-    ${avulsa && html`<${SaidaAvulsaPadeiro} operador=${operador} aoFechar=${() => setAvulsa(false)} />`}
+      aoFechar=${(ok) => { setIniciar(null); sair(); if (ok) setAberta(null); }} />`}
+    ${receber && html`<${ReceberMisturas} chegando=${chegando} operador=${operador} aoFechar=${() => { setReceber(false); sair(); }} />`}
+    ${avulsa && html`<${SaidaAvulsaPadeiro} operador=${operador} aoFechar=${() => { setAvulsa(false); sair(); }} />`}
     ${/* telas de nome + senha por ÚLTIMO: abrem por cima de qualquer janela */''}
     ${trocar && html`<${EntrarOperador} aoFechar=${() => { pendente.current = null; setTrocar(false); }}
       aoEntrar=${(o) => { setOperador(o); setTrocar(false); ultimo.current = Date.now(); const f = pendente.current; pendente.current = null; if (f) setTimeout(f, 0); }} />`}
     ${ciente && html`<${EntrarOperador} titulo="Quem viu o aviso?" aoFechar=${() => setCiente(false)}
-      aoEntrar=${async (o) => { const r = await confirmarAvisos({ api, recarregar }, o, avisos); if (r !== null) { setCiente(false); setOperador(o); ultimo.current = Date.now(); } }} />`}
+      aoEntrar=${async (o) => { const r = await confirmarAvisos({ api, recarregar }, o, avisos); if (r !== null) setCiente(false); }} />`}
   </div>`;
 }
 async function confirmarAvisos({ api, recarregar }, o, avisos) {
@@ -150,38 +154,10 @@ const filaReal = (progs) => progs.filter((l) => !l.finalizada).sort((a, b) => et
 
 const exigir2 = (opera, operador, setTrocar, f, pendente) => (...a) => { if (!opera) return avisar('Só o padeiro (ou o PCP) opera esta tela.', 'aviso'); if (!operador) { if (pendente) pendente.current = () => f(...a); return setTrocar(true); } return f(...a); };
 
-// ------------------------- entrar: nome + senha de 6 números -------------------------
-function EntrarOperador({ aoFechar, aoEntrar, titulo }) {
-  const { dados, api } = useApp();
-  const [quem, setQuem] = useState(null);
-  const [pin, setPin] = useState('');
-  const [ocupado, executar] = useAcao();
-  const ops = dados.operadores.filter((o) => o.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
-  async function tecla(d) {
-    if (d === 'apagar') return setPin((p) => p.slice(0, -1));
-    const novo = (pin + d).slice(0, 6);
-    setPin(novo);
-    if (novo.length === 6) {
-      const r = await executar(() => api.rpc('entrar_operador', { p_operador: quem.id, p_pin: novo }));
-      if (r) aoEntrar({ id: quem.id, nome: quem.nome, pin: novo }); else setPin('');
-    }
-  }
-  return html`<${Modal} titulo=${quem ? `Senha de ${quem.nome}` : (titulo || 'Quem está trabalhando?')} aoFechar=${aoFechar} largo>
-    ${!quem ? html`<div class="op-grade">${ops.map((o) => html`<button class="op-botao" onClick=${() => { setQuem(o); setPin(''); }}>
-        <span class="mac-avatar grande">${o.nome.slice(0, 1)}</span><b>${o.nome}</b></button>`)}</div>
-      ${!ops.length && html`<${Vazio} texto="Nenhum padeiro cadastrado. O PCP cadastra em Cadastros › Masseiras, linhas e padeiros." />`}`
-    : html`<div class="pin">
-        <div class="pin-pontos">${[0, 1, 2, 3, 4, 5].map((i) => html`<span class=${i < pin.length ? 'cheio' : ''}></span>`)}</div>
-        <div class="pin-teclado">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'voltar', '0', 'apagar'].map((d) => d === 'voltar'
-          ? html`<button class="pin-tecla sec" onClick=${() => { setQuem(null); setPin(''); }}>‹ Nomes</button>`
-          : html`<button class=${'pin-tecla' + (d === 'apagar' ? ' sec' : '')} disabled=${ocupado} onClick=${() => tecla(d)}>${d === 'apagar' ? '⌫' : d}</button>`)}</div>
-        ${api.modo === 'demo' && html`<p class="nota">Demonstração: a senha de todos os padeiros é <b>123456</b>.</p>`}
-      </div>`}
-  </${Modal}>`;
-}
+// (a tela de nome + senha de 6 números mudou para ../entrar-operador.js: a balança usa a mesma)
 
 // ------------------------- maceira aberta: fila por prioridade -------------------------
-function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinalizar, operador }) {
+function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinalizar, operador, exigirAcao, aoTerminarAcao }) {
   const { dados } = useApp();
   const nomeOp = (id) => dados.mapa.operador.get(id)?.nome || '';
   const [acao, setAcao] = useState(null);
@@ -235,7 +211,7 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
             ${(batendoAqui.length > 0 || (opera && l.pronto > 0)) && html`<div class="fila-acoes2">
               ${batendoAqui.length > 0 && html`<button class="btn-afinalizar" disabled=${!opera} onClick=${() => aoFinalizar(batendoAqui)}
                 title="Bateladas desta receita que começaram e ainda não foram finalizadas"><${Icone} nome="aviso" tam=${15} /> ${batendoAqui.length} a finalizar</button>`}
-              ${opera && l.pronto > 0 && html`<button class="btn-link" onClick=${() => setAcao(l)}>devolver / perda</button>`}
+              ${opera && l.pronto > 0 && html`<button class="btn-link" onClick=${exigirAcao(() => setAcao(l))}>devolver / perda</button>`}
             </div>`}
           </div>
         </div>`;
@@ -244,7 +220,7 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
     ${batidas.length ? html`<div class="batidas">${batidas.slice(0, 12).map((b, i) => html`<span class=${'batida ' + b.situacao}>
       <b>${batidas.length - i}ª</b> · ${dados.mapa.ficha.get(b.ficha_id)?.nome} · ${hora(b.iniciada_em)}${b.finalizada_em ? ` → ${hora(b.finalizada_em)}` : ' → batendo'} · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}
       <${SeloTempo} estado=${estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, m))} min=${duracaoBatelada(b, agora)} /></span>`)}</div>` : html`<p class="nota">Nenhuma batelada iniciada hoje.</p>`}
-    ${acao && html`<${DevolverPerda} l=${acao} operador=${operador} aoFechar=${() => setAcao(null)} />`}
+    ${acao && operador && html`<${DevolverPerda} l=${acao} operador=${operador} aoFechar=${() => { setAcao(null); aoTerminarAcao(); }} />`}
     ${foraOrdem && html`<${Modal} semProtecao titulo="Atenção: esta não é a 1ª da fila" aoFechar=${() => setForaOrdem(null)}>
       <div class="fora-ordem">
         <p>A 1ª da fila agora é <b>${dados.mapa.ficha.get(primeira?.ficha_id)?.nome}</b>.</p>

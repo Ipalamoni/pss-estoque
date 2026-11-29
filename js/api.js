@@ -6,7 +6,7 @@
 import { apiDemo } from './demo.js';
 
 const CFG = window.CONFIG || {};
-const COLUNAS = { operadores: 'id, nome, ativo, criado_em' };   // a senha do padeiro nunca é lida pela tela
+const COLUNAS = { operadores: 'id, nome, ativo, criado_em, areas' };   // a senha do padeiro nunca é lida pela tela
 
 function criarApiSupabase() {
   if (!window.supabase || !CFG.SUPABASE_URL || !CFG.SUPABASE_CHAVE_PUBLICAVEL) {

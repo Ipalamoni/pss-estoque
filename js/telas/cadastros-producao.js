@@ -1,5 +1,5 @@
 // =====================================================================
-// CADASTROS DA PRODUÇÃO: maceiras, linhas, padeiros (senha de 6 números) e tempos do semáforo
+// CADASTROS DA PRODUÇÃO: maceiras, linhas, operadores (masseira e balança, senha de 6 números) e tempos do semáforo
 // =====================================================================
 import { html, useState, useApp, Cabecalho, Abas, Tabela, Etiqueta, Modal, Campo, Numero, Vazio, useAcao, avisar, n } from '../ui.js';
 import { num, pode } from '../util.js';
@@ -11,8 +11,8 @@ export function TelaCadastrosProducao() {
   const [aba, setAba] = useState('maceiras');
   const edita = pode(papeis, 'producao_config');
   return html`
-    <${Cabecalho} titulo="Cadastros da produção" sub="Masseiras, linhas, padeiros e os tempos que acendem o semáforo." />
-    <${Abas} abas=${[{ id: 'maceiras', titulo: 'Masseiras' }, { id: 'padeiros', titulo: 'Padeiros' }, { id: 'linhas', titulo: 'Linhas' }, { id: 'tempos', titulo: 'Tempos e semáforo' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Cabecalho} titulo="Cadastros da produção" sub="Masseiras, linhas, operadores (padeiros e balança) e os tempos que acendem o semáforo." />
+    <${Abas} abas=${[{ id: 'maceiras', titulo: 'Masseiras' }, { id: 'padeiros', titulo: 'Operadores' }, { id: 'linhas', titulo: 'Linhas' }, { id: 'tempos', titulo: 'Tempos e semáforo' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'maceiras' && html`<${Maceiras} edita=${edita} />`}
     ${aba === 'padeiros' && html`<${Padeiros} edita=${edita} />`}
     ${aba === 'linhas' && html`<${Linhas} edita=${edita} />`}
@@ -62,42 +62,64 @@ function EditarMaceira({ m, aoFechar }) {
       <${Campo} rotulo="Ordem na tela"><${Numero} valor=${v.ordem} aoMudar=${(x) => setV({ ...v, ordem: x })} /></${Campo}>
     </div>
     <${Campo} rotulo="Linhas que costuma bater">${dados.linhas.length ? html`<${Chips} itens=${dados.linhas.filter((l) => l.ativo)} sel=${v.linhas} aoMudar=${(x) => setV({ ...v, linhas: x })} />` : html`<small>Cadastre as linhas na aba “Linhas”.</small>`}</${Campo}>
-    <${Campo} rotulo="Padeiros habituais (orientação)">${dados.operadores.length ? html`<${Chips} itens=${dados.operadores.filter((o) => o.ativo)} sel=${v.operadores} aoMudar=${(x) => setV({ ...v, operadores: x })} />` : html`<small>Cadastre os padeiros na aba “Padeiros”.</small>`}</${Campo}>
+    <${Campo} rotulo="Padeiros habituais (orientação)">${dados.operadores.length ? html`<${Chips} itens=${dados.operadores.filter((o) => o.ativo && (o.areas || ['masseira']).includes('masseira'))} sel=${v.operadores} aoMudar=${(x) => setV({ ...v, operadores: x })} />` : html`<small>Cadastre os padeiros na aba “Operadores”.</small>`}</${Campo}>
     <label class="check"><input type="checkbox" checked=${v.ativa} onChange=${(e) => setV({ ...v, ativa: e.target.checked })} /> Ativa</label>
   </${Modal}>`;
 }
 
+const AREAS = [{ id: 'masseira', t: 'Masseira' }, { id: 'pesagem', t: 'Balança (pesagem)' }];
+const textoAreas = (o) => (o.areas || ['masseira']).map((a) => AREAS.find((x) => x.id === a)?.t || a).join(' + ');
+
+// OPERADORES DA PRODUÇÃO (v2.28): cada pessoa da masseira e da balança, com a sua senha de 6 números.
+// No tablet, cada AÇÃO pede a senha de quem fez (fica registrado quem pesou, quem recebeu, quem bateu).
 function Padeiros({ edita }) {
   const { dados } = useApp();
   const [ed, setEd] = useState(null);
   const macs = (id) => dados.maceiras.filter((m) => (m.operadores || []).includes(id)).map((m) => m.nome).join(', ');
   return html`
-    ${edita && html`<div class="titulo-com-acao"><span></span><button class="btn btn-pri" onClick=${() => setEd({})}><${Icone} nome="mais" tam=${16} /> Novo padeiro</button></div>`}
-    <${Tabela} linhas=${dados.operadores} aoClicar=${edita ? setEd : null} vazio="Nenhum padeiro cadastrado." colunas=${[
+    ${edita && html`<div class="titulo-com-acao"><span></span><button class="btn btn-pri" onClick=${() => setEd({})}><${Icone} nome="mais" tam=${16} /> Novo operador</button></div>`}
+    <${Tabela} linhas=${dados.operadores} aoClicar=${edita ? setEd : null} vazio="Nenhum operador cadastrado." colunas=${[
       { chave: 'nome', titulo: 'Nome' },
+      { chave: 'areas', titulo: 'Onde trabalha', valor: (o) => textoAreas(o), render: (o) => textoAreas(o) },
       { chave: 'mac', titulo: 'Masseiras habituais', render: (o) => macs(o.id) || '–' },
       { chave: 'ativo', titulo: 'Situação', render: (o) => (o.ativo ? html`<${Etiqueta} cor="verde">ativo</${Etiqueta}>` : html`<${Etiqueta} cor="cinza">inativo</${Etiqueta}>`) },
     ]} />
-    <p class="nota">No tablet das masseiras fica um usuário “Masseiras”. Cada padeiro toca em <b>Trocar</b>, escolhe o nome e digita a senha de 6 números. Assim cada batelada fica com o nome de quem bateu.</p>
+    <p class="nota">No tablet da produção fica um usuário só. A cada ação (pesar, receber, iniciar, finalizar, saída avulsa) a pessoa toca no nome e digita a senha de 6 números; depois da ação ela sai sozinha. A senha ninguém vê, nem o administrador: se alguém esquecer, toque no nome dele aqui e use <b>Redefinir senha</b>, entregando o aparelho para a pessoa digitar a nova.</p>
     ${ed && html`<${EditarPadeiro} o=${ed} aoFechar=${() => setEd(null)} />`}`;
 }
 
 function EditarPadeiro({ o, aoFechar }) {
   const { api, recarregar } = useApp();
   const [nome, setNome] = useState(o.nome || '');
+  const [areas, setAreas] = useState(o.areas || ['masseira']);
+  const [trocarPin, setTrocarPin] = useState(!o.id);
   const [pin, setPin] = useState('');
+  const [pin2, setPin2] = useState('');
   const [ativo, setAtivo] = useState(o.ativo !== false);
   const [ocupado, executar] = useAcao();
+  const so6 = (v) => v.replace(/\D/g, '').slice(0, 6);
+  const alternar = (a) => setAreas((l) => (l.includes(a) ? l.filter((x) => x !== a) : [...l, a]));
   async function salvar() {
-    if (pin && !/^\d{6}$/.test(pin)) return avisar('A senha precisa ter exatamente 6 números.', 'erro');
-    if (!o.id && !pin) return avisar('Crie a senha de 6 números do padeiro.', 'erro');
-    if (await executar(() => api.rpc('salvar_operador', { p: { id: o.id || null, nome, pin: pin || null, ativo } }), 'Padeiro salvo.')) { await recarregar(true); aoFechar(); }
+    if (!nome.trim()) return avisar('Informe o nome.', 'erro');
+    if (!areas.length) return avisar('Marque onde a pessoa trabalha: masseira e/ou balança.', 'erro');
+    if (trocarPin) {
+      if (!/^\d{6}$/.test(pin)) return avisar('A senha precisa ter exatamente 6 números.', 'erro');
+      if (pin !== pin2) return avisar('As duas senhas não são iguais. Digite de novo.', 'erro');
+    }
+    if (await executar(() => api.rpc('salvar_operador', { p: { id: o.id || null, nome, areas, pin: trocarPin ? pin : null, ativo } }), trocarPin && o.id ? 'Senha redefinida.' : 'Operador salvo.')) { await recarregar(true); aoFechar(); }
   }
-  return html`<${Modal} titulo=${o.id ? o.nome : 'Novo padeiro'} aoFechar=${aoFechar}
-    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button><button class="btn btn-pri" disabled=${ocupado} onClick=${salvar}>Salvar</button>`}>
-    <${Campo} rotulo="Nome" obrigatorio><input class="entrada" value=${nome} onInput=${(e) => setNome(e.target.value)} /></${Campo}>
-    <${Campo} rotulo=${o.id ? 'Nova senha (6 números) — deixe vazio para manter' : 'Senha (6 números)'} ajuda="Combine a senha com o padeiro. Ela não aparece de novo depois de salva.">
-      <input class="entrada entrada-pin" inputmode="numeric" maxlength="6" autocomplete="off" value=${pin} onInput=${(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" /></${Campo}>
+  return html`<${Modal} titulo=${o.id ? o.nome : 'Novo operador'} aoFechar=${aoFechar}
+    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button><button class="btn btn-pri" disabled=${ocupado} onClick=${salvar}>${trocarPin && o.id ? 'Salvar nova senha' : 'Salvar operador'}</button>`}>
+    <${Campo} rotulo="Nome" obrigatorio><input class="entrada" maxlength="80" value=${nome} onInput=${(e) => setNome(e.target.value)} /></${Campo}>
+    <fieldset class="campo"><legend class="campo-rotulo">Onde trabalha <b class="obrig"> *</b></legend>
+      <div class="chips grandes">${AREAS.map((a) => html`<button type="button" class=${'chip' + (areas.includes(a.id) ? ' ativo' : '')} aria-pressed=${areas.includes(a.id)} onClick=${() => alternar(a.id)}>${a.t}</button>`)}</div>
+    </fieldset>
+    ${o.id && !trocarPin && html`<button class="btn btn-sec" onClick=${() => setTrocarPin(true)}><${Icone} nome="chave" tam=${16} /> Redefinir senha</button>`}
+    ${trocarPin && html`<div class="alerta">${o.id ? 'Entregue o aparelho para a pessoa digitar a nova senha.' : 'Peça para a pessoa digitar a senha dela.'} A senha não aparece depois de salva, para ninguém.</div>
+      <div class="grade">
+        <${Campo} rotulo="Senha (6 números)"><input class="entrada entrada-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" value=${pin} onInput=${(e) => setPin(so6(e.target.value))} placeholder="••••••" /></${Campo}>
+        <${Campo} rotulo="Digite de novo"><input class="entrada entrada-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" value=${pin2} onInput=${(e) => setPin2(so6(e.target.value))} placeholder="••••••" /></${Campo}>
+      </div>`}
     <label class="check"><input type="checkbox" checked=${ativo} onChange=${(e) => setAtivo(e.target.checked)} /> Ativo</label>
   </${Modal}>`;
 }
