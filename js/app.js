@@ -75,6 +75,8 @@ const TelaProdutosComerciais = preguicosa(() => import('./telas/produtos-comerci
 const CFG = window.CONFIG || {};
 const TODOS = Object.keys(PAPEIS).filter((p) => !['financeiro', 'faturamento', 'padeiro', 'frota', 'integracao'].includes(p));   // frota: só o módulo de veículos   // financeiro: só pedidos/pagamentos e previsão; faturamento: só previsão; padeiro: só a produção
 const GESTAO = ['admin', 'diretoria', 'engenharia', 'gestor_producao'];
+// QUIOSQUE (tablet da produção): quem tem SÓ papéis de chão de fábrica (padeiro e/ou pesagem)
+export const ehQuiosque = (papeis) => !!papeis && papeis.length > 0 && papeis.every((p) => ['padeiro', 'pesagem'].includes(p));
 
 // Menu: quem vê cada tela (as gravações são conferidas de novo no banco)
 const MENU = [
@@ -522,12 +524,35 @@ function App() {
   const [novaVersao, setNovaVersao] = useState(false);
   useEffect(() => { if (usuario?.user_id) carregarPreferencias(usuario.user_id); }, [usuario?.user_id]);   // colunas escolhidas por esta pessoa
   useEffect(() => {   // aviso de versão nova (o service worker trocou os arquivos)
-    if (!('serviceWorker' in navigator)) return;
+    if (!('serviceWorker' in navigator)) return undefined;
     let tinha = !!navigator.serviceWorker.controller;
     const f = () => { if (tinha) { setNovaVersao(true); window.__versaoTrocou = true; } tinha = true; };
     navigator.serviceWorker.addEventListener('controllerchange', f);
-    return () => navigator.serviceWorker.removeEventListener('controllerchange', f);
-  }, []);            // perfil que o administrador está vendo
+    // v2.27.1: confere se há versão nova a cada 30 min e ao voltar para o app. Sem isto, um aparelho que fica aberto
+    // o dia todo (tablet da produção, fixo numa tela) quase nunca perceberia a versão nova.
+    const conferir = () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}); };
+    const t = setInterval(conferir, 30 * 60000);
+    document.addEventListener('visibilitychange', conferir);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', conferir); navigator.serviceWorker.removeEventListener('controllerchange', f); };
+  }, []);
+  // v2.27.1: APLICA a versão nova sozinho num momento seguro: ninguém digitando, nenhuma janela aberta e o aparelho
+  // parado (tablet da produção: 20 s sem toque; demais: 10 min). Senão, fica a faixa "Atualizar agora".
+  const ultimoToque = useRef(Date.now());
+  const quiosqueRef = useRef(false);
+  quiosqueRef.current = ehQuiosque(usuario?.papeis);
+  useEffect(() => {
+    const marcar = () => { ultimoToque.current = Date.now(); };
+    ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, marcar, { passive: true }));
+    return () => ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.removeEventListener(ev, marcar));
+  }, []);
+  useEffect(() => {
+    if (!novaVersao) return undefined;
+    const t = setInterval(() => {
+      const parado = Date.now() - ultimoToque.current > (quiosqueRef.current ? 20000 : 10 * 60000);
+      if ((parado || document.hidden) && !haEdicao() && !document.querySelector('.modal-fundo')) location.reload();
+    }, 5000);
+    return () => clearInterval(t);
+  }, [novaVersao]);            // perfil que o administrador está vendo
   const [escolher, setEscolher] = useState(false);
   const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem('pss-menu-recolhido') === '1'; } catch { return false; } });
   const pilha = useRef([]);         // telas visitadas (para o botão "voltar")
