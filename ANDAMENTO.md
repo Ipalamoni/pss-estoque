@@ -23,6 +23,15 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   papel), v2.27.0 (nome da produção × produto comercial), integração ERP 1.1.0 (2º destino vendas, rodando no
   servidor desde 26/11 21:42, valores em R$ chegando). Pacote de instruções do VENDAS entregue ao dono.
 
+## 📝 MELHORIAS ANOTADAS (dono passando em 29/11/2026: NÃO aplicar ainda; ao fim, sugerir ordem e pedir OK)
+1. **Tablet da produção direto na tela das masseiras:** quem entra só com o papel padeiro cai direto em "Produção
+   Masseiras", SEM menu lateral nem barra de baixo; só aquela tela, com as ações do operador: iniciar batelada,
+   finalizar batelada, receber transferência e saída avulsa. Nada mais.
+2. **Padeiro sai sozinho a cada ação:** hoje "Quem está trabalhando?" mantém o padeiro identificado depois da ação.
+   Novo: a tela fica sempre visível (masseiras, em produção, prontas, chegando), cada AÇÃO pede padeiro + senha de 6
+   números e, ao confirmar (ex.: "Iniciar batelada"), o padeiro é desconectado na hora; a próxima ação (mesmo
+   padeiro ou outro) pede a senha de novo. Continua registrando quem, quando e em qual tablet.
+
 ## Anotações anteriores (25/11/2026)
 - **Backup do ESTOQUE (sistema inteiro) v2.23.0: FEITO**, restauração testada (43 conferências OK, 6170 registros,
   frota incluída) e entregue ao dono (`backup_artas_v2.23.0_2026-11-25.zip`). Ele guarda no Drive.
