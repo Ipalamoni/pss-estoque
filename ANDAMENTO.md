@@ -41,9 +41,11 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   Tela: programar escolhendo a MASSA (PI, "a definir") ou o PRODUTO COMERCIAL (PA) na mesma busca; coluna "Destino
   (marca)"; "Definir/Trocar destino"; aviso "N lançamentos sem marca definida [Definir]"; estimativa de pacotes
   (rendimento em kg × 1000 ÷ peso do pacote). Ficha: campo "Nome da base". Balança vê o nome da base.
-  FALTA da nº 3: SOMAR na balança e nas masseiras os lançamentos da mesma massa no mesmo dia (hoje aparecem
-  separados, com o mesmo nome). Proposta: na balança, uma linha por massa com o total, e "Pesar N" distribuindo pelos
-  lançamentos na ordem; na masseira, a fila por massa. Não feito para não arriscar o fluxo de pesagem/masseira.
+- App v2.29.1 (fim da nº 3): SOMADO na balança (tablet: `OrdemPesagem somar`, uma linha por massa com o total;
+  `ModalBaixaGrupo` distribui as N bases pelos lançamentos na ordem da pesagem, um registro por lançamento com a
+  operadora; troca de ingrediente abre a pesagem do 1º lançamento) e na fila de cada masseira (`agruparFila`/
+  `somarFila`: números somados; iniciar/receber/devolver usam o 1º lançamento com base pronta/a caminho).
+  Lançamentos com receita alterada ficam separados. Testado na demonstração (pesar 9 de 11 distribuído; iniciar).
 
 ## 📝 MELHORIAS ANOTADAS (dono passando em 29/11/2026: NÃO aplicar ainda; ao fim, sugerir ordem e pedir OK)
 1. **Tablet da produção direto na tela das masseiras:** quem entra só com o papel padeiro cai direto em "Produção
@@ -115,7 +117,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Pergunta aberta ao dono: padeiro criar a própria senha no 1º acesso do tablet (proposta feita, aguardando "pode fazer").
 
 ## Situação atual (24/11/2026)
-- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.29.0).
+- Sistema publicado: https://ipalamoni.github.io/pss-estoque/ (versão do app 2.29.1).
 - Banco de produção (Supabase `kuttfnmjvzgzebjpjvvy`, "estoque-pss"): versão **2.24.0**, todas as
   conferências OK. Não mexer no projeto Supabase `pss-vendas`.
 - Robô do ERP (26/11/2026): 1º teste no servidor trouxe TODOS os pedidos não cancelados (13.115 em 90 dias).

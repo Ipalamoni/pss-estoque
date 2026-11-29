@@ -10,7 +10,7 @@ import { Icone } from '../icones.js';
 import { EntrarOperador } from '../entrar-operador.js';
 import { useFluxo } from '../producao-util.js';
 import { OrdemPesagem, AvisoPesagem } from './ordem-pesagem.js';
-import { ModalBaixa, EnviarMisturas, useProducoes, somaFeito } from './producao.js';
+import { ModalBaixa, ModalBaixaGrupo, EnviarMisturas, useProducoes, somaFeito } from './producao.js';
 
 export function TelaPesagemTablet() {
   const { dados } = useApp();
@@ -19,6 +19,7 @@ export function TelaPesagemTablet() {
   // a operadora vale só para a ação que ela abriu: fica junto da ação e some quando a janela fecha
   const [pedindo, setPedindo] = useState(null);     // função que roda depois do nome + senha
   const [baixa, setBaixa] = useState(null);         // { pg, op }
+  const [grupo, setGrupo] = useState(null);         // { linhas, op }: vários lançamentos da mesma massa (balança somada)
   const [avulsa, setAvulsa] = useState(null);       // op
   const progs = dados.programacoes.filter((p) => p.data === dia);
   const prods = useProducoes(dia, dia, progs.map((p) => p.id));
@@ -42,9 +43,11 @@ export function TelaPesagemTablet() {
     </div>
     <div class="chips grandes pes-dias" role="group" aria-label="Dia da programação">${dias.map(([d, t]) => html`<button type="button" class=${'chip' + (dia === d ? ' ativo' : '')} aria-pressed=${dia === d} onClick=${() => setDia(d)}>${t}</button>`)}</div>
     <${EnviarMisturas} fluxo=${fluxo?.fluxo || []} comOperador=${(f) => pedir((op) => f(op))} />
-    <${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${false} pesagem=${true} aoPesar=${(pg) => pedir((op) => setBaixa({ pg, op }))} />
+    <${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${false} pesagem=${true} somar aoPesar=${(g) => pedir((op) => (g.length > 1 ? setGrupo({ linhas: g, op }) : setBaixa({ pg: g[0], op })))} />
     ${!progs.some((p) => p.situacao === 'ativa') && html`<p class="nota">Nada programado para ${dias.find(([d]) => d === dia)?.[1].toLowerCase() || 'este dia'}.</p>`}
     ${baixa && html`<${ModalBaixa} pg=${baixa.pg} feito=${feito(baixa.pg)} operador=${baixa.op} aoFechar=${() => setBaixa(null)} />`}
+    ${grupo && html`<${ModalBaixaGrupo} linhas=${grupo.linhas} feito=${feito} operador=${grupo.op} aoFechar=${() => setGrupo(null)}
+      aoTrocar=${() => { const g = grupo; setGrupo(null); setBaixa({ pg: g.linhas[0], op: g.op }); }} />`}
     ${avulsa && html`<${BaseAvulsa} operador=${avulsa} aoFechar=${() => setAvulsa(null)} />`}
     ${pedindo && html`<${EntrarOperador} area="pesagem" titulo="Quem vai pesar?" aoFechar=${() => setPedindo(null)}
       aoEntrar=${(o) => { const f = pedindo; setPedindo(null); setTimeout(() => f(o), 0); }} />`}

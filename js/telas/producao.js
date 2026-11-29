@@ -531,6 +531,65 @@ function DetalheProgramacao({ pg, prods, feito, engenharia, pesagem, aoFechar, a
 }
 
 // Pesagem: manda para as maceiras as bases pesadas que ficaram na pesagem
+// v2.29: BALANÇA SOMADA. Vários lançamentos da MESMA massa no mesmo dia (ex.: 50 São Sebastião + 100 a definir) aparecem
+// para a balança como uma linha só ("150 bases"). Ao pesar N, o sistema distribui pelos lançamentos na ordem da pesagem
+// (um registro por lançamento, cada um com a operadora). O que passar do total vai para o último lançamento.
+export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar }) {
+  const { dados, recarregar, api } = useApp();
+  const mp = dados.mapa.produto;
+  const pg = linhas[0];
+  const f = dados.mapa.ficha.get(pg.ficha_id);
+  const faltaDe = (x) => Math.max(Number(x.quantidade) - feito(x), 0);
+  const total = linhas.reduce((t, x) => t + faltaDe(x), 0);
+  const [mult, setMult] = useState('1');
+  const [obs, setObs] = useState('');
+  const [enviar, setEnviar] = useState(true);
+  const [ocupado, executar] = useAcao();
+  const m = n(mult) || 0;
+  const pesLocal = localTipo(dados, 'pesagem');
+  const ehPesagem = (id) => { const x = mp.get(id); return x && x.categoria === 'materia_prima' && (x.usado_na || 'pesagem') === 'pesagem' && x.baixa_producao !== false && x.controla_estoque !== false; };
+  const its = ingredientes(pg, dados);
+  async function confirmarBaixa() {
+    if (!(m > 0)) return avisar('Informe quantas bases foram pesadas.', 'erro');
+    if (m > total + 0.0005 && !(await confirmar({ titulo: 'Mais que o programado', ok: 'Pesar mesmo assim', mensagem: `Faltavam ${rec(total)} e você vai pesar ${rec(m)}. Confirma?` }))) return;
+    let resto = m; const partes = [];   // distribui pelos lançamentos, na ordem da pesagem
+    linhas.forEach((x, i) => { if (resto <= 0.00001) return; const q = i === linhas.length - 1 ? resto : Math.min(resto, faltaDe(x)); if (q > 0.00001) { partes.push([x, q]); resto -= q; } });
+    let ok = true;
+    for (const [x, q] of partes) {
+      const r = await executar(() => api.rpc('registrar_producao', { p: { programacao_id: x.id, ficha_id: x.ficha_id, multiplicador: Math.round(q * 10000) / 10000,
+        alterada: false, observacao: obs || undefined, enviar, operador_id: operador.id, pin: operador.pin } }));
+      if (r === null) { ok = false; break; }
+    }
+    await recarregar();
+    if (ok) { avisar(`Pesado: ${rec(m)} de ${f.nome_base || f.nome}${enviar ? ' — base enviada para as masseiras' : ''}.`); aoFechar(); }
+  }
+  return html`<${Modal} titulo=${`Pesar · ${f.nome_base || f.nome} · ${operador.nome}`} aoFechar=${aoFechar} largo
+    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button>
+      <button class="btn btn-pri" disabled=${ocupado || !(m > 0)} onClick=${confirmarBaixa}>${ocupado ? 'Registrando…' : `Pesar ${rec(m)}`}</button>`}>
+    <p>Falta pesar <b>${rec(total)}</b> desta base.</p>
+    <div class="multiplicador">
+      <span>Quantas bases vai pesar agora?</span>
+      <div class="mult-controles">
+        <button class="btn btn-sec btn-quadrado" onClick=${() => setMult(virg(Math.max(m - 1, 0)))}>−</button>
+        <${Numero} valor=${mult} aoMudar=${setMult} classe="mult" />
+        <button class="btn btn-sec btn-quadrado" onClick=${() => setMult(virg(m + 1))}>+</button>
+        ${total > 0 && html`<button class="btn btn-sec btn-peq" onClick=${() => setMult(virg(total))}>Tudo que falta (${num(total, 3)})</button>`}
+      </div>
+    </div>
+    <h4 class="titulo-secao">Pós a pesar</h4>
+    <div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Ingrediente</th><th class="n">Por base</th><th class="n">Total (× ${num(m, 3)})</th><th class="n">Na pesagem</th></tr></thead>
+      <tbody>${its.filter((e) => ehPesagem(e.produto_id)).map((e) => { const p = mp.get(e.produto_id); const sl = pesLocal ? saldoLocal(dados, e.produto_id, pesLocal.id).disponivel : (dados.mapa.ind.get(e.produto_id)?.saldo || 0);
+        const t = e.base * m; const falta = t > sl + 0.0001;
+        return html`<tr><td data-rotulo="Ingrediente"><b>${p?.descricao}</b></td><td class="n" data-rotulo="Por base">${qu(e.base, p?.unidade_estoque)}</td>
+          <td class="n" data-rotulo="Total"><b>${qu(t, p?.unidade_estoque)}</b></td>
+          <td class=${'n' + (falta ? ' texto-vermelho' : '')} data-rotulo="Na pesagem">${qu(sl, p?.unidade_estoque)}${falta ? ' ⚠' : ''}</td></tr>`; })}</tbody></table></div>
+    <label class="check destaque"><input type="checkbox" checked=${enviar} onChange=${(e) => setEnviar(e.target.checked)} />
+      Enviar já a base para a <b>Produção Masseiras</b>.</label>
+    <${Campo} rotulo="Observação (opcional)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
+    <p class="nota">Precisa trocar um ingrediente? <button class="btn-link" onClick=${aoTrocar}>Pesar com troca de ingrediente</button></p>
+  </${Modal}>`;
+}
+
 // comOperador (v2.28): no tablet da balança, pede a operadora antes de enviar
 export function EnviarMisturas({ fluxo, comOperador }) {
   const { dados, api, recarregar } = useApp();

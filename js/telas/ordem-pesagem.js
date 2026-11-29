@@ -13,7 +13,8 @@ import { FaixaAviso, useAlertaSonoro, avisosPendentes } from '../aviso-producao.
 const aberta = (pg) => pg.situacao === 'ativa' && !pg.finalizada_em;
 const ordemP = (a, b) => (a.prioridade_pesagem ?? 9999) - (b.prioridade_pesagem ?? 9999) || a.id - b.id;
 
-export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar }) {
+// somar (v2.29, tablet da balança): lançamentos da mesma massa viram UMA linha com o total; aoPesar recebe a lista
+export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar, somar }) {
   const { dados, api, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
   const doDia = dados.programacoes.filter((p) => p.data === dia && aberta(p)).sort(ordemP);
@@ -62,7 +63,16 @@ export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar }) {
         <${Icone} nome="trocar" tam=${16} /> Montar ordem das masseiras pela pesagem</button>`}</div>
     <p class="nota">${pesagem && !engenharia ? 'Pese nesta ordem: o 1º primeiro.' : 'A pesagem pesa nesta ordem. Use ▲ ▼ para mudar, ou URGENTE para pôr em 1º na pesagem e na masseira.'}
       ${engenharia && naoVistos > 0 && html` <b class="texto-laranja">A pesagem ainda não confirmou ${pl(naoVistos, 'aviso', 'avisos')}.</b>`}</p>
-    ${!lista.length ? html`<p class="nota">Nada para pesar neste dia.</p>` : html`<ol class="op-lista">${lista.map((p, i) => {
+    ${!lista.length ? html`<p class="nota">Nada para pesar neste dia.</p>` : somar ? html`<ol class="op-lista">${grupos(lista).map((g, i) => {
+      const p = g[0]; const tot = g.reduce((t, x) => t + falta(x), 0);
+      const macs = [...new Set(g.map((x) => dados.mapa.maceira.get(x.maceira_id)?.nome).filter(Boolean))];
+      return html`<li class=${'op-item' + (i === 0 ? ' primeiro' : '')} key=${p.id}>
+        <span class="fila-pos" aria-label=${`${i + 1}º da pesagem`}>${i + 1}º</span>
+        <div class="op-info"><b>${ficha(p)?.nome_base || ficha(p)?.nome}</b>
+          <small>${macs.length ? macs.join(' · ') : 'sem masseira'} · falta pesar <b>${num(tot, tot % 1 ? 1 : 0)}</b> ${tot === 1 ? 'base' : 'bases'}</small></div>
+        <div class="op-acoes"><button class="btn btn-pri op-pesar" onClick=${() => aoPesar(g)}>Pesar</button></div>
+      </li>`;
+    })}</ol>` : html`<ol class="op-lista">${lista.map((p, i) => {
       const mac = dados.mapa.maceira.get(p.maceira_id);
       return html`<li class=${'op-item' + (i === 0 ? ' primeiro' : '')} key=${p.id}>
         <span class="fila-pos" aria-label=${`${i + 1}º da pesagem`}>${i + 1}º</span>
@@ -77,6 +87,13 @@ export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar }) {
       </li>`;
     })}</ol>`}
   </section>`;
+}
+
+// junta os lançamentos da MESMA massa (e mesma receita: alterações de ingrediente ficam separadas), na ordem da 1ª
+function grupos(lista) {
+  const m = new Map();
+  lista.forEach((p) => { const k = `${p.ficha_id}|${JSON.stringify(p.itens_alterados || null)}`; m.set(k, [...(m.get(k) || []), p]); });
+  return [...m.values()];
 }
 
 // faixa de aviso da PESAGEM: só para quem é da pesagem; confirma com o próprio login

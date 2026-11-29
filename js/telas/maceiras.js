@@ -150,6 +150,10 @@ async function confirmarAvisos({ api, recarregar }, o, avisos) {
 // quando a base for recebida.
 const etapaFila = (l) => (l.iniciado >= l.programado ? 3 : l.pronto > 0 ? 0 : l.a_caminho > 0 ? 1 : 2);
 const pri = (l) => l.prioridade ?? 999;
+// junta lançamentos da mesma massa (e mesma receita) da fila, na posição do 1º
+const agruparFila = (fila, dados) => { const m = new Map(); fila.forEach((l) => { const pg = dados.programacoes.find((x) => x.id === l.programacao_id) || l; const k = `${pg.ficha_id}|${JSON.stringify(pg.itens_alterados || null)}`; m.set(k, [...(m.get(k) || []), l]); }); return [...m.values()]; };
+const CAMPOS_SOMA = ['programado', 'pronto', 'a_caminho', 'a_pesar', 'na_pesagem', 'finalizado', 'devolvido', 'perdido', 'iniciado'];
+const somarFila = (g) => (g.length === 1 ? g[0] : { ...g[0], ...Object.fromEntries(CAMPOS_SOMA.map((c) => [c, g.reduce((t, x) => t + (Number(x[c]) || 0), 0)])) });
 const filaReal = (progs) => progs.filter((l) => !l.finalizada).sort((a, b) => etapaFila(a) - etapaFila(b) || pri(a) - pri(b));
 
 const exigir2 = (opera, operador, setTrocar, f, pendente) => (...a) => { if (!opera) return avisar('Só o padeiro (ou o PCP) opera esta tela.', 'aviso'); if (!operador) { if (pendente) pendente.current = () => f(...a); return setTrocar(true); } return f(...a); };
@@ -177,11 +181,16 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
     <div class="titulo-com-acao"><h3>Fila desta masseira</h3></div>
     <p class="nota">Primeiro o que já tem a base aqui, na ordem do PCP. Quando uma base chega, ela entra no lugar dela sozinha.</p>
     ${!fila.length ? html`<${Vazio} texto="Nada programado para esta masseira hoje." />`
-      : html`<div class="fila">${fila.map((l, i) => {
+      : html`<div class="fila">${agruparFila(fila, dados).map((g, i) => {
+        // v2.29: lançamentos da MESMA massa (ex.: uma marca + "a definir") aparecem somados para o padeiro;
+        // as ações usam o lançamento certo (o 1º da fila que tem a base pronta / a caminho)
+        const l = somarFila(g);
         const f = dados.mapa.ficha.get(l.ficha_id);
         const podeIniciar = l.pronto > 0;
-        const agora = primeira && l.programacao_id === primeira.programacao_id;
-        const bsP = fluxo.bateladas.filter((b) => b.programacao_id === l.programacao_id && b.situacao !== 'cancelada');
+        const comPronto = g.find((x) => x.pronto > 0); const comCaminho = g.find((x) => x.a_caminho > 0);
+        const agora = primeira && g.some((x) => x.programacao_id === primeira.programacao_id);
+        const ids = new Set(g.map((x) => x.programacao_id));
+        const bsP = fluxo.bateladas.filter((b) => ids.has(b.programacao_id) && b.situacao !== 'cancelada');
         const ultIni = bsP.reduce((u, b) => (!u || String(b.iniciada_em) > String(u.iniciada_em) ? b : u), null);
         const ultFin = bsP.filter((b) => b.finalizada_em).reduce((u, b) => (!u || String(b.finalizada_em) > String(u.finalizada_em) ? b : u), null);
         const batendoAqui = bsP.filter((b) => b.situacao === 'em_producao' && b.maceira_id === m.id);
@@ -205,13 +214,13 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
             ${l.operador_id && html`<small>Padeiro sugerido: ${dados.mapa.operador.get(l.operador_id)?.nome}</small>`}
           </div>
           <div class="fila-acoes">
-            ${podeIniciar ? html`<button class="btn btn-pri btn-gigante" disabled=${!opera} onClick=${() => iniciar(l, {})}><${Icone} nome="play" tam=${18} /> Iniciar 1 batelada</button>`
-              : l.a_caminho > 0 ? html`<button class="btn btn-destaque btn-gigante" disabled=${!opera} onClick=${() => iniciar(l, { receber: true })}>Receber e iniciar</button>`
+            ${podeIniciar ? html`<button class="btn btn-pri btn-gigante" disabled=${!opera} onClick=${() => iniciar(comPronto, {})}><${Icone} nome="play" tam=${18} /> Iniciar 1 batelada</button>`
+              : l.a_caminho > 0 ? html`<button class="btn btn-destaque btn-gigante" disabled=${!opera} onClick=${() => iniciar(comCaminho, { receber: true })}>Receber e iniciar</button>`
               : html`<span class="fila-espera">${l.iniciado >= l.programado ? 'Tudo iniciado ✔' : 'Aguardando a pesagem'}</span>`}
             ${(batendoAqui.length > 0 || (opera && l.pronto > 0)) && html`<div class="fila-acoes2">
               ${batendoAqui.length > 0 && html`<button class="btn-afinalizar" disabled=${!opera} onClick=${() => aoFinalizar(batendoAqui)}
                 title="Bateladas desta receita que começaram e ainda não foram finalizadas"><${Icone} nome="aviso" tam=${15} /> ${batendoAqui.length} a finalizar</button>`}
-              ${opera && l.pronto > 0 && html`<button class="btn-link" onClick=${exigirAcao(() => setAcao(l))}>devolver / perda</button>`}
+              ${opera && l.pronto > 0 && html`<button class="btn-link" onClick=${exigirAcao(() => setAcao(comPronto))}>devolver / perda</button>`}
             </div>`}
           </div>
         </div>`;
