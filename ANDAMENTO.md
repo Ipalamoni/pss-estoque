@@ -70,6 +70,10 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   1 base + farinha/fermento/água/gelo, rendimento = unidades por batelada da planilha). Pão de alho, panetone e
   chocotone NÃO carregados (mais níveis: o dono monta).
 - 63 produtos comerciais (PA) ligados às massas (os "encontrados" do cruzamento, sem alho/panetone/chocotone).
+- FARINHAS 1–5 (teste de troca na masseira): MP001 virou "Farinha 1" (pão de forma/milho) + MPF2 bisnaguinha,
+  MPF3 hambúrguer/brioche, MPF4 hot dog, MPF5 pão de leite/caseirinho. ESTOQUE DE TESTE (implantação, 29/11 à noite):
+  maior quantidade por receita × 2.000 para cada matéria-prima (farinhas 300 t cada; ≈ R$ 7,3 mi em estoque FICTÍCIO);
+  pós no local Pesagem, farinhas/fermento no Depósito produção. Antes de usar de verdade: LIMPEZA dos dados de teste.
 - PARA O DONO CONFERIR: glúten sem quantidade na planilha (Hot Dog 275g, Hot Dog 580g, Pão de Leite 400g: ficou de
   fora); "Leite em pó" estava como embalagem 1 un na planilha e entrou como matéria-prima 1 kg na base do pão de leite;
   itens que ficaram na base pela regra (gergelim, dourador, uva passa); os 22 produtos "Apontar ficha técnica".
