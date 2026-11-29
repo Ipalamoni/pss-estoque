@@ -53,6 +53,9 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
    farinha/fermento pelo nome do produto, `produtos.usado_na`); balança vê a base, masseira vê a massa; base pronta
    fica em estoque no local Produção Masseiras (hoje = "mistura"); custo em cascata. Perguntas em aberto: sempre 1
    base por massa? água entra? base pesada sem programação? nomes "Base …"/"Massa …"?
+   RESPOSTA do dono: quem define o destino das massas "a definir" (depois de prontas) = gestor da produção e
+   engenharia (+ admin), com aviso "N bateladas sem destino". Explicados com exemplo, aguardando confirmação: uma marca
+   por linha de programação; somar linhas da mesma massa no mesmo dia na balança/masseiras.
 
 ## Anotações anteriores (25/11/2026)
 - **Backup do ESTOQUE (sistema inteiro) v2.23.0: FEITO**, restauração testada (43 conferências OK, 6170 registros,
