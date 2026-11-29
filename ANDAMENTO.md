@@ -58,7 +58,14 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
    pão de forma tradicional: 150" (receitas diferentes aparecem separadas); programador/gestor veem os lançamentos;
    (c) nomes de cada nível cadastrados ("Base do …", "Massa do …"), cada PA aponta para a massa; (d) destino das
    massas "a definir" é definido depois por gestor da produção e engenharia (+ admin), com aviso "N bateladas sem
-   destino". EM ABERTO: sempre 1 base por massa? água entra? base pesada sem programação? rendimento da massa em kg?
+   destino". (e) SEMPRE 1 base por batelada de massa (+ farinha e fermento da ficha); (f) ÁGUA entra na ficha da
+   massa; (g) botão "Base fora da programação" (avulsa) na balança, com MOTIVO obrigatório (quem/por quê registrado);
+   (h) rendimento da massa em kg na ficha (ex.: 150 kg); pães de cada marca = kg ÷ peso do pacote do PA (futuro:
+   descontar perda do forno).
+4. **Pesagem igual às masseiras:** quem entra com o papel pesagem só vê a tela da PESAGEM (sem menu; tira estoque,
+   transferências e o resto). Olhar é livre; cada ação (pesar base, baixa, base avulsa) pede a senha da operadora e
+   ela sai na hora, voltando ao início da pesagem. PROPOSTO (aguardando OK): cadastro "Masseiras e padeiros" vira
+   "Operadores da produção" (nome, senha de 6 números, onde trabalha: masseira, balança ou ambos).
 
 ## Anotações anteriores (25/11/2026)
 - **Backup do ESTOQUE (sistema inteiro) v2.23.0: FEITO**, restauração testada (43 conferências OK, 6170 registros,
