@@ -12,6 +12,13 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   Run, e as 6 linhas da conferência devem dizer OK; ou (b) token novo da Management API (o desta conversa deu
   "Invalid access token" em 27/11) e o Claude aplica. Depois de aplicado: abrir a tela como admin e conferir
   (lista vazia, aviso "N produtos vieram do ERP sem cadastro").
+- **TABLET DA PRODUÇÃO (Galaxy Tab A11+), configuração em 29/11/2026:** FEITO: configurado sem conta Samsung e sem
+  conta Google; Artas instalado pelo Chrome (1ª abertura veio sem o CSS, resolveu recarregando); login com o usuário
+  da produção (papel padeiro); PIN numérico de bloqueio (só com o dono); "Permitir fixação de aplicativos" + "Bloquear
+  tablet após desafixar" ligados. FALTA: desligar o download automático de atualizações (o dono não achou a opção;
+  estava atualizando o sistema manualmente: retomar depois), e conferir se fez "Permanecer ativo" (opções do
+  desenvolvedor), "Proteção da bateria" (80%) e "Reinício automático" desligado; fixar o Artas e testar.
+  Ideia proposta ao dono (aguardando OK): o Artas recarregar sozinho quando o CSS não carregar.
 - Feito em 27/11: v2.26.0 (consumo médio só na janela, aplicado), v2.26.1 (carga e tempo real sob medida por
   papel), v2.27.0 (nome da produção × produto comercial), integração ERP 1.1.0 (2º destino vendas, rodando no
   servidor desde 26/11 21:42, valores em R$ chegando). Pacote de instruções do VENDAS entregue ao dono.
@@ -206,6 +213,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 ## Pendências que dependem do dono
 - [ ] **Aplicar o banco v2.27** (Produtos comerciais): colar `banco/atualizar-banco-v2.27.sql` no SQL Editor e conferir 6 × OK (ou criar token novo para o Claude aplicar).
 - [ ] Conferir no `artas.log` do servidor se aparecem as linhas "Enviado ao VENDAS".
+- [ ] Tablet da produção: desligar o download automático de atualizações do sistema e terminar os ajustes (permanecer ativo, proteção da bateria, reinício automático, fixar o Artas).
 - [ ] Dar ao engenheiro da produção os papéis "engenharia" + "Gestor da produção".
 - [ ] Preencher tempos e tolerâncias nas Fichas técnicas.
 - [ ] Criar o usuário do tablet da produção.
