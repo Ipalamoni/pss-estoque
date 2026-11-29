@@ -47,7 +47,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   `somarFila`: números somados; iniciar/receber/devolver usam o 1º lançamento com base pronta/a caminho).
   Lançamentos com receita alterada ficam separados. Testado na demonstração (pesar 9 de 11 distribuído; iniciar).
 
-## 📝 MELHORIAS ANOTADAS (dono passando em 29/11/2026: NÃO aplicar ainda; ao fim, sugerir ordem e pedir OK)
+## ✔ MELHORIAS 1 a 5 FEITAS em 29/11/2026 (v2.28.0 a v2.29.1; detalhes acima). Registro das decisões do dono:
 1. **Tablet da produção direto na tela das masseiras:** quem entra só com o papel padeiro cai direto em "Produção
    Masseiras", SEM menu lateral nem barra de baixo; só aquela tela, com as ações do operador: iniciar batelada,
    finalizar batelada, receber transferência e saída avulsa. Nada mais. DENTRO da tela pode consultar à vontade, SEM
@@ -279,6 +279,9 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - [ ] (Opcional) Refatoração: levar os testes para o repositório e consolidar o CSS; só se o dono aprovar.
 
 ## Pendências que dependem do dono
+- [ ] Cadastrar em Masseiras e operadores › Operadores cada padeiro e cada pessoa da balança (nome, onde trabalha, senha de 6 números digitada pela própria pessoa). Hoje não há nenhum no banco oficial.
+- [ ] Criar o usuário do tablet da BALANÇA (papel só "Pesagem"); o da masseira já existe (papel só "Padeiro").
+- [ ] Cadastrar as fichas por MASSA (nome da produção + nome da base + rendimento em kg) e os Produtos comerciais (marca → massa, peso do pacote).
 - [ ] **Aplicar o banco v2.27** (Produtos comerciais): colar `banco/atualizar-banco-v2.27.sql` no SQL Editor e conferir 6 × OK (ou criar token novo para o Claude aplicar).
 - [ ] Conferir no `artas.log` do servidor se aparecem as linhas "Enviado ao VENDAS".
 - [ ] Tablet da produção: desligar o download automático de atualizações do sistema e terminar os ajustes (permanecer ativo, proteção da bateria, reinício automático, fixar o Artas).
