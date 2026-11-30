@@ -5,6 +5,12 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/11/2026 · v2.39.2 TABLET FIXADO: BOTÃO VOLTAR NÃO FECHA O ARTAS
+- Com a tela fixada (Samsung "Fixar a tela"), o Voltar do Android na tela inicial fechava o app e o tablet ficava
+  preso na abertura, piscando a mensagem de desafixar. Agora, para o usuário do tablet (só padeiro/pesagem), o app
+  guarda um "degrau" extra no histórico (`artasTrava`, js/app.js): o Voltar não faz nada. Testado: 4× Voltar na tela
+  das masseiras e ela continua aberta. Demais usuários: Voltar normal.
+
 ## ✅ 30/11/2026 · v2.39.1 FARINHAS: TOTAL E 2 BARRAS (pedido do dono; aguardando validação dele)
 - Bloco Farinhas = grupo EXATAMENTE "Farinha" (Farinha 1–5). A integral foi para o grupo "Farinha integral" (pelo
   `salvar_produto`, usuário `conferencia`): continua farinha no sistema, só não entra no bloco.
@@ -41,7 +47,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
 Depende do dono:
-- Tablet da produção: desligar atualização automática (Configurações › Atualização de software; Opções do
+- Tablet da produção: fixação da tela FEITA pelo dono (30/11); falta desligar atualização automática (Configurações › Atualização de software; Opções do
   desenvolvedor › Atualizações automáticas do sistema), reinício automático, Galaxy Store "Nunca", proteger bateria
   80%, permanecer ativo, fixar o Artas (passo a passo dado no chat em 30/11).
 - Cadastrar os operadores reais (padeiros e balança, senha de 6 números digitada pela pessoa); criar o usuário do

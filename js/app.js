@@ -590,6 +590,18 @@ function App() {
   const ultimoToque = useRef(Date.now());
   const quiosqueRef = useRef(false);
   quiosqueRef.current = ehQuiosque(usuario?.papeis);
+  // v2.39.2 · TABLET DA PRODUÇÃO FIXADO (dono, 30/11): o botão Voltar do Android na tela inicial fechava o app (e com a
+  // tela fixada o tablet reabria o Artas, recarregando à toa). No quiosque (só padeiro/pesagem) guardamos um "degrau"
+  // a mais no histórico: o Voltar volta para ele e nada acontece. Dentro do app o Voltar segue normal.
+  const ehTablet = ehQuiosque(usuario?.papeis);
+  useEffect(() => {
+    if (!ehTablet) return undefined;
+    const guardar = () => { try { history.pushState({ artasTrava: 1 }, '', location.href); } catch { /* ignora */ } };
+    if (!history.state?.artasTrava) guardar();
+    const aoVoltar = (e) => { if (!e.state?.artasTrava) guardar(); };
+    window.addEventListener('popstate', aoVoltar);
+    return () => window.removeEventListener('popstate', aoVoltar);
+  }, [ehTablet]);
   useEffect(() => {
     const marcar = () => { ultimoToque.current = Date.now(); };
     ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, marcar, { passive: true }));
