@@ -499,3 +499,32 @@ export function useHistorico(de) {
   const app = useApp();
   useEffect(() => { if (de && app && app.garantirHistorico) app.garantirHistorico(de); }, [de]);
 }
+
+// v2.35 · TABELAS GRANDES NO COMPUTADOR (pedido do dono): cada lista ocupa até o fim da janela, sem passar dele.
+// O cabeçalho fica no alto e o total (última linha) sempre à vista; ao chegar no fim da rolagem da tabela, a página
+// não desce junto (overscroll-behavior no app.css). A altura se refaz sozinha quando a janela muda de tamanho ou
+// quando o que está acima (cartões, filtros) muda. Pouco espaço (lista mais abaixo na página) = regra do app.css.
+// No celular (cartões) e dentro de janelas (Modal) nada muda.
+export function iniciarAjusteTabelas() {
+  if (window.__ajusteTabelas) return;
+  window.__ajusteTabelas = true;
+  const largo = window.matchMedia('(min-width: 641px)');
+  let pedido = 0;
+  const ajustar = () => {
+    pedido = 0;
+    document.querySelectorAll('.tabela-rolagem').forEach((el) => {
+      let v = '';
+      if (largo.matches && el.offsetParent && !el.closest('.modal')) {
+        const topo = el.getBoundingClientRect().top + window.scrollY;   // posição na página (não muda ao rolar)
+        const livre = Math.floor(window.innerHeight - topo - 16);
+        if (livre >= 240) v = livre + 'px';
+      }
+      if (el.style.maxHeight !== v) el.style.maxHeight = v;
+    });
+  };
+  const agendar = () => { if (!pedido) pedido = requestAnimationFrame(ajustar); };
+  window.addEventListener('resize', agendar);
+  new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true });
+  if ('ResizeObserver' in window) new ResizeObserver(agendar).observe(document.body);
+  agendar();
+}

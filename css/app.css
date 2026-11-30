@@ -1945,3 +1945,14 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
   .fat-card-val { grid-area: num; } .fat-card-pac { display: none; }
   .fat-ordem { grid-area: ordem; justify-self: end; }
 }
+
+/* =====================================================================
+   VERSÃO 2.35 — RELATÓRIOS USAM A TELA TODA NO COMPUTADOR (pedido do dono)
+   · Telas com tabela usam toda a largura do monitor (sem o limite de 1600 px): cabem mais colunas.
+   · A tabela rola por dentro; ao chegar no fim, a página NÃO desce junto (o cabeçalho não some).
+     A altura até o fim da janela é calculada em iniciarAjusteTabelas (ui.js).
+   ===================================================================== */
+@media (min-width: 641px) {
+  .tabela-rolagem { overscroll-behavior: contain; }
+  .conteudo-miolo:has(.tabela-rolagem), .conteudo:has(.tabela-rolagem) > .rodape { max-width: none; }
+}

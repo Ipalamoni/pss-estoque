@@ -5,6 +5,18 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/11/2026 · v2.35 RELATÓRIOS USAM A TELA TODA NO COMPUTADOR (pedido do dono, vale para TODAS as tabelas)
+- Largura: tela com tabela não tem mais o limite de 1600 px (`.conteudo-miolo:has(.tabela-rolagem)`): monitor
+  grande = mais espaço para as colunas.
+- Altura: `iniciarAjusteTabelas()` (`js/ui.js`, chamado no `app.js`) mede cada `.tabela-rolagem` e limita a altura
+  até o fim da janela (refaz ao mudar a janela ou o que está acima). Cabeçalho travado no alto e total sempre à
+  vista. `overscroll-behavior: contain`: no fim da rolagem da tabela a página não desce junto. Sobra < 240 px
+  (lista mais abaixo na página) = regra antiga do CSS. Celular (cartões) e janelas (Modal) não mudam.
+- Testado no navegador (Faturamento com os pedidos reais + Posição de estoque e Kardex da demonstração) em
+  1920×1080, 1366×768, 1280×800, 800 e 390: cabeçalho e total visíveis após rolar até o fim, página parada, sem
+  rolagem lateral. Em 1366×768 a "Faturar hoje" (sem linha de total) cai na regra antiga por falta de altura.
+- Pendente (já existia): o cartão "Valor a faturar" (Pedidos pendentes) quebra o valor em duas linhas.
+
 ## ✅ 30/11/2026 · BANCOS v2.31 E v2.33 APLICADOS EM PRODUÇÃO (Management API, token dos segredos de rede)
 - `checar_sql.py` OK nos dois. v2.31: 4 × OK. v2.33: 5 × OK. Banco de produção agora na 2.33.0.
 - Conferido: `faturamento_dados()` como admin devolve os pedidos reais, e as 3 telas do Faturamento (código da

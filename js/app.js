@@ -1,7 +1,7 @@
 // =====================================================================
 // app.js — esqueleto do sistema: login, menu, navegação e dados comuns
 // =====================================================================
-import { html, render, useState, useEffect, useRef, Ctx, Avisos, HostConfirmacao, avisar, Carregando, Modal, Campo, haEdicao, confirmarDescarte, protegido } from './ui.js';
+import { html, render, useState, useEffect, useRef, Ctx, Avisos, HostConfirmacao, avisar, Carregando, Modal, Campo, haEdicao, confirmarDescarte, protegido, iniciarAjusteTabelas } from './ui.js';
 import { api } from './api.js';
 import { PAPEIS, pode, porId, mensagemErro, papeisTexto, operaLocal, pl, veValores, definirOcultarValores, numeroPedido, data, recebeNoLocal } from './util.js';
 import { prazoBatelada, duracaoBatelada, estadoTempo, tempoTexto } from './producao-util.js';
@@ -915,6 +915,7 @@ if (CFG.MODO === 'supabase' && dentroDeOutroSite) {
     <a class="btn btn-pri btn-bloco" href=${location.href} target="_top" rel="noopener noreferrer">Abrir o sistema com segurança</a></div></div>`, document.getElementById('app'));
 } else {
   render(html`<${App} />`, document.getElementById('app'));
+  iniciarAjusteTabelas();
 }
 
 // v2.27.1: o VISUAL (css/app.css) não carregou (internet oscilou na hora): tenta de novo e, se não vier, recarrega a
