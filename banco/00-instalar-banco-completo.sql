@@ -3,7 +3,7 @@
 -- Para um projeto NOVO do Supabase (vazio). Rode UMA vez, inteiro:
 --   Supabase › SQL Editor › New query › colar este arquivo › Run
 -- Conteúdo, nesta ordem: estrutura, segurança (RLS), funções, dados iniciais (unidade Matriz,
--- locais, parâmetros), atualizações 001–005, v2.6, v2.7, v2.9, v2.10, v2.11, v2.13, v2.16, v2.17, v2.18, v2.19, v2.20, v2.21, v2.23.
+-- locais, parâmetros), atualizações 001–005, v2.6, v2.7, v2.9, v2.10, v2.11, v2.13, v2.16, v2.17, v2.18, v2.19, v2.20, v2.21, v2.23, v2.24, v2.25, v2.26, v2.27, v2.28, v2.29, v2.30, v2.31, v2.33, v2.37, v2.38.
 -- NÃO contém dados do dia a dia (pedidos, estoque…) nem senhas: só a estrutura e as regras.
 -- Gerado automaticamente a partir do código do sistema por ferramentas/gerar_backup.py.
 -- =====================================================================
@@ -6727,3 +6727,2290 @@ select 'Funções que alguém SEM LOGIN pode executar',
    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 union all
 select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.23.0') then 'OK (2.23.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Projeto Artas · ATUALIZAÇÃO DO BANCO v2.24 · PEDIDOS DE VENDA DO ERP (INTEGRAÇÃO)
+-- (aplicar DEPOIS da v2.23; pode rodar de novo sem problema; não apaga dados)
+--
+--  · Papel novo "integracao" (robô do ERP): o usuário do robô SÓ consegue entregar os pedidos.
+--    Ele NÃO conta como "usuário ativo": não lê parâmetros, usuários, estoque nem nada do sistema.
+--  · Pedidos de venda em aberto vindos do ERP (Firebird), uma linha por produto do pedido.
+--    O robô (script no servidor da empresa) lê o ERP só para consulta e envia a lista a cada 30 min.
+--    ESPELHO: pedido novo entra, alterado atualiza, e o que saiu da lista do ERP (faturado/cancelado)
+--    fica marcado com removido_em (nunca é apagado).
+--  · Cada envio fica registrado (erp_sincronizacoes): quando, quantos, quanto tempo, e erros do robô.
+--  · Leitura: admin, engenharia, diretoria, financeiro, faturamento e gestor da produção.
+--  · Sem dados da empresa neste arquivo: os pedidos entram pelo robô.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 1. PAPEL "integracao" e PERMISSÕES
+-- ---------------------------------------------------------------------
+alter table public.perfis drop constraint if exists perfis_papeis_check;
+alter table public.perfis add constraint perfis_papeis_check check (papeis <@ array['admin','comprador','almoxarifado','recebimento',
+  'pesagem','engenharia','diretoria','financeiro','faturamento','padeiro','gestor_producao','frota','integracao']::text[]);
+
+-- o robô (só o papel "integracao") não é um usuário do sistema: não lê nada pelas regras de "usuário ativo"
+create or replace function public.usuario_ativo()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfis
+                 where user_id = auth.uid() and ativo and cardinality(papeis) > 0
+                   and not (papeis <@ array['integracao']::text[]))
+$$;
+
+create or replace function public.pode(p_acao text)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(public.meus_papeis() && (case p_acao
+    when 'cadastro_produto'    then array['admin','comprador']
+    when 'cadastro_fornecedor' then array['admin','comprador']
+    when 'ficha_tecnica'       then array['admin','engenharia']
+    when 'pedido'              then array['admin','comprador']
+    when 'recebimento'         then array['admin','almoxarifado','recebimento']
+    when 'saida_receita'       then array['admin','pesagem','almoxarifado']
+    when 'saida_avulsa'        then array['admin','pesagem','almoxarifado','padeiro','engenharia','gestor_producao']
+    when 'saida_almox'         then array['admin','almoxarifado','recebimento']
+    when 'inventario'          then array['admin','almoxarifado','recebimento']
+    when 'corrigir'            then array['admin','almoxarifado']
+    when 'implantacao'         then array['admin']
+    when 'contagem_inicial'    then array['admin','almoxarifado']
+    when 'usuarios'            then array['admin']
+    when 'parametros'          then array['admin']
+    when 'auditoria'           then array['admin','diretoria']
+    when 'importacao'          then array['admin']
+    when 'programacao'         then array['admin','engenharia','gestor_producao']
+    when 'financeiro'          then array['admin','financeiro']
+    when 'data_pagamento'      then array['admin','comprador','financeiro']
+    when 'previsao_producao'   then array['admin','engenharia','diretoria','financeiro','faturamento','gestor_producao']
+    when 'custos'              then array['admin','diretoria']
+    when 'requisicao'          then array['admin','engenharia','gestor_producao']
+    when 'producao_config'     then array['admin','engenharia','gestor_producao']
+    when 'batelada'            then array['admin','padeiro','engenharia','gestor_producao']
+    when 'finalizar_batelada'  then array['admin','engenharia','gestor_producao']
+    when 'consumo'             then array['admin','engenharia','almoxarifado','padeiro','pesagem','gestor_producao']
+    when 'locais'              then array['admin']
+    when 'frota'               then array['admin','frota']
+    when 'pedidos_erp'         then array['admin','engenharia','diretoria','financeiro','faturamento','gestor_producao']
+    when 'integracao_erp'      then array['admin','integracao']
+    else array[]::text[] end)::text[], false)
+$$;
+
+-- ---------------------------------------------------------------------
+-- 2. TABELAS
+-- ---------------------------------------------------------------------
+create table if not exists public.erp_sincronizacoes (
+  id           bigint generated always as identity primary key,
+  criado_em    timestamptz not null default now(),
+  criado_por   uuid default auth.uid(),
+  origem       text not null default 'robo' check (origem in ('robo','manual')),
+  maquina      text check (length(maquina) <= 80),
+  versao_robo  text check (length(versao_robo) <= 20),
+  desde        date,
+  ate          date,
+  segundos     numeric(10,2),          -- tempo da consulta no ERP
+  linhas       int not null default 0,
+  novas        int not null default 0,
+  alteradas    int not null default 0,
+  removidas    int not null default 0,
+  erro         text check (length(erro) <= 2000)
+);
+create index if not exists erp_sinc_criado on public.erp_sincronizacoes (criado_em desc);
+
+create table if not exists public.erp_pedidos_itens (
+  id                  bigint generated always as identity primary key,
+  chave               text not null unique,     -- empresa | nº do pedido | data | produto
+  empresa             text not null,
+  numero              text not null,
+  data_venda          date not null,
+  romaneio            text,
+  cliente_codigo      text,
+  cliente_nome        text,
+  cliente_fantasia    text,
+  rede_codigo         text,
+  rede_nome           text,
+  cidade              text,
+  uf                  text,
+  produto_codigo      text not null,
+  produto_nome        text,
+  grupo_codigo        text,
+  grupo_nome          text,
+  subgrupo_codigo     text,
+  subgrupo_nome       text,
+  quantidade          numeric(14,3) not null,
+  funcionario_codigo  text,
+  funcionario_nome    text,
+  colaborador_codigo  text,
+  colaborador_nome    text,
+  assinatura          text not null,            -- para saber se mudou desde o último envio
+  sincronizacao_id    bigint references public.erp_sincronizacoes(id),
+  criado_em           timestamptz not null default now(),
+  atualizado_em       timestamptz,
+  removido_em         timestamptz               -- saiu da lista de abertos do ERP (faturado/cancelado)
+);
+create index if not exists erp_ped_produto on public.erp_pedidos_itens (produto_codigo) where removido_em is null;
+create index if not exists erp_ped_data on public.erp_pedidos_itens (data_venda);
+
+comment on table public.erp_pedidos_itens is 'Pedidos de venda em aberto vindos do ERP (robô de integração). Espelho: removido_em = saiu da lista do ERP.';
+comment on table public.erp_sincronizacoes is 'Registro de cada envio do robô de integração com o ERP.';
+
+-- segurança: só quem acompanha a produção lê; ninguém grava direto (só pela função do robô)
+do $$
+declare t text;
+begin
+  foreach t in array array['erp_sincronizacoes','erp_pedidos_itens'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('alter table public.%I force row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select on public.%I to authenticated', t);
+    execute format('drop policy if exists le_pedidos_erp on public.%I', t);
+    execute format('create policy le_pedidos_erp on public.%I for select to authenticated using (public.pode(''pedidos_erp''))', t);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 3. RECEBER OS PEDIDOS DO ROBÔ (espelho da lista de pedidos em aberto do ERP)
+--    p = { maquina, versao_robo, desde, ate, segundos, erro,
+--          linhas: [{ empresa, numero, data_venda, romaneio, cliente_codigo, cliente_nome, cliente_fantasia,
+--                     rede_codigo, rede_nome, cidade, uf, produto_codigo, produto_nome, grupo_codigo, grupo_nome,
+--                     subgrupo_codigo, subgrupo_nome, quantidade, funcionario_codigo, funcionario_nome,
+--                     colaborador_codigo, colaborador_nome }] }
+--    · mesmo produto repetido no mesmo pedido: as quantidades são somadas (1 linha por pedido × produto)
+--    · lista VAZIA não apaga nada (protege contra consulta que falhou): fica registrada como aviso
+-- ---------------------------------------------------------------------
+create or replace function public.erp_receber_pedidos(p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_sinc bigint; v_n int; v_novas int; v_alt int; v_rem int; v_desde date; v_ate date; v_erro text;
+begin
+  perform public._exigir('integracao_erp');   -- só o robô (papel "integracao") ou o administrador
+  if jsonb_typeof(p) <> 'object' then raise exception 'Envio inválido.'; end if;
+  v_desde := nullif(p->>'desde', '')::date;
+  v_ate   := nullif(p->>'ate', '')::date;
+  v_erro  := left(nullif(btrim(p->>'erro'), ''), 2000);
+
+  -- o robô não conseguiu ler o ERP: só registra (para o aviso "robô com problema")
+  if v_erro is not null then
+    insert into public.erp_sincronizacoes (maquina, versao_robo, desde, ate, segundos, erro)
+    values (left(p->>'maquina', 80), left(p->>'versao_robo', 20), v_desde, v_ate, nullif(p->>'segundos', '')::numeric, v_erro)
+    returning id into v_sinc;
+    return jsonb_build_object('sincronizacao_id', v_sinc, 'erro_registrado', true);
+  end if;
+
+  if v_desde is null or v_ate is null or v_ate < v_desde or v_ate - v_desde > 400 then
+    raise exception 'Período do envio inválido (desde/ate).';
+  end if;
+  if jsonb_typeof(p->'linhas') <> 'array' then raise exception 'Envio sem a lista de pedidos.'; end if;
+  if jsonb_array_length(p->'linhas') > 50000 then raise exception 'Envio grande demais (máximo 50.000 linhas).'; end if;
+
+  create temp table if not exists _erp_ped (
+    empresa text, numero text, data_venda date, romaneio text, cliente_codigo text, cliente_nome text, cliente_fantasia text,
+    rede_codigo text, rede_nome text, cidade text, uf text, produto_codigo text, produto_nome text, grupo_codigo text, grupo_nome text,
+    subgrupo_codigo text, subgrupo_nome text, quantidade numeric, funcionario_codigo text, funcionario_nome text,
+    colaborador_codigo text, colaborador_nome text) on commit drop;
+  truncate _erp_ped;
+  insert into _erp_ped
+  select left(btrim(l->>'empresa'), 20), left(btrim(l->>'numero'), 30), nullif(l->>'data_venda', '')::date, left(btrim(l->>'romaneio'), 30),
+         left(btrim(l->>'cliente_codigo'), 30), left(btrim(l->>'cliente_nome'), 150), left(btrim(l->>'cliente_fantasia'), 150),
+         left(btrim(l->>'rede_codigo'), 30), left(btrim(l->>'rede_nome'), 120), left(btrim(l->>'cidade'), 80), left(upper(btrim(l->>'uf')), 2),
+         left(btrim(l->>'produto_codigo'), 30), left(btrim(l->>'produto_nome'), 150), left(btrim(l->>'grupo_codigo'), 30), left(btrim(l->>'grupo_nome'), 80),
+         left(btrim(l->>'subgrupo_codigo'), 30), left(btrim(l->>'subgrupo_nome'), 80), nullif(l->>'quantidade', '')::numeric,
+         left(btrim(l->>'funcionario_codigo'), 30), left(btrim(l->>'funcionario_nome'), 120),
+         left(btrim(l->>'colaborador_codigo'), 30), left(btrim(l->>'colaborador_nome'), 120)
+    from jsonb_array_elements(p->'linhas') l;
+  delete from _erp_ped where coalesce(empresa, '') = '' or coalesce(numero, '') = '' or data_venda is null
+                          or coalesce(produto_codigo, '') = '' or quantidade is null;
+  if exists (select 1 from _erp_ped where quantidade < -1000000 or quantidade > 1000000) then
+    raise exception 'Quantidade fora da faixa num pedido: confira a consulta do robô.';
+  end if;
+  if exists (select 1 from _erp_ped where data_venda < v_desde or data_venda > v_ate) then
+    raise exception 'Pedido com data fora do período enviado: confira a consulta do robô.';
+  end if;
+
+  -- 1 linha por pedido × produto (soma se o produto vier repetido no mesmo pedido)
+  create temp table if not exists _erp_agr on commit drop as select * from _erp_ped limit 0;
+  alter table _erp_agr add column if not exists chave text;
+  alter table _erp_agr add column if not exists assinatura text;
+  truncate _erp_agr;
+  insert into _erp_agr
+  select empresa, numero, data_venda, max(romaneio), max(cliente_codigo), max(cliente_nome), max(cliente_fantasia), max(rede_codigo), max(rede_nome),
+         max(cidade), max(uf), produto_codigo, max(produto_nome), max(grupo_codigo), max(grupo_nome), max(subgrupo_codigo), max(subgrupo_nome),
+         round(sum(quantidade), 3), max(funcionario_codigo), max(funcionario_nome), max(colaborador_codigo), max(colaborador_nome),
+         concat_ws('|', empresa, numero, data_venda, produto_codigo), null
+    from _erp_ped group by empresa, numero, data_venda, produto_codigo;
+  update _erp_agr set assinatura = md5(concat_ws('|', romaneio, cliente_codigo, cliente_nome, cliente_fantasia, rede_codigo, rede_nome, cidade, uf,
+         produto_nome, grupo_codigo, grupo_nome, subgrupo_codigo, subgrupo_nome, quantidade, funcionario_codigo, funcionario_nome,
+         colaborador_codigo, colaborador_nome))
+   where true;   -- o Supabase recusa UPDATE sem WHERE
+  select count(*) into v_n from _erp_agr;
+
+  select count(*) into v_novas from _erp_agr a where not exists (select 1 from public.erp_pedidos_itens e where e.chave = a.chave);
+  select count(*) into v_alt from _erp_agr a join public.erp_pedidos_itens e on e.chave = a.chave
+   where e.assinatura <> a.assinatura or e.removido_em is not null;
+  select count(*) into v_rem from public.erp_pedidos_itens e
+   where e.removido_em is null and e.data_venda between v_desde and v_ate and not exists (select 1 from _erp_agr a where a.chave = e.chave);
+
+  insert into public.erp_sincronizacoes (maquina, versao_robo, desde, ate, segundos, linhas, novas, alteradas, removidas, erro)
+  values (left(p->>'maquina', 80), left(p->>'versao_robo', 20), v_desde, v_ate, nullif(p->>'segundos', '')::numeric, v_n, v_novas, v_alt,
+          case when v_n = 0 then 0 else v_rem end,
+          case when v_n = 0 and v_rem > 0 then 'Consulta do ERP voltou vazia: nada foi tirado da lista (proteção).' end)
+  returning id into v_sinc;
+
+  if v_n = 0 then   -- lista vazia: não tira nada (pode ser falha da consulta)
+    return jsonb_build_object('sincronizacao_id', v_sinc, 'linhas', 0, 'novas', 0, 'alteradas', 0, 'removidas', 0, 'protecao_lista_vazia', v_rem > 0);
+  end if;
+
+  insert into public.erp_pedidos_itens as e (chave, empresa, numero, data_venda, romaneio, cliente_codigo, cliente_nome, cliente_fantasia,
+         rede_codigo, rede_nome, cidade, uf, produto_codigo, produto_nome, grupo_codigo, grupo_nome, subgrupo_codigo, subgrupo_nome,
+         quantidade, funcionario_codigo, funcionario_nome, colaborador_codigo, colaborador_nome, assinatura, sincronizacao_id)
+  select chave, empresa, numero, data_venda, romaneio, cliente_codigo, cliente_nome, cliente_fantasia, rede_codigo, rede_nome, cidade, uf,
+         produto_codigo, produto_nome, grupo_codigo, grupo_nome, subgrupo_codigo, subgrupo_nome, quantidade, funcionario_codigo, funcionario_nome,
+         colaborador_codigo, colaborador_nome, assinatura, v_sinc
+    from _erp_agr
+  on conflict (chave) do update set romaneio = excluded.romaneio, cliente_codigo = excluded.cliente_codigo, cliente_nome = excluded.cliente_nome,
+         cliente_fantasia = excluded.cliente_fantasia, rede_codigo = excluded.rede_codigo, rede_nome = excluded.rede_nome, cidade = excluded.cidade,
+         uf = excluded.uf, produto_nome = excluded.produto_nome, grupo_codigo = excluded.grupo_codigo, grupo_nome = excluded.grupo_nome,
+         subgrupo_codigo = excluded.subgrupo_codigo, subgrupo_nome = excluded.subgrupo_nome, quantidade = excluded.quantidade,
+         funcionario_codigo = excluded.funcionario_codigo, funcionario_nome = excluded.funcionario_nome,
+         colaborador_codigo = excluded.colaborador_codigo, colaborador_nome = excluded.colaborador_nome, assinatura = excluded.assinatura,
+         sincronizacao_id = excluded.sincronizacao_id, removido_em = null, atualizado_em = now()
+   where e.assinatura is distinct from excluded.assinatura or e.removido_em is not null;
+
+  update public.erp_pedidos_itens e set removido_em = now(), sincronizacao_id = v_sinc
+   where e.removido_em is null and e.data_venda between v_desde and v_ate and not exists (select 1 from _erp_agr a where a.chave = e.chave);
+
+  return jsonb_build_object('sincronizacao_id', v_sinc, 'linhas', v_n, 'novas', v_novas, 'alteradas', v_alt, 'removidas', v_rem);
+end $$;
+revoke execute on function public.erp_receber_pedidos(jsonb) from public, anon;
+grant execute on function public.erp_receber_pedidos(jsonb) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.24.0', 'Pedidos de venda do ERP: papel integracao (robô), tabelas espelho e registro de sincronizações')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Tabelas dos pedidos do ERP protegidas (RLS)' as verificacao,
+       case when count(*) = 2 then 'OK (2)' else 'ATENÇÃO: ' || count(*) end as resultado
+  from pg_class where relname in ('erp_sincronizacoes','erp_pedidos_itens') and relrowsecurity and relforcerowsecurity
+union all
+select 'Ninguém grava direto nas tabelas do ERP',
+       case when count(*) = 0 then 'OK' else 'ATENÇÃO: ' || string_agg(relname, ', ') end
+  from pg_class where relname like 'erp\_%' and relkind = 'r'
+   and (has_table_privilege('authenticated', oid, 'insert') or has_table_privilege('authenticated', oid, 'update') or has_table_privilege('authenticated', oid, 'delete'))
+union all
+select 'Papel "integracao" aceito nos usuários',
+       case when pg_get_constraintdef((select oid from pg_constraint where conname = 'perfis_papeis_check')) like '%integracao%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Robô não conta como usuário ativo',
+       case when pg_get_functiondef('public.usuario_ativo()'::regprocedure) like '%integracao%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Tabelas SEM proteção por linha (RLS)',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(c.relname, ', ') end
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.24.0') then 'OK (2.24.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Projeto Artas · ATUALIZAÇÃO DO BANCO v2.25 (26/11/2026)
+-- Módulo PREVISÃO, 1ª tela "Pedidos em aberto" (tabelão dos pedidos do ERP):
+--   · pedidos do ERP passam a guardar o VALOR (unitário e total do item)
+--   · enquanto o módulo é construído, só o ADMINISTRADOR lê os pedidos do ERP (antes: gestão e faturamento)
+-- Idempotente: pode rodar mais de uma vez. Cole no SQL Editor do Supabase e rode.
+-- =====================================================================
+
+-- 1. VALORES nos itens dos pedidos do ERP
+alter table public.erp_pedidos_itens add column if not exists valor_unitario numeric(14,4);
+alter table public.erp_pedidos_itens add column if not exists valor_total    numeric(14,2);
+comment on column public.erp_pedidos_itens.valor_total is 'Valor total do item no pedido (ERP: VRTOTAL), somado quando o produto se repete no pedido.';
+
+-- 2. QUEM LÊ: só o administrador (o resto da regra continua igual à v2.24)
+create or replace function public.pode(p_acao text)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(public.meus_papeis() && (case p_acao
+    when 'cadastro_produto'    then array['admin','comprador']
+    when 'cadastro_fornecedor' then array['admin','comprador']
+    when 'ficha_tecnica'       then array['admin','engenharia']
+    when 'pedido'              then array['admin','comprador']
+    when 'recebimento'         then array['admin','almoxarifado','recebimento']
+    when 'saida_receita'       then array['admin','pesagem','almoxarifado']
+    when 'saida_avulsa'        then array['admin','pesagem','almoxarifado','padeiro','engenharia','gestor_producao']
+    when 'saida_almox'         then array['admin','almoxarifado','recebimento']
+    when 'inventario'          then array['admin','almoxarifado','recebimento']
+    when 'corrigir'            then array['admin','almoxarifado']
+    when 'implantacao'         then array['admin']
+    when 'contagem_inicial'    then array['admin','almoxarifado']
+    when 'usuarios'            then array['admin']
+    when 'parametros'          then array['admin']
+    when 'auditoria'           then array['admin','diretoria']
+    when 'importacao'          then array['admin']
+    when 'programacao'         then array['admin','engenharia','gestor_producao']
+    when 'financeiro'          then array['admin','financeiro']
+    when 'data_pagamento'      then array['admin','comprador','financeiro']
+    when 'previsao_producao'   then array['admin','engenharia','diretoria','financeiro','faturamento','gestor_producao']
+    when 'custos'              then array['admin','diretoria']
+    when 'requisicao'          then array['admin','engenharia','gestor_producao']
+    when 'producao_config'     then array['admin','engenharia','gestor_producao']
+    when 'batelada'            then array['admin','padeiro','engenharia','gestor_producao']
+    when 'finalizar_batelada'  then array['admin','engenharia','gestor_producao']
+    when 'consumo'             then array['admin','engenharia','almoxarifado','padeiro','pesagem','gestor_producao']
+    when 'locais'              then array['admin']
+    when 'frota'               then array['admin','frota']
+    when 'pedidos_erp'         then array['admin']   -- v2.25: só o administrador enquanto o módulo Previsão é construído
+    when 'integracao_erp'      then array['admin','integracao']
+    else array[]::text[] end)::text[], false)
+$$;
+
+-- 3. RECEBER OS PEDIDOS: agora também valor_unitario e valor_total (consulta-pedidos.sql com VALOR_UNITARIO e VALOR_TOTAL)
+--    Envio sem os valores (consulta antiga) continua funcionando: os valores ficam vazios.
+create or replace function public.erp_receber_pedidos(p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_sinc bigint; v_n int; v_novas int; v_alt int; v_rem int; v_desde date; v_ate date; v_erro text;
+begin
+  perform public._exigir('integracao_erp');   -- só o robô (papel "integracao") ou o administrador
+  if jsonb_typeof(p) <> 'object' then raise exception 'Envio inválido.'; end if;
+  v_desde := nullif(p->>'desde', '')::date;
+  v_ate   := nullif(p->>'ate', '')::date;
+  v_erro  := left(nullif(btrim(p->>'erro'), ''), 2000);
+
+  -- o robô não conseguiu ler o ERP: só registra (para o aviso "robô com problema")
+  if v_erro is not null then
+    insert into public.erp_sincronizacoes (maquina, versao_robo, desde, ate, segundos, erro)
+    values (left(p->>'maquina', 80), left(p->>'versao_robo', 20), v_desde, v_ate, nullif(p->>'segundos', '')::numeric, v_erro)
+    returning id into v_sinc;
+    return jsonb_build_object('sincronizacao_id', v_sinc, 'erro_registrado', true);
+  end if;
+
+  if v_desde is null or v_ate is null or v_ate < v_desde or v_ate - v_desde > 400 then
+    raise exception 'Período do envio inválido (desde/ate).';
+  end if;
+  if jsonb_typeof(p->'linhas') <> 'array' then raise exception 'Envio sem a lista de pedidos.'; end if;
+  if jsonb_array_length(p->'linhas') > 50000 then raise exception 'Envio grande demais (máximo 50.000 linhas).'; end if;
+
+  create temp table if not exists _erp_ped (
+    empresa text, numero text, data_venda date, romaneio text, cliente_codigo text, cliente_nome text, cliente_fantasia text,
+    rede_codigo text, rede_nome text, cidade text, uf text, produto_codigo text, produto_nome text, grupo_codigo text, grupo_nome text,
+    subgrupo_codigo text, subgrupo_nome text, quantidade numeric, funcionario_codigo text, funcionario_nome text,
+    colaborador_codigo text, colaborador_nome text, valor_unitario numeric, valor_total numeric) on commit drop;
+  truncate _erp_ped;
+  insert into _erp_ped
+  select left(btrim(l->>'empresa'), 20), left(btrim(l->>'numero'), 30), nullif(l->>'data_venda', '')::date, left(btrim(l->>'romaneio'), 30),
+         left(btrim(l->>'cliente_codigo'), 30), left(btrim(l->>'cliente_nome'), 150), left(btrim(l->>'cliente_fantasia'), 150),
+         left(btrim(l->>'rede_codigo'), 30), left(btrim(l->>'rede_nome'), 120), left(btrim(l->>'cidade'), 80), left(upper(btrim(l->>'uf')), 2),
+         left(btrim(l->>'produto_codigo'), 30), left(btrim(l->>'produto_nome'), 150), left(btrim(l->>'grupo_codigo'), 30), left(btrim(l->>'grupo_nome'), 80),
+         left(btrim(l->>'subgrupo_codigo'), 30), left(btrim(l->>'subgrupo_nome'), 80), nullif(l->>'quantidade', '')::numeric,
+         left(btrim(l->>'funcionario_codigo'), 30), left(btrim(l->>'funcionario_nome'), 120),
+         left(btrim(l->>'colaborador_codigo'), 30), left(btrim(l->>'colaborador_nome'), 120),
+         nullif(l->>'valor_unitario', '')::numeric, nullif(l->>'valor_total', '')::numeric
+    from jsonb_array_elements(p->'linhas') l;
+  delete from _erp_ped where coalesce(empresa, '') = '' or coalesce(numero, '') = '' or data_venda is null
+                          or coalesce(produto_codigo, '') = '' or quantidade is null;
+  if exists (select 1 from _erp_ped where quantidade < -1000000 or quantidade > 1000000) then
+    raise exception 'Quantidade fora da faixa num pedido: confira a consulta do robô.';
+  end if;
+  if exists (select 1 from _erp_ped where abs(valor_unitario) > 10000000 or abs(valor_total) > 100000000) then
+    raise exception 'Valor fora da faixa num pedido: confira a consulta do ERP.';
+  end if;
+  if exists (select 1 from _erp_ped where data_venda < v_desde or data_venda > v_ate) then
+    raise exception 'Pedido com data fora do período enviado: confira a consulta do robô.';
+  end if;
+
+  -- 1 linha por pedido × produto (soma se o produto vier repetido no mesmo pedido)
+  create temp table if not exists _erp_agr on commit drop as select * from _erp_ped limit 0;
+  alter table _erp_agr add column if not exists chave text;
+  alter table _erp_agr add column if not exists assinatura text;
+  truncate _erp_agr;
+  insert into _erp_agr
+  select empresa, numero, data_venda, max(romaneio), max(cliente_codigo), max(cliente_nome), max(cliente_fantasia), max(rede_codigo), max(rede_nome),
+         max(cidade), max(uf), produto_codigo, max(produto_nome), max(grupo_codigo), max(grupo_nome), max(subgrupo_codigo), max(subgrupo_nome),
+         round(sum(quantidade), 3), max(funcionario_codigo), max(funcionario_nome), max(colaborador_codigo), max(colaborador_nome),
+         round(case when sum(quantidade) <> 0 and sum(valor_total) is not null then sum(valor_total) / sum(quantidade) else max(valor_unitario) end, 4),
+         round(sum(valor_total), 2),
+         concat_ws('|', empresa, numero, data_venda, produto_codigo), null
+    from _erp_ped group by empresa, numero, data_venda, produto_codigo;
+  update _erp_agr set assinatura = md5(concat_ws('|', romaneio, cliente_codigo, cliente_nome, cliente_fantasia, rede_codigo, rede_nome, cidade, uf,
+         produto_nome, grupo_codigo, grupo_nome, subgrupo_codigo, subgrupo_nome, quantidade, funcionario_codigo, funcionario_nome,
+         colaborador_codigo, colaborador_nome, valor_unitario, valor_total))
+   where true;   -- o Supabase recusa UPDATE sem WHERE
+  select count(*) into v_n from _erp_agr;
+
+  select count(*) into v_novas from _erp_agr a where not exists (select 1 from public.erp_pedidos_itens e where e.chave = a.chave);
+  select count(*) into v_alt from _erp_agr a join public.erp_pedidos_itens e on e.chave = a.chave
+   where e.assinatura <> a.assinatura or e.removido_em is not null;
+  select count(*) into v_rem from public.erp_pedidos_itens e
+   where e.removido_em is null and e.data_venda between v_desde and v_ate and not exists (select 1 from _erp_agr a where a.chave = e.chave);
+
+  insert into public.erp_sincronizacoes (maquina, versao_robo, desde, ate, segundos, linhas, novas, alteradas, removidas, erro)
+  values (left(p->>'maquina', 80), left(p->>'versao_robo', 20), v_desde, v_ate, nullif(p->>'segundos', '')::numeric, v_n, v_novas, v_alt,
+          case when v_n = 0 then 0 else v_rem end,
+          case when v_n = 0 and v_rem > 0 then 'Consulta do ERP voltou vazia: nada foi tirado da lista (proteção).' end)
+  returning id into v_sinc;
+
+  if v_n = 0 then   -- lista vazia: não tira nada (pode ser falha da consulta)
+    return jsonb_build_object('sincronizacao_id', v_sinc, 'linhas', 0, 'novas', 0, 'alteradas', 0, 'removidas', 0, 'protecao_lista_vazia', v_rem > 0);
+  end if;
+
+  insert into public.erp_pedidos_itens as e (chave, empresa, numero, data_venda, romaneio, cliente_codigo, cliente_nome, cliente_fantasia,
+         rede_codigo, rede_nome, cidade, uf, produto_codigo, produto_nome, grupo_codigo, grupo_nome, subgrupo_codigo, subgrupo_nome,
+         quantidade, funcionario_codigo, funcionario_nome, colaborador_codigo, colaborador_nome, valor_unitario, valor_total, assinatura, sincronizacao_id)
+  select chave, empresa, numero, data_venda, romaneio, cliente_codigo, cliente_nome, cliente_fantasia, rede_codigo, rede_nome, cidade, uf,
+         produto_codigo, produto_nome, grupo_codigo, grupo_nome, subgrupo_codigo, subgrupo_nome, quantidade, funcionario_codigo, funcionario_nome,
+         colaborador_codigo, colaborador_nome, valor_unitario, valor_total, assinatura, v_sinc
+    from _erp_agr
+  on conflict (chave) do update set romaneio = excluded.romaneio, cliente_codigo = excluded.cliente_codigo, cliente_nome = excluded.cliente_nome,
+         cliente_fantasia = excluded.cliente_fantasia, rede_codigo = excluded.rede_codigo, rede_nome = excluded.rede_nome, cidade = excluded.cidade,
+         uf = excluded.uf, produto_nome = excluded.produto_nome, grupo_codigo = excluded.grupo_codigo, grupo_nome = excluded.grupo_nome,
+         subgrupo_codigo = excluded.subgrupo_codigo, subgrupo_nome = excluded.subgrupo_nome, quantidade = excluded.quantidade,
+         funcionario_codigo = excluded.funcionario_codigo, funcionario_nome = excluded.funcionario_nome,
+         colaborador_codigo = excluded.colaborador_codigo, colaborador_nome = excluded.colaborador_nome, valor_unitario = excluded.valor_unitario,
+         valor_total = excluded.valor_total, assinatura = excluded.assinatura,
+         sincronizacao_id = excluded.sincronizacao_id, removido_em = null, atualizado_em = now()
+   where e.assinatura is distinct from excluded.assinatura or e.removido_em is not null;
+
+  update public.erp_pedidos_itens e set removido_em = now(), sincronizacao_id = v_sinc
+   where e.removido_em is null and e.data_venda between v_desde and v_ate and not exists (select 1 from _erp_agr a where a.chave = e.chave);
+
+  return jsonb_build_object('sincronizacao_id', v_sinc, 'linhas', v_n, 'novas', v_novas, 'alteradas', v_alt, 'removidas', v_rem);
+end $$;
+revoke execute on function public.erp_receber_pedidos(jsonb) from public, anon;
+grant execute on function public.erp_receber_pedidos(jsonb) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.25.0', 'Previsão: valores nos pedidos do ERP; leitura só do administrador')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Colunas de valor nos pedidos do ERP' as verificacao,
+       case when count(*) = 2 then 'OK (2)' else 'ATENÇÃO: ' || count(*) end as resultado
+  from information_schema.columns where table_schema = 'public' and table_name = 'erp_pedidos_itens' and column_name in ('valor_unitario','valor_total')
+union all
+select 'Pedidos do ERP: leitura só do administrador',
+       case when pg_get_functiondef('public.pode(text)'::regprocedure) like '%''pedidos_erp''         then array[''admin'']   --%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Função de receber pedidos grava os valores',
+       case when pg_get_functiondef('public.erp_receber_pedidos(jsonb)'::regprocedure) like '%valor_total = excluded.valor_total%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Tabelas dos pedidos do ERP protegidas (RLS)',
+       case when count(*) = 2 then 'OK (2)' else 'ATENÇÃO: ' || count(*) end
+  from pg_class where relname in ('erp_sincronizacoes','erp_pedidos_itens') and relrowsecurity and relforcerowsecurity
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.25.0') then 'OK (2.25.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.26 (DESEMPENHO do consumo médio) · idempotente
+-- O cálculo do consumo médio (estatisticas_estoque) já mostrava só a janela (90 dias), mas lia o histórico
+-- INTEIRO de movimentações a cada chamada. Agora lê só a janela (usa o índice por data).
+-- Os números NÃO mudam. Nenhuma tabela é alterada; nenhum dado é apagado.
+-- =====================================================================
+
+create or replace function public.estatisticas_estoque(p_janela integer DEFAULT 90)
+ RETURNS TABLE(produto_id bigint, dias_historico integer, consumo_total numeric, media_dia numeric, desvio_dia numeric, a_receber numeric, lt_medio numeric, lt_desvio numeric, lt_qtd integer, ultima_saida timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_ini date; v_fim date := public._hoje() - 1; v_dias int;
+begin
+  if not public.usuario_ativo() then raise exception 'Usuário inativo.' using errcode = '42501'; end if;
+  if not public.acesso_amplo() then return; end if;
+  select coalesce(min((data_hora at time zone 'America/Sao_Paulo')::date), public._hoje())
+    into v_ini from public.movimentos;
+  v_ini := greatest(v_ini, public._hoje() - p_janela);
+  v_dias := greatest(v_fim - v_ini + 1, 0);
+
+  return query
+  with consumo as (
+    select m.produto_id,
+           (coalesce(o.data_hora, m.data_hora) at time zone 'America/Sao_Paulo')::date as dia,
+           -m.quantidade as q
+      from public.movimentos m
+      left join public.movimentos o on o.id = m.corrige_id
+     where (m.tipo in ('saida_receita','saida_avulsa','saida_almox','consumo')
+            or (m.tipo = 'correcao' and o.tipo in ('saida_receita','saida_avulsa','saida_almox','consumo')))
+       -- v2.26 (desempenho): só a janela do cálculo. Uma correção é sempre posterior ao lançamento que corrige,
+       -- então o que ficar de fora daqui já estaria fora da janela (o resultado não muda).
+       and m.data_hora >= (v_ini::timestamp at time zone 'America/Sao_Paulo')
+  ),
+  dias as (select generate_series(v_ini, v_fim, interval '1 day')::date as dia where v_dias > 0),
+  serie as (
+    select p.id as produto_id, d.dia, coalesce(sum(c.q), 0) as q
+      from public.produtos p cross join dias d
+      left join consumo c on c.produto_id = p.id and c.dia = d.dia
+     group by p.id, d.dia
+  ),
+  est as (
+    select s.produto_id, sum(s.q) as total, avg(s.q) as media,
+           coalesce(stddev_samp(s.q), 0) as desvio
+      from serie s group by s.produto_id
+  ),
+  receber as (
+    select pi.produto_id, sum(greatest(pi.quantidade_base - pi.qtd_recebida_base, 0)) as q
+      from public.pedido_itens pi join public.pedidos pe on pe.id = pi.pedido_id
+     where pe.status in ('aberto','parcial') group by pi.produto_id
+  ),
+  lt as (
+    select pi.produto_id,
+           (min(m.data_hora at time zone 'America/Sao_Paulo')::date - pe.data_pedido) as dias
+      from public.pedido_itens pi
+      join public.pedidos pe on pe.id = pi.pedido_id
+      join public.movimentos m on m.pedido_item_id = pi.id and m.tipo = 'entrada'
+     where pe.data_pedido >= public._hoje() - 365
+     group by pi.id, pi.produto_id, pe.data_pedido
+  ),
+  ltp as (
+    select l.produto_id, avg(l.dias) as media, coalesce(stddev_samp(l.dias), 0) as desvio, count(*) as n
+      from lt l group by l.produto_id
+  ),
+  ult as (
+    select m.produto_id, max(m.data_hora) as d from public.movimentos m
+     where m.tipo in ('saida_receita','saida_avulsa','saida_almox','consumo') group by m.produto_id
+  )
+  select p.id, v_dias, coalesce(e.total, 0), coalesce(e.media, 0), coalesce(e.desvio, 0),
+         coalesce(r.q, 0), l.media, l.desvio, coalesce(l.n, 0)::int, u.d
+    from public.produtos p
+    left join est e on e.produto_id = p.id
+    left join receber r on r.produto_id = p.id
+    left join ltp l on l.produto_id = p.id
+    left join ult u on u.produto_id = p.id;
+end $function$;
+revoke execute on function public.estatisticas_estoque(integer) from public, anon;
+grant execute on function public.estatisticas_estoque(integer) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.26.0', 'Desempenho: consumo médio lê só a janela de dias do cálculo')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Consumo médio lê só a janela do cálculo' as verificacao,
+       case when pg_get_functiondef('public.estatisticas_estoque(integer)'::regprocedure) like '%m.data_hora >= (v_ini::timestamp at time zone%' then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Consumo médio: sem acesso para quem não tem login',
+       case when has_function_privilege('anon', 'public.estatisticas_estoque(integer)', 'execute') then 'ATENÇÃO' else 'OK' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.26.0') then 'OK (2.26.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.27 · PRODUTOS COMERCIAIS (de-para com o NOME DA PRODUÇÃO) · idempotente
+-- Contexto (decisão do dono, 27/11/2026): vários pães comerciais (marcas próprias e terceirizadas) saem da MESMA
+-- massa. A produção (programação → pesagem → masseira → finalizar) usa só o NOME DA PRODUÇÃO, que é a ficha
+-- técnica (uma ficha por massa, não por marca). O cadastro novo guarda cada pão COMERCIAL (código e nome do ERP)
+-- e de qual massa ele sai, com o peso do pacote. Serve às próximas fases (pedidos × produção; embalagem).
+-- Quem cadastra e edita: administrador e engenharia. Quem vê (e recebe o aviso): também o gestor da produção.
+-- Nenhum dado existente é alterado ou apagado.
+-- =====================================================================
+
+-- 1. TABELA
+create table if not exists public.produtos_comerciais (
+  id              bigint generated always as identity primary key,
+  codigo          text not null,                      -- código do produto no ERP (o que fatura)
+  nome            text not null,                      -- nome comercial (como está no ERP)
+  ficha_id        bigint references public.fichas_tecnicas(id),   -- NOME DA PRODUÇÃO (a massa de onde sai)
+  peso_pacote_g   numeric(10,2),                      -- peso do pacote em gramas (para calcular pacotes por massa)
+  observacao      text,
+  ativo           boolean not null default true,
+  criado_em       timestamptz not null default now(),
+  criado_por      uuid references auth.users(id),
+  atualizado_em   timestamptz,
+  atualizado_por  uuid references auth.users(id),
+  constraint produtos_comerciais_codigo_unico unique (codigo),
+  constraint produtos_comerciais_codigo_tam check (char_length(codigo) between 1 and 30),
+  constraint produtos_comerciais_nome_tam check (char_length(nome) between 2 and 150),
+  constraint produtos_comerciais_peso check (peso_pacote_g is null or (peso_pacote_g > 0 and peso_pacote_g <= 100000)),
+  constraint produtos_comerciais_obs_tam check (observacao is null or char_length(observacao) <= 500)
+);
+create index if not exists produtos_comerciais_ficha on public.produtos_comerciais (ficha_id);
+comment on table public.produtos_comerciais is 'Pães comerciais (código/nome do ERP) e a massa (ficha técnica = nome da produção) de onde saem. v2.27';
+
+-- 2. PERMISSÕES NOVAS: 'produto_comercial' = cadastrar/editar (admin, engenharia);
+--    'produto_comercial_ver' = ver a lista e o aviso (admin, engenharia, gestor da produção)
+create or replace function public.pode(p_acao text)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(public.meus_papeis() && (case p_acao
+    when 'cadastro_produto'    then array['admin','comprador']
+    when 'cadastro_fornecedor' then array['admin','comprador']
+    when 'ficha_tecnica'       then array['admin','engenharia']
+    when 'pedido'              then array['admin','comprador']
+    when 'recebimento'         then array['admin','almoxarifado','recebimento']
+    when 'saida_receita'       then array['admin','pesagem','almoxarifado']
+    when 'saida_avulsa'        then array['admin','pesagem','almoxarifado','padeiro','engenharia','gestor_producao']
+    when 'saida_almox'         then array['admin','almoxarifado','recebimento']
+    when 'inventario'          then array['admin','almoxarifado','recebimento']
+    when 'corrigir'            then array['admin','almoxarifado']
+    when 'implantacao'         then array['admin']
+    when 'contagem_inicial'    then array['admin','almoxarifado']
+    when 'usuarios'            then array['admin']
+    when 'parametros'          then array['admin']
+    when 'auditoria'           then array['admin','diretoria']
+    when 'importacao'          then array['admin']
+    when 'programacao'         then array['admin','engenharia','gestor_producao']
+    when 'financeiro'          then array['admin','financeiro']
+    when 'data_pagamento'      then array['admin','comprador','financeiro']
+    when 'previsao_producao'   then array['admin','engenharia','diretoria','financeiro','faturamento','gestor_producao']
+    when 'custos'              then array['admin','diretoria']
+    when 'requisicao'          then array['admin','engenharia','gestor_producao']
+    when 'producao_config'     then array['admin','engenharia','gestor_producao']
+    when 'batelada'            then array['admin','padeiro','engenharia','gestor_producao']
+    when 'finalizar_batelada'  then array['admin','engenharia','gestor_producao']
+    when 'consumo'             then array['admin','engenharia','almoxarifado','padeiro','pesagem','gestor_producao']
+    when 'locais'              then array['admin']
+    when 'frota'               then array['admin','frota']
+    when 'pedidos_erp'         then array['admin']   -- v2.25: só o administrador enquanto o módulo Previsão é construído
+    when 'integracao_erp'      then array['admin','integracao']
+    when 'produto_comercial'   then array['admin','engenharia']                     -- v2.27: cadastrar/editar
+    when 'produto_comercial_ver' then array['admin','engenharia','gestor_producao']   -- v2.27: ver
+    else array[]::text[] end)::text[], false)
+$$;
+
+-- 3. SEGURANÇA: RLS ligado e forçado; leitura só de quem tem a permissão; gravação só pela função
+alter table public.produtos_comerciais enable row level security;
+alter table public.produtos_comerciais force row level security;
+revoke all on public.produtos_comerciais from public, anon, authenticated;
+grant select on public.produtos_comerciais to authenticated;
+drop policy if exists leitura on public.produtos_comerciais;
+create policy leitura on public.produtos_comerciais for select to authenticated
+  using (public.usuario_ativo() and public.pode('produto_comercial_ver'));
+
+-- 4. NOME COMERCIAL: fica como no ERP (tem marcas e nomes próprios: "Gold Boys", "João"), só sem espaços sobrando.
+--    (Exceção à regra de nomes: o nome da PRODUÇÃO é a ficha técnica, que continua padronizada.)
+create or replace function public._padrao_produto_comercial()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  new.codigo := btrim(new.codigo);
+  new.nome := regexp_replace(btrim(new.nome), '\s+', ' ', 'g');
+  return new;
+end $$;
+revoke execute on function public._padrao_produto_comercial() from public, anon, authenticated;
+drop trigger if exists padronizar_nomes on public.produtos_comerciais;
+create trigger padronizar_nomes before insert or update on public.produtos_comerciais
+  for each row execute function public._padrao_produto_comercial();
+
+-- 5. AUDITORIA (tudo que muda fica registrado)
+drop trigger if exists aud on public.produtos_comerciais;
+create trigger aud after insert or update or delete on public.produtos_comerciais
+  for each row execute function public.auditar();
+
+-- 6. SALVAR (criar ou alterar). Não há exclusão: desativa (ativo = false).
+create or replace function public.salvar_produto_comercial(p jsonb)
+returns bigint language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_id bigint := nullif(p->>'id', '')::bigint;
+        v_cod text := btrim(coalesce(p->>'codigo', ''));
+        v_nome text := btrim(coalesce(p->>'nome', ''));
+        v_ficha bigint := nullif(p->>'ficha_id', '')::bigint;
+        v_peso numeric := nullif(p->>'peso_pacote_g', '')::numeric;
+        v_obs text := nullif(btrim(coalesce(p->>'observacao', '')), '');
+begin
+  perform public._exigir('produto_comercial');
+  if jsonb_typeof(p) <> 'object' then raise exception 'Dados inválidos.'; end if;
+  if v_cod = '' then raise exception 'Informe o código do produto no ERP.'; end if;
+  if char_length(v_cod) > 30 then raise exception 'Código muito longo (máximo 30).'; end if;
+  if char_length(v_nome) < 2 then raise exception 'Informe o nome comercial.'; end if;
+  if char_length(v_nome) > 150 then raise exception 'Nome comercial muito longo (máximo 150).'; end if;
+  if v_peso is not null and (v_peso <= 0 or v_peso > 100000) then raise exception 'Peso do pacote inválido (em gramas).'; end if;
+  if v_obs is not null and char_length(v_obs) > 500 then raise exception 'Observação muito longa (máximo 500).'; end if;
+  if v_ficha is not null and not exists (select 1 from public.fichas_tecnicas where id = v_ficha) then
+    raise exception 'Nome da produção não encontrado.';
+  end if;
+  if exists (select 1 from public.produtos_comerciais where codigo = v_cod and id is distinct from v_id) then
+    raise exception 'Já existe um produto comercial com o código %.', v_cod;
+  end if;
+  if v_id is null then
+    insert into public.produtos_comerciais (codigo, nome, ficha_id, peso_pacote_g, observacao, ativo, criado_por)
+    values (v_cod, v_nome, v_ficha, v_peso, v_obs, coalesce((p->>'ativo')::boolean, true), auth.uid())
+    returning id into v_id;
+  else
+    update public.produtos_comerciais
+       set codigo = v_cod, nome = v_nome, ficha_id = v_ficha, peso_pacote_g = v_peso, observacao = v_obs,
+           ativo = coalesce((p->>'ativo')::boolean, ativo), atualizado_em = now(), atualizado_por = auth.uid()
+     where id = v_id;
+    if not found then raise exception 'Produto comercial não encontrado.'; end if;
+  end if;
+  return v_id;
+end $$;
+revoke execute on function public.salvar_produto_comercial(jsonb) from public, anon;
+grant execute on function public.salvar_produto_comercial(jsonb) to authenticated;
+
+-- 7. SUGESTÕES DO ERP: produtos que já vieram nos pedidos e ainda não estão cadastrados
+--    (só código, nome e grupo; nada de cliente ou valor). Evita digitar o código errado.
+create or replace function public.produtos_comerciais_do_erp()
+returns table (codigo text, nome text, grupo text, ultima_venda date)
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public._exigir('produto_comercial');
+  return query
+  select e.produto_codigo::text, max(e.produto_nome)::text, max(e.grupo_nome)::text, max(e.data_venda)
+    from public.erp_pedidos_itens e
+   where coalesce(e.produto_codigo, '') <> ''
+     and not exists (select 1 from public.produtos_comerciais c where c.codigo = e.produto_codigo)
+   group by e.produto_codigo
+   order by max(e.produto_nome);
+end $$;
+revoke execute on function public.produtos_comerciais_do_erp() from public, anon;
+grant execute on function public.produtos_comerciais_do_erp() to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.27.0', 'Produtos comerciais: de-para com o nome da produção (ficha técnica)')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Tabela de produtos comerciais protegida (RLS)' as verificacao,
+       case when exists (select 1 from pg_class where relname = 'produtos_comerciais' and relrowsecurity and relforcerowsecurity) then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Produtos comerciais: ninguém grava direto na tabela',
+       case when has_table_privilege('authenticated', 'public.produtos_comerciais', 'insert') or has_table_privilege('authenticated', 'public.produtos_comerciais', 'update')
+              or has_table_privilege('authenticated', 'public.produtos_comerciais', 'delete') or has_table_privilege('anon', 'public.produtos_comerciais', 'select')
+            then 'ATENÇÃO' else 'OK' end
+union all
+select 'Produtos comerciais: editar só admin e engenharia; ver também o gestor da produção',
+       case when pg_get_functiondef('public.pode(text)'::regprocedure) like '%''produto_comercial''   then array[''admin'',''engenharia'']  %'
+             and pg_get_functiondef('public.pode(text)'::regprocedure) like '%''produto_comercial_ver'' then array[''admin'',''engenharia'',''gestor_producao'']%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Auditoria e nomes padronizados nos produtos comerciais',
+       case when (select count(*) from pg_trigger where tgrelid = 'public.produtos_comerciais'::regclass and tgname in ('aud','padronizar_nomes')) = 2 then 'OK (2)' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.27.0') then 'OK (2.27.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.28 · TABLET DA BALANÇA (pesagem) igual ao das masseiras · idempotente
+-- Decisão do dono (29/11/2026): a balança vira tablet compartilhado. Cada AÇÃO pede a senha de 6 números de quem
+-- fez (como os padeiros) e a pessoa sai na hora. O cadastro de padeiros passa a ser de "operadores da produção":
+-- cada pessoa diz onde trabalha (masseira e/ou balança). Base FORA da programação (avulsa) exige o motivo.
+-- Nenhum dado é apagado. Pesagem pelo login individual (sem operadora) continua funcionando.
+-- =====================================================================
+
+-- 1. ONDE CADA OPERADOR TRABALHA (os já cadastrados continuam como masseira)
+alter table public.operadores add column if not exists areas text[] not null default array['masseira'];
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'operadores_areas_validas') then
+    alter table public.operadores add constraint operadores_areas_validas
+      check (cardinality(areas) > 0 and areas <@ array['masseira','pesagem']);
+  end if;
+end $$;
+grant select (areas) on public.operadores to authenticated;   -- a senha (sal e hash) continua sem leitura
+
+-- 2. QUEM PESOU (operadora da balança) em cada pesagem
+alter table public.producoes add column if not exists operador_id bigint references public.operadores(id);
+create index if not exists producoes_operador on public.producoes (operador_id);
+
+-- 3. CONFERE A SENHA E O LOCAL DE TRABALHO
+create or replace function public._operador_ok_area(p_operador bigint, p_pin text, p_area text)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select public._operador_ok(p_operador, p_pin)
+     and exists (select 1 from public.operadores o where o.id = p_operador and p_area = any(o.areas))
+$$;
+revoke execute on function public._operador_ok_area(bigint, text, text) from public, anon, authenticated;
+
+-- entrar na balança ou na masseira (o tablet confere a senha antes de abrir a ação)
+create or replace function public.entrar_operador_area(p_operador bigint, p_pin text, p_area text)
+returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if p_area = 'pesagem' then perform public._exigir('saida_receita');
+  elsif p_area = 'masseira' then perform public._exigir('batelada');
+  else raise exception 'Local de trabalho inválido.'; end if;
+  if not public._operador_ok_area(p_operador, p_pin, p_area) then
+    raise exception 'Senha incorreta (ou esta pessoa não trabalha %).', case when p_area = 'pesagem' then 'na balança' else 'na masseira' end;
+  end if;
+  return true;
+end $$;
+revoke execute on function public.entrar_operador_area(bigint, text, text) from public, anon;
+grant execute on function public.entrar_operador_area(bigint, text, text) to authenticated;
+
+-- 4. CADASTRO: nome, senha e onde trabalha
+create or replace function public.salvar_operador(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint := (p->>'id')::bigint; v_pin text := public._texto(p,'pin'); v_sal text;
+        v_areas text[] := case when jsonb_typeof(p->'areas') = 'array' then (select array_agg(distinct x) from jsonb_array_elements_text(p->'areas') x) end;
+begin
+  perform public._exigir('producao_config');
+  if public._texto(p,'nome') is null then raise exception 'Informe o nome.'; end if;
+  if char_length(btrim(p->>'nome')) > 80 then raise exception 'Nome muito longo (máximo 80).'; end if;
+  if v_areas is not null and (cardinality(v_areas) = 0 or not v_areas <@ array['masseira','pesagem']) then
+    raise exception 'Escolha onde a pessoa trabalha: masseira e/ou balança.';
+  end if;
+  if v_pin is not null and v_pin !~ '^[0-9]{6}$' then raise exception 'A senha precisa ter exatamente 6 números.'; end if;
+  if v_id is null and v_pin is null then raise exception 'Informe a senha de 6 números.'; end if;
+  if v_pin is not null then v_sal := md5(random()::text || clock_timestamp()::text); end if;
+  if v_id is null then
+    insert into public.operadores (nome, pin_sal, pin_hash, ativo, areas)
+    values (btrim(p->>'nome'), v_sal, encode(sha256(convert_to(v_sal || v_pin, 'UTF8')), 'hex'), coalesce((p->>'ativo')::boolean, true),
+            coalesce(v_areas, array['masseira']))
+    returning id into v_id;
+  else
+    update public.operadores set nome = btrim(p->>'nome'), ativo = coalesce((p->>'ativo')::boolean, true), areas = coalesce(v_areas, areas),
+           pin_sal = coalesce(v_sal, pin_sal),
+           pin_hash = case when v_pin is not null then encode(sha256(convert_to(v_sal || v_pin, 'UTF8')), 'hex') else pin_hash end
+     where id = v_id;
+    if not found then raise exception 'Pessoa não encontrada.'; end if;
+  end if;
+  return v_id;
+end $function$;
+revoke execute on function public.salvar_operador(jsonb) from public, anon;
+grant execute on function public.salvar_operador(jsonb) to authenticated;
+
+-- 5. PESAGEM com a operadora (opcional) e motivo obrigatório na base fora da programação
+create or replace function public.registrar_producao(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_prod bigint; v_mult numeric := (p->>'multiplicador')::numeric;
+        v_alt boolean := coalesce((p->>'alterada')::boolean, false); it record; itj jsonb; v_q numeric;
+        v_itens jsonb := p->'itens'; v_ficha bigint := (p->>'ficha_id')::bigint;
+        v_progid bigint := (p->>'programacao_id')::bigint; v_prog public.programacoes;
+        v_pes bigint := public._local_tipo('pesagem'); v_mac bigint := public._local_tipo('maceiras');
+        v_mis bigint; v_custo numeric := 0; v_pr public.produtos; v_mov bigint;
+        v_oper bigint := nullif(p->>'operador_id', '')::bigint;   -- v2.28: operadora da balança (tablet compartilhado)
+begin
+  perform public._exigir('saida_receita');
+  if coalesce(v_mult, 0) <= 0 then raise exception 'Informe quantas receitas foram pesadas.'; end if;
+  if v_mult > 1000 then raise exception 'Quantidade de receitas muito alta.'; end if;
+  -- v2.28: no tablet compartilhado da balança, cada pesagem leva a senha de 6 números de quem pesou
+  if v_oper is not null and not public._operador_ok_area(v_oper, p->>'pin', 'pesagem') then
+    raise exception 'Senha incorreta (ou esta pessoa não trabalha na balança).';
+  end if;
+  -- v2.28: base FORA da programação (avulsa) exige o motivo
+  if v_progid is null and public._texto(p,'observacao') is null then
+    raise exception 'Base fora da programação: informe o motivo (quem pediu e por quê).';
+  end if;
+  if v_progid is not null then
+    select * into v_prog from public.programacoes where id = v_progid for update;
+    if not found or v_prog.situacao <> 'ativa' then raise exception 'Programação não encontrada ou cancelada.'; end if;
+    if v_prog.finalizada_em is not null then raise exception 'Esta programação já foi finalizada pela engenharia; lance como pesagem fora da programação.'; end if;
+    if v_ficha is null then v_ficha := v_prog.ficha_id; end if;
+    if v_ficha <> v_prog.ficha_id then raise exception 'A receita não confere com a programação.'; end if;
+    if not v_alt and v_prog.itens_alterados is not null then v_alt := true; v_itens := v_prog.itens_alterados; end if;
+  end if;
+  if not exists (select 1 from public.fichas_tecnicas where id = v_ficha and ativo) then
+    raise exception 'Ficha técnica não encontrada ou inativa.';
+  end if;
+  insert into public.producoes (ficha_id, multiplicador, alterada, observacao, programacao_id, usuario_id, local_id, operador_id)
+  values (v_ficha, v_mult, v_alt, left(public._texto(p,'observacao'), 1000), v_progid, auth.uid(), v_pes, v_oper)
+  returning id into v_prod;
+
+  -- só os itens da PESAGEM (pós); farinha e fermento ficam para a maceira; embalagem não baixa aqui
+  if not v_alt then
+    for it in select fi.produto_id, fi.quantidade from public.ficha_itens fi join public.produtos pr on pr.id = fi.produto_id
+               where fi.ficha_id = v_ficha and pr.categoria = 'materia_prima' and coalesce(pr.usado_na,'pesagem') = 'pesagem'
+                 and pr.baixa_producao and pr.controla_estoque loop
+      v_mov := public._movimentar(it.produto_id, 'saida_receita', -(it.quantidade * v_mult), null,
+        jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid));
+      v_custo := v_custo + coalesce((select -valor from public.movimentos where id = v_mov), 0);
+    end loop;
+  else
+    if jsonb_array_length(coalesce(v_itens,'[]'::jsonb)) = 0 then
+      raise exception 'A receita alterada precisa de pelo menos 1 ingrediente.';
+    end if;
+    for itj in select * from jsonb_array_elements(v_itens) loop
+      select * into v_pr from public.produtos where id = (itj->>'produto_id')::bigint;
+      if v_pr.categoria <> 'materia_prima' then raise exception 'Pesagem só aceita matéria-prima.'; end if;
+      if coalesce(v_pr.usado_na,'pesagem') <> 'pesagem' or not v_pr.baixa_producao or not v_pr.controla_estoque then continue; end if;
+      v_q := coalesce((itj->>'quantidade')::numeric, 0) * public._fator(v_pr.id, itj->>'unidade') * v_mult;
+      if v_q > 0 then
+        v_mov := public._movimentar(v_pr.id, 'saida_receita', -v_q, null,
+          jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid));
+        v_custo := v_custo + coalesce((select -valor from public.movimentos where id = v_mov), 0);
+      end if;
+    end loop;
+  end if;
+
+  -- entra a mistura (1 por receita) na Pesagem, com o custo dos pós
+  v_mis := public._mistura_da_ficha(v_ficha);
+  perform public._movimentar(v_mis, 'entrada_producao', v_mult, v_custo / v_mult,
+    jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid,
+                       'observacao', 'Mistura pesada'));
+
+  if coalesce((p->>'enviar')::boolean, false) and v_mac is not null then
+    perform public.criar_transferencia(jsonb_build_object('origem_id', v_pes, 'destino_id', v_mac, 'enviar', true,
+      'observacao', 'Misturas da pesagem',
+      'itens', jsonb_build_array(jsonb_build_object('produto_id', v_mis, 'quantidade', v_mult, 'programacao_id', v_progid))));
+  end if;
+  return v_prod;
+end $function$;
+revoke execute on function public.registrar_producao(jsonb) from public, anon;
+grant execute on function public.registrar_producao(jsonb) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.28.0', 'Balança como tablet compartilhado: operadores com local de trabalho, pesagem com senha, base avulsa com motivo')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Operadores com local de trabalho (masseira/balança)' as verificacao,
+       case when exists (select 1 from information_schema.columns where table_name = 'operadores' and column_name = 'areas') then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Senha dos operadores continua sem leitura',
+       case when has_column_privilege('authenticated', 'public.operadores', 'pin_hash', 'select') or has_column_privilege('authenticated', 'public.operadores', 'pin_sal', 'select')
+            then 'ATENÇÃO' else 'OK' end
+union all
+select 'Pesagem registra a operadora e exige motivo fora da programação',
+       case when pg_get_functiondef('public.registrar_producao(jsonb)'::regprocedure) like '%_operador_ok_area(v_oper%'
+             and pg_get_functiondef('public.registrar_producao(jsonb)'::regprocedure) like '%informe o motivo%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.28.0') then 'OK (2.28.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.29 · PROGRAMAÇÃO POR PA OU PI + NOME DA BASE · idempotente
+-- Decisões do dono (29/11/2026):
+--  · PI = a massa (ficha técnica = nome da produção); PA = produto comercial (marca/embalagem). Vários PAs saem da
+--    mesma massa. Na programação escolhe-se o PA (marca certa) ou só o PI (marca "a definir"). Isso muda só o
+--    DESTINO: a matéria-prima, a pesagem, a masseira e a baixa são sempre as da massa.
+--  · O destino "a definir" é definido depois (gestor da produção, engenharia ou administrador), sem mexer na produção.
+--  · Cada massa tem a sua BASE (os pós pesados na balança, 1 base por batelada): agora com nome cadastrado na
+--    ficha (ex.: "Base do pão de forma tradicional"); sem nome, continua "Base – <nome da massa>".
+--  · O "Entendi" do aviso da pesagem passa a aceitar a senha da operadora (tablet da balança).
+-- Nenhum dado é apagado.
+-- =====================================================================
+
+-- 1. DESTINO da programação (PA). Vazio = marca a definir.
+alter table public.programacoes add column if not exists produto_comercial_id bigint references public.produtos_comerciais(id);
+create index if not exists programacoes_produto_comercial on public.programacoes (produto_comercial_id);
+
+create or replace function public.definir_destino_programacao(p_id bigint, p_produto bigint)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_prog public.programacoes; v_pa public.produtos_comerciais;
+begin
+  perform public._exigir('programacao');   -- administrador, engenharia e gestor da produção
+  select * into v_prog from public.programacoes where id = p_id for update;
+  if not found then raise exception 'Programação não encontrada.'; end if;
+  if p_produto is not null then
+    select * into v_pa from public.produtos_comerciais where id = p_produto;
+    if not found or not v_pa.ativo then raise exception 'Produto comercial não encontrado ou inativo.'; end if;
+    if v_pa.ficha_id is distinct from v_prog.ficha_id then
+      raise exception 'Este produto comercial não sai desta massa. Confira o "nome da produção" dele em Produtos comerciais.';
+    end if;
+  end if;
+  update public.programacoes set produto_comercial_id = p_produto, atualizado_em = now(), atualizado_por = auth.uid()
+   where id = p_id and produto_comercial_id is distinct from p_produto;
+end $$;
+revoke execute on function public.definir_destino_programacao(bigint, bigint) from public, anon;
+grant execute on function public.definir_destino_programacao(bigint, bigint) to authenticated;
+
+-- 2. NOME DA BASE na ficha da massa (padronizado como os outros nomes da ficha)
+alter table public.fichas_tecnicas add column if not exists nome_base text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fichas_nome_base_tam') then
+    alter table public.fichas_tecnicas add constraint fichas_nome_base_tam check (nome_base is null or char_length(nome_base) <= 120);
+  end if;
+end $$;
+create or replace function public._padrao_ficha()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  new.nome := public.nome_padrao(new.nome);
+  new.produto_final := public.nome_padrao(new.produto_final);
+  new.nome_base := public.nome_padrao(nullif(btrim(new.nome_base), ''));
+  return new;
+end $$;
+
+create or replace function public._mistura_da_ficha(p_ficha bigint)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint; f public.fichas_tecnicas; v_nome text;
+begin
+  select id into v_id from public.produtos where ficha_id = p_ficha and categoria = 'intermediario';
+  select * into f from public.fichas_tecnicas where id = p_ficha;
+  v_nome := coalesce(nullif(btrim(f.nome_base), ''), 'Base – ' || f.nome);   -- v2.29: nome da base cadastrado na ficha
+  if v_id is not null then
+    update public.produtos set descricao = v_nome, grupo = 'Base', ativo = f.ativo
+     where id = v_id and (descricao <> v_nome or grupo is distinct from 'Base' or ativo <> f.ativo);
+    return v_id;
+  end if;
+  insert into public.produtos (codigo, descricao, categoria, grupo, unidade_estoque, controla_estoque, baixa_producao, baixa_requisicao,
+                               local_padrao_id, ficha_id, ativo, observacao)
+  values ('MIS-' || f.codigo, v_nome, 'intermediario', 'Base', 'un', true, true, false,
+          public._local_tipo('pesagem'), p_ficha, f.ativo, 'Produto intermediário: 1 un = 1 base pesada (balde). Criado pelo sistema.')
+  on conflict (codigo) do nothing
+  returning id into v_id;
+  if v_id is null then select id into v_id from public.produtos where codigo = 'MIS-' || f.codigo; end if;
+  return v_id;
+end $function$;
+revoke execute on function public._mistura_da_ficha(bigint) from public, anon, authenticated;
+
+-- a base (produto intermediário) acompanha o nome da ficha na hora em que a ficha é salva
+create or replace function public._sincronizar_base_ficha()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if exists (select 1 from public.produtos where ficha_id = new.id and categoria = 'intermediario') then
+    perform public._mistura_da_ficha(new.id);
+  end if;
+  return new;
+end $$;
+revoke execute on function public._sincronizar_base_ficha() from public, anon, authenticated;
+drop trigger if exists sincronizar_base on public.fichas_tecnicas;
+create trigger sincronizar_base after update of nome, nome_base, ativo on public.fichas_tecnicas
+  for each row execute function public._sincronizar_base_ficha();
+
+create or replace function public.salvar_ficha(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint := (p->>'id')::bigint; v_old public.fichas_tecnicas; it jsonb; r record;
+        v_novos jsonb := '{}'::jsonb; v_desc text[] := '{}'; v_pid bigint; v_q numeric;
+        k text; v text; v_pr public.produtos; v_n int := 0; v_cat text;
+begin
+  perform public._exigir('ficha_tecnica');
+  if public._texto(p,'nome') is null then raise exception 'Informe o nome da ficha técnica.'; end if;
+  if public._texto(p,'rendimento_qtd') is null and public._texto(p,'rendimento') ~ '^\s*[0-9][0-9.]*(,[0-9]+)?\s*\S' then
+    p := p || jsonb_build_object(
+      'rendimento_qtd', replace(replace(substring(p->>'rendimento' from '^\s*([0-9][0-9.]*(,[0-9]+)?)'), '.', ''), ',', '.'),
+      'rendimento_unidade', coalesce(public._texto(p,'rendimento_unidade'), btrim(regexp_replace(p->>'rendimento', '^\s*[0-9][0-9.]*(,[0-9]+)?\s*', ''))));
+  end if;
+  if public._texto(p,'rendimento_qtd') is not null and (p->>'rendimento_qtd')::numeric <= 0 then
+    raise exception 'O rendimento precisa ser maior que zero.';
+  end if;
+  if (p->>'tempo_batelada_min') is not null and (p->>'tempo_batelada_min')::int <= 0 then
+    raise exception 'O tempo da batelada precisa ser maior que zero.';
+  end if;
+  if (p->>'tolerancia_batelada_min') is not null and (p->>'tolerancia_batelada_min')::int not between 0 and 600 then
+    raise exception 'A tolerância precisa ser de 0 a 600 minutos.';
+  end if;
+  if (p->>'tempo_batelada_min') is not null and (p->>'tempo_batelada_min')::int > 1440 then
+    raise exception 'O tempo da batelada pode ser no máximo 1440 minutos.';
+  end if;
+  if jsonb_array_length(coalesce(p->'itens','[]'::jsonb)) = 0 then
+    raise exception 'A ficha técnica precisa de pelo menos 1 ingrediente.';
+  end if;
+  if public._texto(p,'codigo') is not null and exists (select 1 from public.fichas_tecnicas
+       where lower(codigo) = lower(btrim(p->>'codigo')) and id is distinct from v_id) then
+    raise exception 'Já existe uma ficha técnica com o código %.', p->>'codigo';
+  end if;
+  for it in select * from jsonb_array_elements(p->'itens') loop
+    v_pid := (it->>'produto_id')::bigint;
+    select categoria into v_cat from public.produtos where id = v_pid;
+    if v_cat is null or v_cat not in ('materia_prima','embalagem') then
+      raise exception 'Ficha técnica só aceita matéria-prima e embalagem (produto %).', v_pid;
+    end if;
+    if coalesce((it->>'quantidade')::numeric, 0) <= 0 then
+      raise exception 'Quantidade do ingrediente precisa ser maior que zero.';
+    end if;
+    v_q := case when v_cat = 'embalagem' then (it->>'quantidade')::numeric      -- por unidade produzida
+                else (it->>'quantidade')::numeric * public._fator(v_pid, it->>'unidade') end;
+    v_novos := jsonb_set(v_novos, array[v_pid::text], to_jsonb(coalesce((v_novos->>v_pid::text)::numeric, 0) + v_q));
+  end loop;
+  if not exists (select 1 from jsonb_object_keys(v_novos) k2 join public.produtos pr on pr.id = k2::bigint where pr.categoria = 'materia_prima') then
+    raise exception 'A ficha técnica precisa de pelo menos 1 matéria-prima.';
+  end if;
+
+  if v_id is null then
+    insert into public.fichas_tecnicas (codigo, nome, produto_final, rendimento, rendimento_qtd, rendimento_unidade, observacao, ativo,
+        linha_id, tempo_batelada_min, tolerancia_batelada_min, atualizado_em, atualizado_por, nome_base)
+    values (coalesce(btrim(p->>'codigo'), 'R' || lpad((select coalesce(max(id),0)+1 from public.fichas_tecnicas)::text, 3, '0')),
+            btrim(p->>'nome'), public._texto(p,'produto_final'), public._texto(p,'rendimento'),
+            (public._texto(p,'rendimento_qtd'))::numeric, public._texto(p,'rendimento_unidade'),
+            public._texto(p,'observacao'), coalesce((p->>'ativo')::boolean, true),
+            (p->>'linha_id')::bigint, (p->>'tempo_batelada_min')::int, (p->>'tolerancia_batelada_min')::int, now(), auth.uid(),
+            left(public._texto(p,'nome_base'), 120))
+    returning id into v_id;
+    select count(*) into v_n from jsonb_object_keys(v_novos);
+    v_desc := array[format('Criou a ficha com %s %s', v_n, case when v_n = 1 then 'item' else 'itens' end)];
+  else
+    select * into v_old from public.fichas_tecnicas where id = v_id for update;
+    if not found then raise exception 'Ficha técnica não encontrada.'; end if;
+    if public._texto(p,'codigo') is not null and v_old.codigo is distinct from btrim(p->>'codigo') then
+      v_desc := v_desc || format('código: "%s" → "%s"', v_old.codigo, btrim(p->>'codigo')); end if;
+    if v_old.nome is distinct from btrim(p->>'nome') then
+      v_desc := v_desc || format('nome: "%s" → "%s"', v_old.nome, btrim(p->>'nome')); end if;
+    if v_old.nome_base is distinct from public.nome_padrao(left(public._texto(p,'nome_base'), 120)) then
+      v_desc := v_desc || format('nome da base: "%s" → "%s"', coalesce(v_old.nome_base,''), coalesce(public._texto(p,'nome_base'),'')); end if;
+    if v_old.produto_final is distinct from public._texto(p,'produto_final') then
+      v_desc := v_desc || format('produto final: "%s" → "%s"', coalesce(v_old.produto_final,''), coalesce(public._texto(p,'produto_final'),'')); end if;
+    if v_old.rendimento_qtd is distinct from (public._texto(p,'rendimento_qtd'))::numeric
+       or v_old.rendimento_unidade is distinct from public._texto(p,'rendimento_unidade') then
+      v_desc := v_desc || format('rendimento por receita: %s %s → %s %s', coalesce(public._fmt(v_old.rendimento_qtd),'–'), coalesce(v_old.rendimento_unidade,''),
+                                 coalesce(public._fmt((public._texto(p,'rendimento_qtd'))::numeric),'–'), coalesce(public._texto(p,'rendimento_unidade'),'')); end if;
+    if v_old.tempo_batelada_min is distinct from (p->>'tempo_batelada_min')::int then
+      v_desc := v_desc || format('tempo da batelada: %s → %s min', coalesce(v_old.tempo_batelada_min::text,'–'), coalesce(p->>'tempo_batelada_min','–')); end if;
+    if v_old.tolerancia_batelada_min is distinct from (p->>'tolerancia_batelada_min')::int then
+      v_desc := v_desc || format('tolerância da batelada: %s → %s min', coalesce(v_old.tolerancia_batelada_min::text,'–'), coalesce(p->>'tolerancia_batelada_min','–')); end if;
+    if v_old.linha_id is distinct from (p->>'linha_id')::bigint then
+      v_desc := v_desc || 'mudou a linha de produção'::text; end if;
+    if v_old.observacao is distinct from public._texto(p,'observacao') then
+      v_desc := v_desc || 'alterou a observação'::text; end if;
+    if v_old.ativo is distinct from coalesce((p->>'ativo')::boolean, true) then
+      v_desc := v_desc || (case when coalesce((p->>'ativo')::boolean, true) then 'reativou a ficha' else 'desativou a ficha' end); end if;
+    update public.fichas_tecnicas set codigo = coalesce(btrim(p->>'codigo'), codigo), nome = btrim(p->>'nome'), produto_final = public._texto(p,'produto_final'),
+      rendimento = public._texto(p,'rendimento'), rendimento_qtd = (public._texto(p,'rendimento_qtd'))::numeric,
+      rendimento_unidade = public._texto(p,'rendimento_unidade'), observacao = public._texto(p,'observacao'),
+      linha_id = (p->>'linha_id')::bigint, tempo_batelada_min = (p->>'tempo_batelada_min')::int, tolerancia_batelada_min = (p->>'tolerancia_batelada_min')::int,
+      ativo = coalesce((p->>'ativo')::boolean, true), atualizado_em = now(), atualizado_por = auth.uid(),
+      nome_base = left(public._texto(p,'nome_base'), 120)
+    where id = v_id;
+    for r in select fi.id, fi.produto_id, fi.quantidade, pr.descricao, pr.unidade_estoque, pr.categoria
+               from public.ficha_itens fi join public.produtos pr on pr.id = fi.produto_id
+              where fi.ficha_id = v_id order by fi.id loop
+      if not (v_novos ? r.produto_id::text) then
+        delete from public.ficha_itens where id = r.id;
+        v_desc := v_desc || format('retirou %s (%s %s)', r.descricao, public._fmt(r.quantidade),
+                                   case when r.categoria = 'embalagem' then 'por unidade produzida' else public._un(r.unidade_estoque, r.quantidade) end);
+      elsif abs((v_novos->>r.produto_id::text)::numeric - r.quantidade) > 0.00005 then
+        update public.ficha_itens set quantidade = (v_novos->>r.produto_id::text)::numeric where id = r.id;
+        v_desc := v_desc || format('%s: %s → %s %s', r.descricao, public._fmt(r.quantidade),
+                                   public._fmt((v_novos->>r.produto_id::text)::numeric),
+                                   case when r.categoria = 'embalagem' then 'por unidade produzida' else public._un(r.unidade_estoque, (v_novos->>r.produto_id::text)::numeric) end);
+      end if;
+      v_novos := v_novos - r.produto_id::text;
+    end loop;
+  end if;
+  for k, v in select key, value from jsonb_each_text(v_novos) loop
+    insert into public.ficha_itens (ficha_id, produto_id, quantidade) values (v_id, k::bigint, v::numeric);
+    if v_old.id is not null then
+      select * into v_pr from public.produtos where id = k::bigint;
+      v_desc := v_desc || format('incluiu %s (%s %s)', v_pr.descricao, public._fmt(v::numeric),
+                                 case when v_pr.categoria = 'embalagem' then 'por unidade produzida' else public._un(v_pr.unidade_estoque, v::numeric) end);
+    end if;
+  end loop;
+  if coalesce(array_length(v_desc, 1), 0) > 0 then
+    insert into public.fichas_historico (ficha_id, usuario_id, descricao)
+    values (v_id, auth.uid(), array_to_string(v_desc, '; '));
+  end if;
+  perform public._mistura_da_ficha(v_id);
+  return v_id;
+end $function$;
+revoke execute on function public.salvar_ficha(jsonb) from public, anon;
+grant execute on function public.salvar_ficha(jsonb) to authenticated;
+
+-- 3. AVISO DA PESAGEM confirmado com a senha da operadora (tablet da balança)
+create or replace function public.confirmar_avisos_pesagem(p jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_n int; v_oper bigint := nullif(p->>'operador_id', '')::bigint;
+begin
+  perform public._exigir('saida_receita');
+  -- v2.29: no tablet da balança, quem viu o aviso confirma com a senha de 6 números
+  if v_oper is not null and not public._operador_ok_area(v_oper, p->>'pin', 'pesagem') then
+    raise exception 'Senha incorreta (ou esta pessoa não trabalha na balança).';
+  end if;
+  if jsonb_typeof(coalesce(p->'ids', 'null'::jsonb)) <> 'array' or jsonb_array_length(p->'ids') > 500 then raise exception 'Lista inválida.'; end if;
+  update public.avisos_producao set ciente_em = now(), ciente_por = auth.uid(), ciente_operador_id = v_oper
+   where ciente_em is null and setor = 'pesagem'
+     and id in (select (x)::bigint from jsonb_array_elements_text(p->'ids') x);
+  get diagnostics v_n = row_count;
+  return v_n;
+end $function$;
+revoke execute on function public.confirmar_avisos_pesagem(jsonb) from public, anon;
+grant execute on function public.confirmar_avisos_pesagem(jsonb) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.29.0', 'Programação por PA ou PI (destino), nome da base na ficha, aviso da pesagem com a operadora')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Programação com destino (produto comercial)' as verificacao,
+       case when exists (select 1 from information_schema.columns where table_name = 'programacoes' and column_name = 'produto_comercial_id') then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Ficha com nome da base',
+       case when exists (select 1 from information_schema.columns where table_name = 'fichas_tecnicas' and column_name = 'nome_base')
+             and pg_get_functiondef('public.salvar_ficha(jsonb)'::regprocedure) like '%nome_base = left(%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Aviso da pesagem aceita a operadora',
+       case when pg_get_functiondef('public.confirmar_avisos_pesagem(jsonb)'::regprocedure) like '%ciente_operador_id = v_oper%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.29.0') then 'OK (2.29.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.30 · CÉLULAS PRODUTIVAS + ESTRUTURA DO PRODUTO (cascata de PIs) · idempotente
+-- Decisões do dono (29/11/2026):
+--  · CÉLULA PRODUTIVA = setor que faz um PI (Pesagem, Prod_Massas, Prod_Pão de Alho...). Cadastro flexível.
+--  · Cada PI (ficha técnica) diz em que célula é feito. Um PI pode ter matérias-primas E outros PIs (quantos níveis
+--    forem precisos). Ex.: Massa bisnaguinha 250g (Prod_Massas) = 1 Base bisnaguinha 250g (Pesagem) + farinha +
+--    fermento + água + gelo. A sequência sai da própria estrutura (a base vai para quem faz a massa).
+--  · A pesagem pesa a ficha da BASE; a masseira consome 1 base + os itens da massa. Fichas no modelo antigo (sem PI
+--    dentro) continuam funcionando como antes.
+-- Nenhum dado é apagado.
+-- =====================================================================
+
+-- 1. CÉLULAS PRODUTIVAS
+create table if not exists public.celulas (
+  id         bigint generated always as identity primary key,
+  nome       text not null,
+  descricao  text,
+  local_id   bigint references public.locais(id),          -- onde fica o que ela produz
+  area       text check (area is null or area in ('pesagem','masseira')),   -- tela/operadores que já existem (balança, masseiras)
+  ordem      integer not null default 0,
+  ativa      boolean not null default true,
+  criado_em  timestamptz not null default now(),
+  constraint celulas_nome_unico unique (nome),
+  constraint celulas_nome_tam check (char_length(nome) between 2 and 60),
+  constraint celulas_desc_tam check (descricao is null or char_length(descricao) <= 300)
+);
+alter table public.celulas enable row level security;
+alter table public.celulas force row level security;
+revoke all on public.celulas from public, anon, authenticated;
+grant select on public.celulas to authenticated;
+drop policy if exists leitura on public.celulas;
+create policy leitura on public.celulas for select to authenticated using (public.usuario_ativo());
+drop trigger if exists aud on public.celulas;
+create trigger aud after insert or update or delete on public.celulas for each row execute function public.auditar();
+
+insert into public.celulas (nome, descricao, local_id, area, ordem)
+select 'Pesagem', 'Pesa os pós e faz a BASE (balde) de cada massa', (select id from public.locais where tipo = 'pesagem' order by id limit 1), 'pesagem', 1
+where not exists (select 1 from public.celulas where nome = 'Pesagem');
+insert into public.celulas (nome, descricao, local_id, area, ordem)
+select 'Prod_Massas', 'Junta a base com farinha, fermento, água e gelo e faz a MASSA (batelada)', (select id from public.locais where tipo = 'maceiras' order by id limit 1), 'masseira', 2
+where not exists (select 1 from public.celulas where nome = 'Prod_Massas');
+insert into public.celulas (nome, descricao, ordem)
+select 'Prod_Pão de Alho', 'Recheio e montagem do pão de alho (entra depois)', 3
+where not exists (select 1 from public.celulas where nome = 'Prod_Pão de Alho');
+
+create or replace function public.salvar_celula(p jsonb)
+returns bigint language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_id bigint := nullif(p->>'id', '')::bigint; v_nome text := btrim(coalesce(p->>'nome', ''));
+        v_local bigint := nullif(p->>'local_id', '')::bigint;
+begin
+  perform public._exigir('producao_config');   -- administrador, engenharia e gestor da produção
+  if char_length(v_nome) < 2 or char_length(v_nome) > 60 then raise exception 'Informe o nome da célula (2 a 60 letras).'; end if;
+  if v_local is not null and not exists (select 1 from public.locais where id = v_local) then raise exception 'Local não encontrado.'; end if;
+  if exists (select 1 from public.celulas where lower(nome) = lower(v_nome) and id is distinct from v_id) then raise exception 'Já existe uma célula com esse nome.'; end if;
+  if v_id is null then
+    insert into public.celulas (nome, descricao, local_id, ordem, ativa)
+    values (v_nome, left(nullif(btrim(coalesce(p->>'descricao','')), ''), 300), v_local,
+            coalesce((p->>'ordem')::int, (select coalesce(max(ordem),0)+1 from public.celulas)), coalesce((p->>'ativa')::boolean, true))
+    returning id into v_id;
+  else
+    update public.celulas set nome = v_nome, descricao = left(nullif(btrim(coalesce(p->>'descricao','')), ''), 300), local_id = v_local,
+           ordem = coalesce((p->>'ordem')::int, ordem), ativa = coalesce((p->>'ativa')::boolean, ativa)
+     where id = v_id;
+    if not found then raise exception 'Célula não encontrada.'; end if;
+  end if;
+  return v_id;
+end $$;
+revoke execute on function public.salvar_celula(jsonb) from public, anon;
+grant execute on function public.salvar_celula(jsonb) to authenticated;
+
+-- 2. CADA PI (FICHA) DIZ EM QUE CÉLULA É FEITO
+alter table public.fichas_tecnicas add column if not exists celula_id bigint references public.celulas(id);
+create index if not exists fichas_celula on public.fichas_tecnicas (celula_id);
+
+-- 3. FICHAS ABAIXO de uma ficha (todos os níveis; protege contra laço)
+create or replace function public._fichas_abaixo(p_ficha bigint)
+returns bigint[] language sql stable security definer set search_path = public, pg_temp as $$
+  with recursive arv(fid, nivel) as (
+    select p_ficha, 0
+    union
+    select pr.ficha_id, a.nivel + 1 from arv a
+      join public.ficha_itens fi on fi.ficha_id = a.fid
+      join public.produtos pr on pr.id = fi.produto_id and pr.categoria = 'intermediario' and pr.ficha_id is not null
+     where a.nivel < 20
+  )
+  select coalesce(array_agg(distinct fid) filter (where fid <> p_ficha), '{}') from arv
+$$;
+revoke execute on function public._fichas_abaixo(bigint) from public, anon, authenticated;
+
+-- 4. A BASE de uma ficha é o PI que está nos ingredientes dela (modelo antigo: a própria mistura)
+create or replace function public._mistura_da_ficha(p_ficha bigint)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint; f public.fichas_tecnicas; v_nome text;
+begin
+  -- v2.30 ESTRUTURA EM CASCATA: se a ficha (ex.: a MASSA) tem um PI entre os ingredientes, a "base" dela É esse PI
+  -- (ex.: "Base bisnaguinha 250g", feita na Pesagem). Pesagem, transferência e masseira usam esse produto.
+  select fi.produto_id into v_id from public.ficha_itens fi join public.produtos pr on pr.id = fi.produto_id
+   where fi.ficha_id = p_ficha and pr.categoria = 'intermediario' order by fi.id limit 1;
+  if v_id is not null then return v_id; end if;
+  select id into v_id from public.produtos where ficha_id = p_ficha and categoria = 'intermediario';
+  select * into f from public.fichas_tecnicas where id = p_ficha;
+  -- v2.30: ficha com célula = o próprio PI (o produto leva o nome da ficha); sem célula (modelo antigo): "Base – <massa>"
+  v_nome := case when f.celula_id is not null then f.nome else coalesce(nullif(btrim(f.nome_base), ''), 'Base – ' || f.nome) end;
+  if v_id is not null then
+    update public.produtos set descricao = v_nome, grupo = 'Base', ativo = f.ativo
+     where id = v_id and (descricao <> v_nome or grupo is distinct from 'Base' or ativo <> f.ativo);
+    return v_id;
+  end if;
+  insert into public.produtos (codigo, descricao, categoria, grupo, unidade_estoque, controla_estoque, baixa_producao, baixa_requisicao,
+                               local_padrao_id, ficha_id, ativo, observacao)
+  values ('MIS-' || f.codigo, v_nome, 'intermediario', 'Base', 'un', true, true, false,
+          public._local_tipo('pesagem'), p_ficha, f.ativo, 'Produto intermediário: 1 un = 1 base pesada (balde). Criado pelo sistema.')
+  on conflict (codigo) do nothing
+  returning id into v_id;
+  if v_id is null then select id into v_id from public.produtos where codigo = 'MIS-' || f.codigo; end if;
+  return v_id;
+end $function$;
+revoke execute on function public._mistura_da_ficha(bigint) from public, anon, authenticated;
+
+-- 5. SALVAR FICHA: célula + PIs como ingrediente (sem laço)
+create or replace function public.salvar_ficha(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id bigint := (p->>'id')::bigint; v_old public.fichas_tecnicas; it jsonb; r record;
+        v_novos jsonb := '{}'::jsonb; v_desc text[] := '{}'; v_pid bigint; v_q numeric;
+        k text; v text; v_pr public.produtos; v_n int := 0; v_cat text;
+        v_cel bigint := nullif(p->>'celula_id', '')::bigint; v_sub bigint;
+begin
+  perform public._exigir('ficha_tecnica');
+  if public._texto(p,'nome') is null then raise exception 'Informe o nome da ficha técnica.'; end if;
+  if public._texto(p,'rendimento_qtd') is null and public._texto(p,'rendimento') ~ '^\s*[0-9][0-9.]*(,[0-9]+)?\s*\S' then
+    p := p || jsonb_build_object(
+      'rendimento_qtd', replace(replace(substring(p->>'rendimento' from '^\s*([0-9][0-9.]*(,[0-9]+)?)'), '.', ''), ',', '.'),
+      'rendimento_unidade', coalesce(public._texto(p,'rendimento_unidade'), btrim(regexp_replace(p->>'rendimento', '^\s*[0-9][0-9.]*(,[0-9]+)?\s*', ''))));
+  end if;
+  if public._texto(p,'rendimento_qtd') is not null and (p->>'rendimento_qtd')::numeric <= 0 then
+    raise exception 'O rendimento precisa ser maior que zero.';
+  end if;
+  if (p->>'tempo_batelada_min') is not null and (p->>'tempo_batelada_min')::int <= 0 then
+    raise exception 'O tempo da batelada precisa ser maior que zero.';
+  end if;
+  if (p->>'tolerancia_batelada_min') is not null and (p->>'tolerancia_batelada_min')::int not between 0 and 600 then
+    raise exception 'A tolerância precisa ser de 0 a 600 minutos.';
+  end if;
+  if (p->>'tempo_batelada_min') is not null and (p->>'tempo_batelada_min')::int > 1440 then
+    raise exception 'O tempo da batelada pode ser no máximo 1440 minutos.';
+  end if;
+  if jsonb_array_length(coalesce(p->'itens','[]'::jsonb)) = 0 then
+    raise exception 'A ficha técnica precisa de pelo menos 1 ingrediente.';
+  end if;
+  if public._texto(p,'codigo') is not null and exists (select 1 from public.fichas_tecnicas
+       where lower(codigo) = lower(btrim(p->>'codigo')) and id is distinct from v_id) then
+    raise exception 'Já existe uma ficha técnica com o código %.', p->>'codigo';
+  end if;
+  if v_cel is not null and not exists (select 1 from public.celulas where id = v_cel) then raise exception 'Célula produtiva não encontrada.'; end if;
+  for it in select * from jsonb_array_elements(p->'itens') loop
+    v_pid := (it->>'produto_id')::bigint;
+    select categoria, ficha_id into v_cat, v_sub from public.produtos where id = v_pid;
+    -- v2.30: além de matéria-prima e embalagem, um PI (produto intermediário de outra ficha) pode ser ingrediente
+    if v_cat is null or v_cat not in ('materia_prima','embalagem','intermediario') then
+      raise exception 'Ficha técnica só aceita matéria-prima, embalagem ou PI (produto %).', v_pid;
+    end if;
+    if v_cat = 'intermediario' then
+      if v_sub is null then raise exception 'Este PI não tem ficha técnica.'; end if;
+      if v_id is not null and (v_sub = v_id or v_id = any(public._fichas_abaixo(v_sub))) then
+        raise exception 'Um PI não pode conter ele mesmo (a estrutura ficaria sem fim).';
+      end if;
+    end if;
+    if coalesce((it->>'quantidade')::numeric, 0) <= 0 then
+      raise exception 'Quantidade do ingrediente precisa ser maior que zero.';
+    end if;
+    v_q := case when v_cat = 'embalagem' then (it->>'quantidade')::numeric      -- por unidade produzida
+                else (it->>'quantidade')::numeric * public._fator(v_pid, it->>'unidade') end;
+    v_novos := jsonb_set(v_novos, array[v_pid::text], to_jsonb(coalesce((v_novos->>v_pid::text)::numeric, 0) + v_q));
+  end loop;
+  if not exists (select 1 from jsonb_object_keys(v_novos) k2 join public.produtos pr on pr.id = k2::bigint where pr.categoria in ('materia_prima','intermediario')) then
+    raise exception 'A ficha técnica precisa de pelo menos 1 matéria-prima ou PI.';
+  end if;
+
+  if v_id is null then
+    insert into public.fichas_tecnicas (codigo, nome, produto_final, rendimento, rendimento_qtd, rendimento_unidade, observacao, ativo,
+        linha_id, tempo_batelada_min, tolerancia_batelada_min, atualizado_em, atualizado_por, nome_base, celula_id)
+    values (coalesce(btrim(p->>'codigo'), 'R' || lpad((select coalesce(max(id),0)+1 from public.fichas_tecnicas)::text, 3, '0')),
+            btrim(p->>'nome'), public._texto(p,'produto_final'), public._texto(p,'rendimento'),
+            (public._texto(p,'rendimento_qtd'))::numeric, public._texto(p,'rendimento_unidade'),
+            public._texto(p,'observacao'), coalesce((p->>'ativo')::boolean, true),
+            (p->>'linha_id')::bigint, (p->>'tempo_batelada_min')::int, (p->>'tolerancia_batelada_min')::int, now(), auth.uid(),
+            left(public._texto(p,'nome_base'), 120), v_cel)
+    returning id into v_id;
+    select count(*) into v_n from jsonb_object_keys(v_novos);
+    v_desc := array[format('Criou a ficha com %s %s', v_n, case when v_n = 1 then 'item' else 'itens' end)];
+  else
+    select * into v_old from public.fichas_tecnicas where id = v_id for update;
+    if not found then raise exception 'Ficha técnica não encontrada.'; end if;
+    if public._texto(p,'codigo') is not null and v_old.codigo is distinct from btrim(p->>'codigo') then
+      v_desc := v_desc || format('código: "%s" → "%s"', v_old.codigo, btrim(p->>'codigo')); end if;
+    if v_old.nome is distinct from btrim(p->>'nome') then
+      v_desc := v_desc || format('nome: "%s" → "%s"', v_old.nome, btrim(p->>'nome')); end if;
+    if v_old.celula_id is distinct from v_cel then
+      v_desc := v_desc || format('célula: "%s" → "%s"', coalesce((select nome from public.celulas where id = v_old.celula_id),'–'),
+                                 coalesce((select nome from public.celulas where id = v_cel),'–')); end if;
+    if v_old.nome_base is distinct from public.nome_padrao(left(public._texto(p,'nome_base'), 120)) then
+      v_desc := v_desc || format('nome da base: "%s" → "%s"', coalesce(v_old.nome_base,''), coalesce(public._texto(p,'nome_base'),'')); end if;
+    if v_old.produto_final is distinct from public._texto(p,'produto_final') then
+      v_desc := v_desc || format('produto final: "%s" → "%s"', coalesce(v_old.produto_final,''), coalesce(public._texto(p,'produto_final'),'')); end if;
+    if v_old.rendimento_qtd is distinct from (public._texto(p,'rendimento_qtd'))::numeric
+       or v_old.rendimento_unidade is distinct from public._texto(p,'rendimento_unidade') then
+      v_desc := v_desc || format('rendimento por receita: %s %s → %s %s', coalesce(public._fmt(v_old.rendimento_qtd),'–'), coalesce(v_old.rendimento_unidade,''),
+                                 coalesce(public._fmt((public._texto(p,'rendimento_qtd'))::numeric),'–'), coalesce(public._texto(p,'rendimento_unidade'),'')); end if;
+    if v_old.tempo_batelada_min is distinct from (p->>'tempo_batelada_min')::int then
+      v_desc := v_desc || format('tempo da batelada: %s → %s min', coalesce(v_old.tempo_batelada_min::text,'–'), coalesce(p->>'tempo_batelada_min','–')); end if;
+    if v_old.tolerancia_batelada_min is distinct from (p->>'tolerancia_batelada_min')::int then
+      v_desc := v_desc || format('tolerância da batelada: %s → %s min', coalesce(v_old.tolerancia_batelada_min::text,'–'), coalesce(p->>'tolerancia_batelada_min','–')); end if;
+    if v_old.linha_id is distinct from (p->>'linha_id')::bigint then
+      v_desc := v_desc || 'mudou a linha de produção'::text; end if;
+    if v_old.observacao is distinct from public._texto(p,'observacao') then
+      v_desc := v_desc || 'alterou a observação'::text; end if;
+    if v_old.ativo is distinct from coalesce((p->>'ativo')::boolean, true) then
+      v_desc := v_desc || (case when coalesce((p->>'ativo')::boolean, true) then 'reativou a ficha' else 'desativou a ficha' end); end if;
+    update public.fichas_tecnicas set codigo = coalesce(btrim(p->>'codigo'), codigo), nome = btrim(p->>'nome'), produto_final = public._texto(p,'produto_final'),
+      rendimento = public._texto(p,'rendimento'), rendimento_qtd = (public._texto(p,'rendimento_qtd'))::numeric,
+      rendimento_unidade = public._texto(p,'rendimento_unidade'), observacao = public._texto(p,'observacao'),
+      linha_id = (p->>'linha_id')::bigint, tempo_batelada_min = (p->>'tempo_batelada_min')::int, tolerancia_batelada_min = (p->>'tolerancia_batelada_min')::int,
+      ativo = coalesce((p->>'ativo')::boolean, true), atualizado_em = now(), atualizado_por = auth.uid(),
+      nome_base = left(public._texto(p,'nome_base'), 120), celula_id = v_cel
+    where id = v_id;
+    for r in select fi.id, fi.produto_id, fi.quantidade, pr.descricao, pr.unidade_estoque, pr.categoria
+               from public.ficha_itens fi join public.produtos pr on pr.id = fi.produto_id
+              where fi.ficha_id = v_id order by fi.id loop
+      if not (v_novos ? r.produto_id::text) then
+        delete from public.ficha_itens where id = r.id;
+        v_desc := v_desc || format('retirou %s (%s %s)', r.descricao, public._fmt(r.quantidade),
+                                   case when r.categoria = 'embalagem' then 'por unidade produzida' else public._un(r.unidade_estoque, r.quantidade) end);
+      elsif abs((v_novos->>r.produto_id::text)::numeric - r.quantidade) > 0.00005 then
+        update public.ficha_itens set quantidade = (v_novos->>r.produto_id::text)::numeric where id = r.id;
+        v_desc := v_desc || format('%s: %s → %s %s', r.descricao, public._fmt(r.quantidade),
+                                   public._fmt((v_novos->>r.produto_id::text)::numeric),
+                                   case when r.categoria = 'embalagem' then 'por unidade produzida' else public._un(r.unidade_estoque, (v_novos->>r.produto_id::text)::numeric) end);
+      end if;
+      v_novos := v_novos - r.produto_id::text;
+    end loop;
+  end if;
+  for k, v in select key, value from jsonb_each_text(v_novos) loop
+    insert into public.ficha_itens (ficha_id, produto_id, quantidade) values (v_id, k::bigint, v::numeric);
+    if v_old.id is not null then
+      select * into v_pr from public.produtos where id = k::bigint;
+      v_desc := v_desc || format('incluiu %s (%s %s)', v_pr.descricao, public._fmt(v::numeric),
+                                 case when v_pr.categoria = 'embalagem' then 'por unidade produzida' else public._un(v_pr.unidade_estoque, v::numeric) end);
+    end if;
+  end loop;
+  if coalesce(array_length(v_desc, 1), 0) > 0 then
+    insert into public.fichas_historico (ficha_id, usuario_id, descricao)
+    values (v_id, auth.uid(), array_to_string(v_desc, '; '));
+  end if;
+  perform public._mistura_da_ficha(v_id);
+  return v_id;
+end $function$;
+revoke execute on function public.salvar_ficha(jsonb) from public, anon;
+grant execute on function public.salvar_ficha(jsonb) to authenticated;
+
+-- 6. PESAGEM pesa a ficha da BASE (estrutura em cascata)
+create or replace function public.registrar_producao(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_prod bigint; v_mult numeric := (p->>'multiplicador')::numeric;
+        v_alt boolean := coalesce((p->>'alterada')::boolean, false); it record; itj jsonb; v_q numeric;
+        v_itens jsonb := p->'itens'; v_ficha bigint := (p->>'ficha_id')::bigint;
+        v_progid bigint := (p->>'programacao_id')::bigint; v_prog public.programacoes;
+        v_pes bigint := public._local_tipo('pesagem'); v_mac bigint := public._local_tipo('maceiras');
+        v_mis bigint; v_custo numeric := 0; v_pr public.produtos; v_mov bigint;
+        v_oper bigint := nullif(p->>'operador_id', '')::bigint;   -- v2.28: operadora da balança (tablet compartilhado)
+        v_base bigint;   -- v2.30: ficha da BASE (estrutura em cascata); no modelo antigo é a própria ficha
+begin
+  perform public._exigir('saida_receita');
+  if coalesce(v_mult, 0) <= 0 then raise exception 'Informe quantas receitas foram pesadas.'; end if;
+  if v_mult > 1000 then raise exception 'Quantidade de receitas muito alta.'; end if;
+  -- v2.28: no tablet compartilhado da balança, cada pesagem leva a senha de 6 números de quem pesou
+  if v_oper is not null and not public._operador_ok_area(v_oper, p->>'pin', 'pesagem') then
+    raise exception 'Senha incorreta (ou esta pessoa não trabalha na balança).';
+  end if;
+  -- v2.28: base FORA da programação (avulsa) exige o motivo
+  if v_progid is null and public._texto(p,'observacao') is null then
+    raise exception 'Base fora da programação: informe o motivo (quem pediu e por quê).';
+  end if;
+  if v_progid is not null then
+    select * into v_prog from public.programacoes where id = v_progid for update;
+    if not found or v_prog.situacao <> 'ativa' then raise exception 'Programação não encontrada ou cancelada.'; end if;
+    if v_prog.finalizada_em is not null then raise exception 'Esta programação já foi finalizada pela engenharia; lance como pesagem fora da programação.'; end if;
+    if v_ficha is null then v_ficha := v_prog.ficha_id; end if;
+    if v_ficha <> v_prog.ficha_id then raise exception 'A receita não confere com a programação.'; end if;
+    if not v_alt and v_prog.itens_alterados is not null then v_alt := true; v_itens := v_prog.itens_alterados; end if;
+  end if;
+  if not exists (select 1 from public.fichas_tecnicas where id = v_ficha and ativo) then
+    raise exception 'Ficha técnica não encontrada ou inativa.';
+  end if;
+  v_mis := public._mistura_da_ficha(v_ficha);
+  v_base := coalesce((select ficha_id from public.produtos where id = v_mis), v_ficha);
+  insert into public.producoes (ficha_id, multiplicador, alterada, observacao, programacao_id, usuario_id, local_id, operador_id)
+  values (v_ficha, v_mult, v_alt, left(public._texto(p,'observacao'), 1000), v_progid, auth.uid(), v_pes, v_oper)
+  returning id into v_prod;
+
+  -- só os itens da PESAGEM (pós); farinha e fermento ficam para a maceira; embalagem não baixa aqui
+  if not v_alt then
+    for it in select fi.produto_id, fi.quantidade from public.ficha_itens fi join public.produtos pr on pr.id = fi.produto_id
+               where fi.ficha_id = v_base and pr.categoria = 'materia_prima' and (v_base <> v_ficha or coalesce(pr.usado_na,'pesagem') = 'pesagem')
+                 and pr.baixa_producao and pr.controla_estoque loop
+      v_mov := public._movimentar(it.produto_id, 'saida_receita', -(it.quantidade * v_mult), null,
+        jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid));
+      v_custo := v_custo + coalesce((select -valor from public.movimentos where id = v_mov), 0);
+    end loop;
+  else
+    if jsonb_array_length(coalesce(v_itens,'[]'::jsonb)) = 0 then
+      raise exception 'A receita alterada precisa de pelo menos 1 ingrediente.';
+    end if;
+    for itj in select * from jsonb_array_elements(v_itens) loop
+      select * into v_pr from public.produtos where id = (itj->>'produto_id')::bigint;
+      if v_pr.categoria <> 'materia_prima' then raise exception 'Pesagem só aceita matéria-prima.'; end if;
+      if (v_base = v_ficha and coalesce(v_pr.usado_na,'pesagem') <> 'pesagem') or not v_pr.baixa_producao or not v_pr.controla_estoque then continue; end if;
+      v_q := coalesce((itj->>'quantidade')::numeric, 0) * public._fator(v_pr.id, itj->>'unidade') * v_mult;
+      if v_q > 0 then
+        v_mov := public._movimentar(v_pr.id, 'saida_receita', -v_q, null,
+          jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid));
+        v_custo := v_custo + coalesce((select -valor from public.movimentos where id = v_mov), 0);
+      end if;
+    end loop;
+  end if;
+
+  -- entra a base (1 por receita) na Pesagem, com o custo dos pós
+  perform public._movimentar(v_mis, 'entrada_producao', v_mult, v_custo / v_mult,
+    jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid,
+                       'observacao', 'Mistura pesada'));
+
+  if coalesce((p->>'enviar')::boolean, false) and v_mac is not null then
+    perform public.criar_transferencia(jsonb_build_object('origem_id', v_pes, 'destino_id', v_mac, 'enviar', true,
+      'observacao', 'Misturas da pesagem',
+      'itens', jsonb_build_array(jsonb_build_object('produto_id', v_mis, 'quantidade', v_mult, 'programacao_id', v_progid))));
+  end if;
+  return v_prod;
+end $function$;
+revoke execute on function public.registrar_producao(jsonb) from public, anon;
+grant execute on function public.registrar_producao(jsonb) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.30.0', 'Células produtivas e estrutura do produto em cascata (PI dentro de PI)')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Células produtivas protegidas (RLS) e cadastradas' as verificacao,
+       case when exists (select 1 from pg_class where relname = 'celulas' and relrowsecurity and relforcerowsecurity)
+             and (select count(*) from public.celulas where nome in ('Pesagem','Prod_Massas','Prod_Pão de Alho')) = 3 then 'OK (3)' else 'ATENÇÃO' end as resultado
+union all
+select 'Ficha com célula e PI como ingrediente',
+       case when exists (select 1 from information_schema.columns where table_name = 'fichas_tecnicas' and column_name = 'celula_id')
+             and pg_get_functiondef('public.salvar_ficha(jsonb)'::regprocedure) like '%_fichas_abaixo(v_sub)%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Pesagem segue a ficha da base',
+       case when pg_get_functiondef('public.registrar_producao(jsonb)'::regprocedure) like '%fi.ficha_id = v_base%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Ninguém grava direto nas células',
+       case when has_table_privilege('authenticated', 'public.celulas', 'insert') or has_table_privilege('authenticated', 'public.celulas', 'update') then 'ATENÇÃO' else 'OK' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.30.0') then 'OK (2.30.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.31 · AVISO DA MASSEIRA SÓ DEPOIS DA PESAGEM · idempotente
+-- Decisões do dono (30/11/2026):
+--  · Aviso de mudança só quando a produção muda NO DECORRER DO DIA (programação de hoje). Mudança para outro dia
+--    não avisa ninguém: a pessoa já começa o dia com a programação certa. (O banco já fazia assim; mantido.)
+--  · A ordem dos avisos segue o caminho da produção: primeiro a PESAGEM; a MASSEIRA (próxima célula) só recebe o
+--    aviso quando a pesagem ENVIA a base daquela produção. Até lá o aviso da masseira fica GUARDADO.
+--  · Se a produção é cancelada ou sai da masseira antes de a base ser enviada, a masseira nem fica sabendo
+--    (não havia nada chegando para ela). Recado do PCP para o padeiro continua imediato.
+-- Nenhum dado é apagado.
+-- =====================================================================
+
+-- 1. AVISO GUARDADO: liberado_em vazio = ainda esperando a pesagem enviar a base
+-- (na 1ª vez, os avisos que já existem entram como liberados; rodar de novo não mexe em nada)
+alter table public.avisos_producao add column if not exists liberado_em timestamptz default now();
+create index if not exists avisos_producao_guardados on public.avisos_producao (programacao_id) where liberado_em is null;
+
+-- a pesagem já enviou (ou a masseira já recebeu) alguma base desta programação?
+create or replace function public._base_enviada(p_prog bigint)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select p_prog is not null and exists (
+    select 1 from public.transferencia_itens ti join public.transferencias t on t.id = ti.transferencia_id
+     where ti.programacao_id = p_prog and t.situacao in ('enviada', 'recebida'))
+$$;
+revoke execute on function public._base_enviada(bigint) from public, anon, authenticated;
+
+-- 2. AVISO AUTOMÁTICO DA PROGRAMAÇÃO (mesmo de antes; a parte da masseira espera a base ser enviada)
+create or replace function public._aviso_programacao()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_ficha text; v_mac_old text; v_mac_new text; v_q text; v_lote boolean := coalesce(current_setting('pss.reordenando', true), '') = '1';
+        v_env boolean; v_lib timestamptz; v_mov int := 0;
+begin
+  if new.data is distinct from public._hoje() then return new; end if;              -- só a produção do dia
+  select upper(nome) into v_ficha from public.fichas_tecnicas where id = new.ficha_id;
+  v_q := trim(to_char(new.quantidade, 'FM999990.##')); v_q := rtrim(v_q, '.');
+  v_env := tg_op = 'UPDATE' and public._base_enviada(new.id);
+  v_lib := case when v_env then now() end;                                          -- null = guardado até a base sair
+  if tg_op = 'INSERT' then
+    if new.situacao = 'ativa' then
+      if new.maceira_id is not null then
+        insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto, detalhe, liberado_em) values (new.maceira_id, new.id, 'nova',
+          format('NOVA produção: %s (%s bateladas), em %sº lugar.', v_ficha, v_q, coalesce(new.prioridade::text, '?')),
+          public._texto_ordem_masseira(new.maceira_id, new.data), null);
+      end if;
+      insert into public.avisos_producao (setor, programacao_id, tipo, texto, detalhe) values ('pesagem', new.id, 'nova',
+        format('NOVA produção para pesar: %s (%s receitas).', v_ficha, v_q), public._texto_ordem_pesagem(new.data));
+    end if;
+    return new;
+  end if;
+  if new.finalizada_em is not null and old.finalizada_em is null then return new; end if;   -- finalização não é mudança
+  if new.situacao = 'cancelada' and old.situacao is distinct from 'cancelada' then
+    if old.maceira_id is not null and v_env then
+      insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto) values (old.maceira_id, new.id, 'retirada',
+        format('CANCELADA: %s não é mais para fazer.', v_ficha));
+    end if;
+    -- nada chegou ainda: os avisos guardados desta produção nunca serão liberados (a base não vai sair)
+    insert into public.avisos_producao (setor, programacao_id, tipo, texto) values ('pesagem', new.id, 'retirada',
+      format('CANCELADA: %s não é mais para pesar.', v_ficha));
+    return new;
+  end if;
+  if new.situacao <> 'ativa' then return new; end if;
+  if new.maceira_id is distinct from old.maceira_id then
+    select nome into v_mac_old from public.maceiras where id = old.maceira_id;
+    select nome into v_mac_new from public.maceiras where id = new.maceira_id;
+    if old.maceira_id is not null and v_env then
+      insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto) values (old.maceira_id, new.id, 'masseira',
+        format('SAIU daqui: %s foi para %s.', v_ficha, coalesce(v_mac_new, 'outra masseira')));
+    end if;
+    if not v_env and new.maceira_id is not null then   -- avisos guardados da masseira antiga passam para a nova
+      update public.avisos_producao set maceira_id = new.maceira_id
+       where programacao_id = new.id and setor = 'masseira' and liberado_em is null and ciente_em is null;
+      get diagnostics v_mov = row_count;
+    end if;
+    if new.maceira_id is not null and (v_env or v_mov = 0) then
+      insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto, liberado_em) values (new.maceira_id, new.id, 'masseira',
+        format('VEIO para cá: %s (%s bateladas), em %sº lugar%s.', v_ficha, v_q, coalesce(new.prioridade::text, '?'),
+               case when v_mac_old is not null then ', vindo da ' || v_mac_old else '' end), v_lib);
+    end if;
+    return new;
+  end if;
+  if not v_lote and new.maceira_id is not null and new.prioridade is distinct from old.prioridade then
+    insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto, detalhe, liberado_em) values (new.maceira_id, new.id, 'ordem',
+      case when new.prioridade = 1 then format('%s passou para o 1º lugar: PRIORIDADE MÁXIMA.', v_ficha)
+           else format('%s passou de %sº para %sº lugar.', v_ficha, coalesce(old.prioridade::text, '?'), coalesce(new.prioridade::text, '?')) end,
+      public._texto_ordem_masseira(new.maceira_id, new.data), v_lib);
+  end if;
+  if new.maceira_id is not null and new.quantidade is distinct from old.quantidade then
+    insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto, liberado_em) values (new.maceira_id, new.id, 'quantidade',
+      format('QUANTIDADE mudou: %s agora são %s bateladas (antes %s).', v_ficha, v_q, rtrim(trim(to_char(old.quantidade, 'FM999990.##')), '.')), v_lib);
+  end if;
+  return new;
+end $$;
+revoke execute on function public._aviso_programacao() from public, anon, authenticated;
+
+-- 3. MUDANÇA DE ORDEM PELO QUADRO: um aviso por fila (igual a antes); o da masseira espera a base
+create or replace function public._avisar_nova_ordem(p_antes jsonb, p_setor text)
+returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_hoje date := public._hoje(); r record; v_n int := 0; v_txt text; v_prim bigint; v_env boolean;
+begin
+  for r in
+    select g.maceira_id mac from public.programacoes g
+     where p_setor = 'masseira' and g.id in (select k::bigint from jsonb_object_keys(p_antes) k)
+       and g.data = v_hoje and g.maceira_id is not null and g.situacao = 'ativa'
+    union
+    select null::bigint where p_setor = 'pesagem'
+  loop
+    with mud as (
+      select g.id, upper(f.nome) nome,
+             case when p_setor = 'pesagem' then g.prioridade_pesagem else g.prioridade end nova,
+             (p_antes -> g.id::text ->> 'p')::int velha
+        from public.programacoes g join public.fichas_tecnicas f on f.id = g.ficha_id
+       where g.id in (select k::bigint from jsonb_object_keys(p_antes) k) and g.data = v_hoje and g.situacao = 'ativa'
+         and (p_setor = 'pesagem' or (g.maceira_id = r.mac and (p_antes -> g.id::text ->> 'm')::bigint is not distinct from r.mac))),
+    m2 as (select * from mud where nova is distinct from velha and velha is not null),
+    esc as (
+      select * from m2 where nova < velha and (select count(*) from m2 where nova < velha) = 1
+      union all
+      select * from m2 where nova > velha and (select count(*) from m2 where nova < velha) <> 1 and (select count(*) from m2 where nova > velha) = 1
+      union all
+      select * from m2 where nova < velha and (select count(*) from m2 where nova < velha) > 1 and (select count(*) from m2 where nova > velha) <> 1)
+    select left(string_agg(case when nova = 1 then nome || ' passou para o 1º lugar: PRIORIDADE MÁXIMA.'
+                                else nome || ' passou de ' || velha || 'º para ' || nova || 'º lugar.' end, ' ' order by nova), 500),
+           min(id), bool_or(public._base_enviada(id))
+      into v_txt, v_prim, v_env from esc;
+    if v_txt is not null then
+      if p_setor = 'pesagem' then
+        insert into public.avisos_producao (setor, programacao_id, tipo, texto, detalhe)
+        values ('pesagem', v_prim, 'ordem', v_txt, public._texto_ordem_pesagem(v_hoje));
+      else
+        insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto, detalhe, liberado_em)
+        values (r.mac, v_prim, 'ordem', v_txt, public._texto_ordem_masseira(r.mac, v_hoje), case when v_env then now() end);
+      end if;
+      v_n := v_n + 1;
+    end if;
+  end loop;
+  return v_n;
+end $$;
+revoke execute on function public._avisar_nova_ordem(jsonb, text) from public, anon, authenticated;
+
+-- 4. URGENTE: 1º lugar na pesagem E na masseira (igual a antes); o aviso da masseira espera a base
+create or replace function public.programacao_urgente(p_id bigint)
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
+declare v public.programacoes; v_nome text;
+begin
+  perform public._exigir('programacao');
+  select * into v from public.programacoes where id = p_id for update;
+  if not found or v.situacao <> 'ativa' or v.finalizada_em is not null then raise exception 'Esta produção não está aberta.'; end if;
+  select upper(nome) into v_nome from public.fichas_tecnicas where id = v.ficha_id;
+  perform set_config('pss.reordenando', '1', true);
+  with o as (select g.id, row_number() over (order by case when g.id = p_id then 0 else 1 end, g.prioridade_pesagem nulls last, g.id) n
+               from public.programacoes g where g.data = v.data and g.situacao = 'ativa' and g.finalizada_em is null)
+  update public.programacoes g set prioridade_pesagem = least(o.n, 9999), atualizado_em = now(), atualizado_por = auth.uid()
+    from o where o.id = g.id and g.prioridade_pesagem is distinct from least(o.n, 9999);
+  if v.maceira_id is not null then
+    with o as (select g.id, row_number() over (order by case when g.id = p_id then 0 else 1 end, g.prioridade nulls last, g.id) n
+                 from public.programacoes g where g.data = v.data and g.maceira_id = v.maceira_id and g.situacao = 'ativa' and g.finalizada_em is null)
+    update public.programacoes g set prioridade = least(o.n, 9999), atualizado_em = now(), atualizado_por = auth.uid()
+      from o where o.id = g.id and g.prioridade is distinct from least(o.n, 9999);
+  end if;
+  perform set_config('pss.reordenando', '', true);
+  if v.data = public._hoje() then
+    if v.maceira_id is not null then
+      insert into public.avisos_producao (maceira_id, programacao_id, tipo, texto, detalhe, liberado_em) values (v.maceira_id, p_id, 'urgente',
+        format('URGENTE: %s passou para o 1º lugar. PRIORIDADE MÁXIMA.', v_nome), public._texto_ordem_masseira(v.maceira_id, v.data),
+        case when public._base_enviada(p_id) then now() end);
+    end if;
+    insert into public.avisos_producao (setor, programacao_id, tipo, texto, detalhe) values ('pesagem', p_id, 'urgente',
+      format('URGENTE: pese %s primeiro. PRIORIDADE MÁXIMA.', v_nome), public._texto_ordem_pesagem(v.data));
+  end if;
+  return true;
+end $$;
+revoke execute on function public.programacao_urgente(bigint) from public, anon;
+grant execute on function public.programacao_urgente(bigint) to authenticated;
+
+-- 5. A PESAGEM ENVIOU A BASE: libera os avisos guardados daquela produção para a masseira
+create or replace function public._liberar_avisos_envio()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.situacao = 'enviada' and old.situacao is distinct from 'enviada' then
+    update public.avisos_producao a set liberado_em = now()
+     where a.liberado_em is null and a.ciente_em is null and a.setor = 'masseira'
+       and a.programacao_id in (select ti.programacao_id from public.transferencia_itens ti
+                                 where ti.transferencia_id = new.id and ti.programacao_id is not null);
+  end if;
+  return new;
+end $$;
+revoke execute on function public._liberar_avisos_envio() from public, anon, authenticated;
+drop trigger if exists liberar_avisos_envio on public.transferencias;
+create trigger liberar_avisos_envio after update of situacao on public.transferencias
+  for each row execute function public._liberar_avisos_envio();
+
+insert into public.versao_banco (versao, descricao)
+values ('2.31.0', 'Aviso da masseira só depois que a pesagem envia a base; avisos só da produção do dia')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Aviso guardado até a pesagem enviar' as verificacao,
+       case when exists (select 1 from information_schema.columns where table_name = 'avisos_producao' and column_name = 'liberado_em')
+             and pg_get_functiondef('public._aviso_programacao()'::regprocedure) like '%_base_enviada(new.id)%' then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Envio da base libera o aviso da masseira',
+       case when exists (select 1 from pg_trigger where tgname = 'liberar_avisos_envio' and not tgisinternal) then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.31.0') then 'OK (2.31.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.33 · MÓDULO FATURAMENTO · idempotente
+-- Decisões do dono (30/11/2026):
+--  · Telas: Pedidos pendentes (R$, pedidos, clientes, dias sem faturar); O que dá para faturar hoje (pedidos × a
+--    produção programada para HOJE, sem estoque de pão pronto por enquanto); Simulação (troca a ordem dos pedidos).
+--  · Quem vê: administrador, diretoria, gestor da produção, engenharia e o perfil Faturamento.
+--  · A ordem da simulação é COMPARTILHADA: vale a última salva, com o registro de quem mudou e quando (histórico).
+--  · O perfil Faturamento NÃO ganha leitura das tabelas da produção: recebe só o necessário pela função
+--    faturamento_dados(), que confere a permissão.
+-- Nenhum dado é apagado.
+-- =====================================================================
+
+-- 1. PERMISSÕES (mesma lista de antes + 'faturamento' e 'faturamento_ordem')
+create or replace function public.pode(p_acao text)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(public.meus_papeis() && (case p_acao
+    when 'cadastro_produto'    then array['admin','comprador']
+    when 'cadastro_fornecedor' then array['admin','comprador']
+    when 'ficha_tecnica'       then array['admin','engenharia']
+    when 'pedido'              then array['admin','comprador']
+    when 'recebimento'         then array['admin','almoxarifado','recebimento']
+    when 'saida_receita'       then array['admin','pesagem','almoxarifado']
+    when 'saida_avulsa'        then array['admin','pesagem','almoxarifado','padeiro','engenharia','gestor_producao']
+    when 'saida_almox'         then array['admin','almoxarifado','recebimento']
+    when 'inventario'          then array['admin','almoxarifado','recebimento']
+    when 'corrigir'            then array['admin','almoxarifado']
+    when 'implantacao'         then array['admin']
+    when 'contagem_inicial'    then array['admin','almoxarifado']
+    when 'usuarios'            then array['admin']
+    when 'parametros'          then array['admin']
+    when 'auditoria'           then array['admin','diretoria']
+    when 'importacao'          then array['admin']
+    when 'programacao'         then array['admin','engenharia','gestor_producao']
+    when 'financeiro'          then array['admin','financeiro']
+    when 'data_pagamento'      then array['admin','comprador','financeiro']
+    when 'previsao_producao'   then array['admin','engenharia','diretoria','financeiro','faturamento','gestor_producao']
+    when 'custos'              then array['admin','diretoria']
+    when 'requisicao'          then array['admin','engenharia','gestor_producao']
+    when 'producao_config'     then array['admin','engenharia','gestor_producao']
+    when 'batelada'            then array['admin','padeiro','engenharia','gestor_producao']
+    when 'finalizar_batelada'  then array['admin','engenharia','gestor_producao']
+    when 'consumo'             then array['admin','engenharia','almoxarifado','padeiro','pesagem','gestor_producao']
+    when 'locais'              then array['admin']
+    when 'frota'               then array['admin','frota']
+    when 'pedidos_erp'         then array['admin']   -- v2.25: só o administrador enquanto o módulo Previsão é construído
+    when 'integracao_erp'      then array['admin','integracao']
+    when 'produto_comercial'   then array['admin','engenharia']                     -- v2.27: cadastrar/editar
+    when 'produto_comercial_ver' then array['admin','engenharia','gestor_producao']   -- v2.27: ver
+    when 'faturamento'         then array['admin','diretoria','gestor_producao','engenharia','faturamento']   -- v2.33: ver o módulo
+    when 'faturamento_ordem'   then array['admin','diretoria','gestor_producao','engenharia','faturamento']   -- v2.33: mudar a ordem da simulação
+    else array[]::text[] end)::text[], false)
+$$;
+
+-- 2. ORDEM DA SIMULAÇÃO: cada vez que alguém salva, uma linha nova (a última vale; as anteriores são o histórico)
+create table if not exists public.faturamento_ordens (
+  id          bigint generated always as identity primary key,
+  ordem       jsonb not null,                 -- ["empresa|nº do pedido", ...] na ordem escolhida
+  criado_em   timestamptz not null default now(),
+  criado_por  uuid references auth.users(id) default auth.uid(),
+  constraint faturamento_ordens_lista check (jsonb_typeof(ordem) = 'array' and jsonb_array_length(ordem) <= 5000)
+);
+create index if not exists faturamento_ordens_criado on public.faturamento_ordens (criado_em desc);
+alter table public.faturamento_ordens enable row level security;
+alter table public.faturamento_ordens force row level security;
+revoke all on public.faturamento_ordens from public, anon, authenticated;
+grant select on public.faturamento_ordens to authenticated;
+drop policy if exists leitura on public.faturamento_ordens;
+create policy leitura on public.faturamento_ordens for select to authenticated
+  using (public.usuario_ativo() and public.pode('faturamento'));
+drop trigger if exists aud on public.faturamento_ordens;
+create trigger aud after insert or update or delete on public.faturamento_ordens
+  for each row execute function public.auditar();
+comment on table public.faturamento_ordens is 'Faturamento: ordem dos pedidos na simulação (a última vale; histórico de quem mudou).';
+
+create or replace function public.faturamento_salvar_ordem(p jsonb)
+returns bigint language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_id bigint;
+begin
+  if not (public.usuario_ativo() and public.pode('faturamento_ordem')) then raise exception 'Sem permissão para mudar a ordem do faturamento.'; end if;
+  if jsonb_typeof(coalesce(p, 'null'::jsonb)) <> 'array' then raise exception 'Lista inválida.'; end if;
+  if jsonb_array_length(p) > 5000 then raise exception 'Lista grande demais.'; end if;
+  if exists (select 1 from jsonb_array_elements(p) x where jsonb_typeof(x) <> 'string' or length(x #>> '{}') not between 1 and 100) then
+    raise exception 'Lista inválida.';
+  end if;
+  insert into public.faturamento_ordens (ordem) values (p) returning id into v_id;
+  return v_id;
+end $$;
+revoke execute on function public.faturamento_salvar_ordem(jsonb) from public, anon;
+grant execute on function public.faturamento_salvar_ordem(jsonb) to authenticated;
+
+-- 3. TUDO O QUE O FATURAMENTO PRECISA, NUMA CONSULTA SÓ (só leitura)
+--    pedidos em aberto do ERP · produtos comerciais (PA → massa) · fichas (rendimento em pacotes) ·
+--    programação de HOJE (bateladas programadas, finalizadas e pacotes já produzidos, destino) · ordem salva
+create or replace function public.faturamento_dados()
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_hoje date := public._hoje(); r jsonb;
+begin
+  if not (public.usuario_ativo() and public.pode('faturamento')) then raise exception 'Sem permissão para o faturamento.'; end if;
+  with prog as (
+    select g.id, g.ficha_id, g.quantidade, g.produto_comercial_id, g.finalizada_em,
+           count(b.id) filter (where b.situacao = 'finalizada') fin,
+           count(b.id) filter (where b.situacao = 'em_producao') batendo,
+           coalesce(sum(coalesce(b.quantidade_produzida, b.rendimento_padrao)) filter (where b.situacao = 'finalizada'), 0) produzido
+      from public.programacoes g left join public.bateladas b on b.programacao_id = g.id
+     where g.data = v_hoje and g.situacao = 'ativa'
+     group by g.id),
+  ult as (select o.ordem, o.criado_em, p.nome from public.faturamento_ordens o left join public.perfis p on p.user_id = o.criado_por
+           order by o.id desc limit 1)
+  select jsonb_build_object(
+    'hoje', v_hoje,
+    'pedidos', coalesce((select jsonb_agg(jsonb_build_object(
+        'empresa', e.empresa, 'numero', e.numero, 'data', e.data_venda, 'romaneio', e.romaneio,
+        'cliente_codigo', e.cliente_codigo, 'cliente', coalesce(nullif(btrim(e.cliente_fantasia), ''), e.cliente_nome, e.cliente_codigo),
+        'cliente_nome', e.cliente_nome, 'rede', e.rede_nome, 'cidade', e.cidade, 'uf', e.uf,
+        'produto_codigo', e.produto_codigo, 'produto_nome', e.produto_nome, 'grupo', e.grupo_nome,
+        'quantidade', e.quantidade, 'valor', e.valor_total, 'vendedor', e.funcionario_nome) order by e.data_venda, e.numero)
+      from public.erp_pedidos_itens e where e.removido_em is null), '[]'::jsonb),
+    'produtos', coalesce((select jsonb_agg(jsonb_build_object('id', pc.id, 'codigo', pc.codigo, 'nome', pc.nome, 'ficha_id', pc.ficha_id, 'peso_g', pc.peso_pacote_g))
+      from public.produtos_comerciais pc where pc.ativo), '[]'::jsonb),
+    'fichas', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'codigo', f.codigo, 'nome', f.nome,
+        'rendimento', f.rendimento_qtd, 'unidade', f.rendimento_unidade))
+      from public.fichas_tecnicas f
+     where f.id in (select ficha_id from public.produtos_comerciais where ativo and ficha_id is not null union select ficha_id from prog)), '[]'::jsonb),
+    'programacao', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'ficha_id', g.ficha_id, 'receitas', g.quantidade,
+        'destino_id', g.produto_comercial_id, 'encerrada', g.finalizada_em is not null,
+        'finalizadas', g.fin, 'batendo', g.batendo, 'produzido', g.produzido)) from prog g), '[]'::jsonb),
+    'ordem', (select jsonb_build_object('lista', u.ordem, 'em', u.criado_em, 'por', u.nome) from ult u),
+    'historico', coalesce((select jsonb_agg(jsonb_build_object('em', h.criado_em, 'por', h.nome, 'itens', h.n) order by h.criado_em desc)
+      from (select o.criado_em, p.nome, jsonb_array_length(o.ordem) n from public.faturamento_ordens o
+              left join public.perfis p on p.user_id = o.criado_por order by o.id desc limit 15) h), '[]'::jsonb),
+    'sincronizado_em', (select max(s.criado_em) from public.erp_sincronizacoes s where s.erro is null),
+    'pode_ordenar', public.pode('faturamento_ordem')
+  ) into r;
+  return r;
+end $$;
+revoke execute on function public.faturamento_dados() from public, anon;
+grant execute on function public.faturamento_dados() to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.33.0', 'Módulo Faturamento: pedidos pendentes, o que dá para faturar hoje e simulação da ordem')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Permissão do faturamento' as verificacao,
+       case when pg_get_functiondef('public.pode(text)'::regprocedure) like '%''faturamento_ordem''%' then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Ordem da simulação protegida (RLS) e auditada',
+       case when exists (select 1 from pg_class where relname = 'faturamento_ordens' and relrowsecurity and relforcerowsecurity)
+             and exists (select 1 from pg_trigger where tgname = 'aud' and tgrelid = 'public.faturamento_ordens'::regclass)
+             and not has_table_privilege('authenticated', 'public.faturamento_ordens', 'insert') then 'OK' else 'ATENÇÃO' end
+union all
+select 'Consulta do faturamento',
+       case when to_regprocedure('public.faturamento_dados()') is not null and to_regprocedure('public.faturamento_salvar_ordem(jsonb)') is not null then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.33.0') then 'OK (2.33.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.37 · FINALIZAR O DIA DA PRODUÇÃO · idempotente
+-- Decisões do dono (30/11/2026):
+--  · Cada dia é uma programação individual. No dia seguinte o engenheiro "finaliza o dia": dá um OK de que está
+--    ciente de como ficou (ex.: programado 100, feito 90). A pendência some e o histórico fica guardado.
+--  · Se precisar recuperar o que faltou, ele AUMENTA a programação do dia seguinte (não muda a data da antiga).
+--  · Um OK só para o dia inteiro: todas as programações ativas e abertas daquele dia são finalizadas juntas.
+--    Observação é opcional; o sistema grava sozinho "feitas X de Y receitas".
+--  · Quem pode: os mesmos que programam (admin, engenharia, gestor da produção) → pode('programacao').
+--  · Só dia que já passou (hoje ainda está em produção). Batelada ainda batendo naquele dia impede (finalize antes).
+-- Nenhum dado é apagado. As quantidades programadas não mudam.
+-- =====================================================================
+
+-- 1. RESUMO DO DIA (o que o engenheiro vê antes de dar o OK)
+create or replace function public.programacao_dia_resumo(p_data date)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public._exigir('programacao');
+  if p_data is null then raise exception 'Informe o dia.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', g.id, 'ficha', f.nome, 'codigo', f.codigo, 'programado', g.quantidade,
+      'feito', greatest(coalesce((select sum(multiplicador) from public.producoes where programacao_id = g.id), 0),
+                        coalesce((select count(*) from public.bateladas where programacao_id = g.id and situacao = 'finalizada'), 0)),
+      'batendo', (select count(*) from public.bateladas where programacao_id = g.id and situacao = 'em_producao'))
+      order by f.nome, g.id)
+    from public.programacoes g join public.fichas_tecnicas f on f.id = g.ficha_id
+   where g.data = p_data and g.situacao = 'ativa' and g.finalizada_em is null), '[]'::jsonb);
+end $$;
+revoke execute on function public.programacao_dia_resumo(date) from public, anon;
+grant execute on function public.programacao_dia_resumo(date) to authenticated;
+
+-- 2. FINALIZAR O DIA (um OK para todas as programações abertas daquele dia)
+create or replace function public.finalizar_dia(p_data date, p_obs text default null)
+returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_g record; v_feito numeric; v_n int := 0; v_abertas int; v_obs text := nullif(btrim(coalesce(p_obs, '')), '');
+begin
+  perform public._exigir('programacao');
+  if p_data is null then raise exception 'Informe o dia.'; end if;
+  if p_data >= public._hoje() then raise exception 'Só dá para finalizar um dia que já passou (hoje ainda está em produção).'; end if;
+  if length(coalesce(v_obs, '')) > 500 then raise exception 'Observação muito longa (máximo 500 letras).'; end if;
+  select count(*) into v_abertas from public.bateladas b join public.programacoes pr on pr.id = b.programacao_id
+   where pr.data = p_data and pr.situacao = 'ativa' and pr.finalizada_em is null and b.situacao = 'em_producao';
+  if v_abertas > 0 then
+    raise exception 'Há % batelada(s) desse dia ainda em produção: finalize-as em "Finalizar bateladas" antes de finalizar o dia.', v_abertas;
+  end if;
+  for v_g in select * from public.programacoes
+              where data = p_data and situacao = 'ativa' and finalizada_em is null order by id for update loop
+    select greatest(coalesce((select sum(multiplicador) from public.producoes where programacao_id = v_g.id), 0),
+                    coalesce((select count(*) from public.bateladas where programacao_id = v_g.id and situacao = 'finalizada'), 0))
+      into v_feito;
+    update public.programacoes set finalizada_em = now(), finalizada_por = auth.uid(),
+      finalizada_obs = format('Dia finalizado: feitas %s de %s receitas%s', public._fmt(v_feito), public._fmt(v_g.quantidade),
+                              case when v_obs is not null then ' · ' || v_obs else '' end),
+      atualizado_em = now(), atualizado_por = auth.uid()
+     where id = v_g.id;
+    v_n := v_n + 1;
+  end loop;
+  if v_n = 0 then raise exception 'Não há programação aberta nesse dia.'; end if;
+  return v_n;
+end $$;
+revoke execute on function public.finalizar_dia(date, text) from public, anon;
+grant execute on function public.finalizar_dia(date, text) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.37.0', 'Finalizar o dia da produção: um OK do engenheiro fecha as programações do dia anterior e guarda programado × feito')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Finalizar o dia (função protegida)' as verificacao,
+       case when (select prosecdef from pg_proc where oid = 'public.finalizar_dia(date,text)'::regprocedure)
+             and pg_get_functiondef('public.finalizar_dia(date,text)'::regprocedure) like '%_exigir(''programacao'')%'
+             and pg_get_functiondef('public.finalizar_dia(date,text)'::regprocedure) like '%p_data >= public._hoje()%' then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Resumo do dia (função protegida)',
+       case when (select prosecdef from pg_proc where oid = 'public.programacao_dia_resumo(date)'::regprocedure)
+             and pg_get_functiondef('public.programacao_dia_resumo(date)'::regprocedure) like '%_exigir(''programacao'')%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.37.0') then 'OK (2.37.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.38 · DIA QUE PASSOU, PASSOU · idempotente
+-- Decisão do dono (30/11/2026):
+--  · A pesagem e as células produtivas (masseiras) trabalham SEMPRE no dia de hoje: não pesam nem iniciam batelada
+--    em programação de um dia que já passou (mesmo que o engenheiro ainda não tenha finalizado o dia).
+--  · O dia de hoje nunca trava por causa de ontem. A pendência de ontem é só do engenheiro ("Finalizar o dia",
+--    v2.37: ele confere como o dia terminou e dá o OK; fica registrado quem e quando).
+--  · Batelada que JÁ ESTAVA batendo continua podendo ser finalizada (produção em andamento nunca se perde).
+--  · Base fora da programação (com motivo) continua como antes.
+-- Só acrescenta a trava em registrar_producao e iniciar_batelada (o resto das funções é igual à v2.37).
+-- Nenhum dado é apagado.
+-- =====================================================================
+
+-- 1. PESAGEM: não pesa em programação de dia que já passou
+CREATE OR REPLACE FUNCTION public.registrar_producao(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_prod bigint; v_mult numeric := (p->>'multiplicador')::numeric;
+        v_alt boolean := coalesce((p->>'alterada')::boolean, false); it record; itj jsonb; v_q numeric;
+        v_itens jsonb := p->'itens'; v_ficha bigint := (p->>'ficha_id')::bigint;
+        v_progid bigint := (p->>'programacao_id')::bigint; v_prog public.programacoes;
+        v_pes bigint := public._local_tipo('pesagem'); v_mac bigint := public._local_tipo('maceiras');
+        v_mis bigint; v_custo numeric := 0; v_pr public.produtos; v_mov bigint;
+        v_oper bigint := nullif(p->>'operador_id', '')::bigint;   -- v2.28: operadora da balança (tablet compartilhado)
+        v_base bigint;   -- v2.30: ficha da BASE (estrutura em cascata); no modelo antigo é a própria ficha
+begin
+  perform public._exigir('saida_receita');
+  if coalesce(v_mult, 0) <= 0 then raise exception 'Informe quantas receitas foram pesadas.'; end if;
+  if v_mult > 1000 then raise exception 'Quantidade de receitas muito alta.'; end if;
+  -- v2.28: no tablet compartilhado da balança, cada pesagem leva a senha de 6 números de quem pesou
+  if v_oper is not null and not public._operador_ok_area(v_oper, p->>'pin', 'pesagem') then
+    raise exception 'Senha incorreta (ou esta pessoa não trabalha na balança).';
+  end if;
+  -- v2.28: base FORA da programação (avulsa) exige o motivo
+  if v_progid is null and public._texto(p,'observacao') is null then
+    raise exception 'Base fora da programação: informe o motivo (quem pediu e por quê).';
+  end if;
+  if v_progid is not null then
+    select * into v_prog from public.programacoes where id = v_progid for update;
+    if not found or v_prog.situacao <> 'ativa' then raise exception 'Programação não encontrada ou cancelada.'; end if;
+    if v_prog.finalizada_em is not null then raise exception 'Esta programação já foi finalizada pela engenharia; lance como pesagem fora da programação.'; end if;
+    -- v2.37.1: dia que passou, passou. A pesagem trabalha sempre no dia de hoje.
+    if v_prog.data < public._hoje() then
+      raise exception 'Esta programação é do dia %, que já passou: não dá mais para pesar nela. Pese pela programação de hoje (se precisar, o engenheiro aumenta a de hoje).', to_char(v_prog.data, 'DD/MM');
+    end if;
+    if v_ficha is null then v_ficha := v_prog.ficha_id; end if;
+    if v_ficha <> v_prog.ficha_id then raise exception 'A receita não confere com a programação.'; end if;
+    if not v_alt and v_prog.itens_alterados is not null then v_alt := true; v_itens := v_prog.itens_alterados; end if;
+  end if;
+  if not exists (select 1 from public.fichas_tecnicas where id = v_ficha and ativo) then
+    raise exception 'Ficha técnica não encontrada ou inativa.';
+  end if;
+  v_mis := public._mistura_da_ficha(v_ficha);
+  v_base := coalesce((select ficha_id from public.produtos where id = v_mis), v_ficha);
+  insert into public.producoes (ficha_id, multiplicador, alterada, observacao, programacao_id, usuario_id, local_id, operador_id)
+  values (v_ficha, v_mult, v_alt, left(public._texto(p,'observacao'), 1000), v_progid, auth.uid(), v_pes, v_oper)
+  returning id into v_prod;
+
+  -- só os itens da PESAGEM (pós); farinha e fermento ficam para a maceira; embalagem não baixa aqui
+  if not v_alt then
+    for it in select fi.produto_id, fi.quantidade from public.ficha_itens fi join public.produtos pr on pr.id = fi.produto_id
+               where fi.ficha_id = v_base and pr.categoria = 'materia_prima' and (v_base <> v_ficha or coalesce(pr.usado_na,'pesagem') = 'pesagem')
+                 and pr.baixa_producao and pr.controla_estoque loop
+      v_mov := public._movimentar(it.produto_id, 'saida_receita', -(it.quantidade * v_mult), null,
+        jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid));
+      v_custo := v_custo + coalesce((select -valor from public.movimentos where id = v_mov), 0);
+    end loop;
+  else
+    if jsonb_array_length(coalesce(v_itens,'[]'::jsonb)) = 0 then
+      raise exception 'A receita alterada precisa de pelo menos 1 ingrediente.';
+    end if;
+    for itj in select * from jsonb_array_elements(v_itens) loop
+      select * into v_pr from public.produtos where id = (itj->>'produto_id')::bigint;
+      if v_pr.categoria <> 'materia_prima' then raise exception 'Pesagem só aceita matéria-prima.'; end if;
+      if (v_base = v_ficha and coalesce(v_pr.usado_na,'pesagem') <> 'pesagem') or not v_pr.baixa_producao or not v_pr.controla_estoque then continue; end if;
+      v_q := coalesce((itj->>'quantidade')::numeric, 0) * public._fator(v_pr.id, itj->>'unidade') * v_mult;
+      if v_q > 0 then
+        v_mov := public._movimentar(v_pr.id, 'saida_receita', -v_q, null,
+          jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid));
+        v_custo := v_custo + coalesce((select -valor from public.movimentos where id = v_mov), 0);
+      end if;
+    end loop;
+  end if;
+
+  -- entra a base (1 por receita) na Pesagem, com o custo dos pós
+  perform public._movimentar(v_mis, 'entrada_producao', v_mult, v_custo / v_mult,
+    jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid,
+                       'observacao', 'Mistura pesada'));
+
+  if coalesce((p->>'enviar')::boolean, false) and v_mac is not null then
+    perform public.criar_transferencia(jsonb_build_object('origem_id', v_pes, 'destino_id', v_mac, 'enviar', true,
+      'observacao', 'Misturas da pesagem',
+      'itens', jsonb_build_array(jsonb_build_object('produto_id', v_mis, 'quantidade', v_mult, 'programacao_id', v_progid))));
+  end if;
+  return v_prod;
+end $function$;
+
+-- 2. MASSEIRA: não inicia batelada em programação de dia que já passou
+CREATE OR REPLACE FUNCTION public.iniciar_batelada(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_b bigint; v_prog public.programacoes; v_ficha bigint := (p->>'ficha_id')::bigint; f public.fichas_tecnicas;
+        v_mac bigint := public._local_tipo('maceiras'); v_mis bigint; e numeric; itj jsonb; v_pr public.produtos;
+        v_q numeric; v_mov bigint; v_cm numeric := 0; v_cmac numeric := 0; v_oper bigint := (p->>'operador_id')::bigint;
+        v_itens jsonb := '[]'::jsonb; v_padrao jsonb; t record; v_det jsonb := '[]'::jsonb; v_local bigint;
+begin
+  perform public._exigir('batelada');
+  if v_oper is null then raise exception 'Escolha quem está batendo.'; end if;
+  if not public._operador_ok(v_oper, p->>'pin') then raise exception 'Senha do padeiro incorreta.'; end if;
+  if (p->>'programacao_id') is not null then
+    select * into v_prog from public.programacoes where id = (p->>'programacao_id')::bigint;
+    if not found or v_prog.situacao <> 'ativa' then raise exception 'Programação não encontrada ou cancelada.'; end if;
+    if v_prog.finalizada_em is not null then raise exception 'Esta programação já foi finalizada.'; end if;
+    -- v2.37.1: dia que passou, passou. A masseira trabalha sempre no dia de hoje (batelada já batendo não muda).
+    if v_prog.data < public._hoje() then
+      raise exception 'Esta programação é do dia %, que já passou: não dá mais para iniciar batelada nela. Use a programação de hoje.', to_char(v_prog.data, 'DD/MM');
+    end if;
+    v_ficha := v_prog.ficha_id;
+  end if;
+  select * into f from public.fichas_tecnicas where id = v_ficha;
+  if not found then raise exception 'Receita não encontrada.'; end if;
+  if (p->>'maceira_id') is null or not exists (select 1 from public.maceiras where id = (p->>'maceira_id')::bigint) then
+    raise exception 'Escolha a maceira.'; end if;
+  v_mis := public._mistura_da_ficha(v_ficha);
+
+  -- "Receber e iniciar": recebe as bases desta receita que estão a caminho
+  if coalesce((p->>'receber')::boolean, false) then
+    for t in select distinct tr.id from public.transferencias tr join public.transferencia_itens ti on ti.transferencia_id = tr.id
+              where tr.situacao = 'enviada' and tr.destino_id = v_mac and ti.produto_id = v_mis loop
+      perform public.receber_transferencia(jsonb_build_object('id', t.id, 'operador_id', v_oper, 'pin', p->>'pin'));
+    end loop;
+  end if;
+
+  select coalesce(disponivel, 0) into e from public.estoque_local where produto_id = v_mis and local_id = v_mac;
+  if coalesce(e, 0) < 0.9999 then
+    raise exception 'A base de % ainda não chegou na masseira. Receba da pesagem antes de iniciar.', f.nome;
+  end if;
+
+  insert into public.bateladas (programacao_id, ficha_id, maceira_id, operador_id, rendimento_padrao, observacao)
+  values ((p->>'programacao_id')::bigint, v_ficha, (p->>'maceira_id')::bigint, v_oper, f.rendimento_qtd, public._texto(p,'observacao'))
+  returning id into v_b;
+
+  -- 1 base sai da Produção Maceiras
+  v_mov := public._movimentar(v_mis, 'saida_receita', -1, null,
+    jsonb_build_object('batelada_id', v_b, 'local_id', v_mac, 'programacao_id', (p->>'programacao_id')::bigint, 'operador_id', v_oper));
+  v_cm := coalesce((select -valor from public.movimentos where id = v_mov), 0);
+
+  -- itens da maceira: os informados (farinha confirmada/trocada, fermento ajustado)
+  for itj in select * from jsonb_array_elements(coalesce(p->'itens','[]'::jsonb)) loop
+    select * into v_pr from public.produtos where id = (itj->>'produto_id')::bigint;
+    if not found then raise exception 'Produto não encontrado.'; end if;
+    if v_pr.categoria <> 'materia_prima' then raise exception 'Na maceira só entra matéria-prima.'; end if;
+    v_q := coalesce((itj->>'quantidade')::numeric, 0) * public._fator(v_pr.id, coalesce(itj->>'unidade', v_pr.unidade_estoque));
+    if v_q < 0 then raise exception 'Quantidade não pode ser negativa.'; end if;
+    v_itens := v_itens || jsonb_build_array(jsonb_build_object('produto_id', v_pr.id, 'quantidade', v_q,
+                 'padrao', (itj->>'padrao')::numeric, 'trocou_de', (itj->>'trocou_de')::bigint));
+    if v_q = 0 or not v_pr.controla_estoque or not v_pr.baixa_producao then continue; end if;
+    v_local := coalesce(v_pr.local_padrao_id, public._local_tipo('deposito'));
+    v_mov := public._movimentar(v_pr.id, 'saida_receita', -v_q, null,
+      jsonb_build_object('batelada_id', v_b, 'local_id', v_local, 'programacao_id', (p->>'programacao_id')::bigint, 'operador_id', v_oper));
+    v_cmac := v_cmac + coalesce((select -valor from public.movimentos where id = v_mov), 0);
+    v_det := v_det || jsonb_build_array(jsonb_build_object('produto_id', v_pr.id, 'quantidade', v_q,
+               'valor', (select -valor from public.movimentos where id = v_mov)));
+  end loop;
+  update public.bateladas set itens = v_itens where id = v_b;
+  insert into public.batelada_custos (batelada_id, custo_mistura, custo_maceira, custo_total, detalhe)
+  values (v_b, v_cm, v_cmac, v_cm + v_cmac, jsonb_build_object('maceira', v_det));
+  return v_b;
+end $function$;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.38.0', 'Dia que passou, passou: pesagem e masseiras não lançam em programação de dia anterior')
+on conflict (versao) do nothing;
+
+-- ---------------------------------------------------------------------
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+-- ---------------------------------------------------------------------
+select 'Pesagem não lança em dia que passou' as verificacao,
+       case when pg_get_functiondef('public.registrar_producao(jsonb)'::regprocedure) like '%v_prog.data < public._hoje()%' then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Masseira não inicia batelada em dia que passou',
+       case when pg_get_functiondef('public.iniciar_batelada(jsonb)'::regprocedure) like '%v_prog.data < public._hoje()%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções que alguém SEM LOGIN pode executar',
+       case when count(*) = 0 then 'OK (nenhuma)' else 'ATENÇÃO: ' || string_agg(p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.38.0') then 'OK (2.38.0)' else 'ATENÇÃO' end;
