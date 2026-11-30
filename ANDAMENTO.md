@@ -5,7 +5,7 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
-## ✅ 30/11/2026 · BACKUP COMPLETO v2.38.0 entregue (`backup_artas_v2.38.0_2026-11-30.zip`, ~7 MB, dados das 12h15)
+## ✅ 30/11/2026 · BACKUP COMPLETO v2.38.0 entregue (`backup_artas_v2.38.0_2026-11-30.zip`, ~7 MB; versão final da tarde, código `6c79cc3`)
 - Gerado por `ferramentas/gerar_backup.py` com os dados de produção. Modelos do pacote completados
   (`ferramentas/modelos_backup/`): passo 8C (religar a integração do ERP: senha do usuário `integracao`,
   `C:\Artas\config.ini`, endereço novo do Supabase) e 8D (tablets), Parte E2 no guia do dono.
@@ -14,7 +14,9 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   "trocar senha". RECONSTRUÇÃO DO ZERO só com o zip (site + banco + dados no navegador) × site oficial: 8 telas
   com os mesmos números (Pedidos pendentes, Painel, Produtos, Fichas, Fornecedores, Frota, Estoque, Cadastros) e
   mesma aparência. Nenhuma chave secreta. Dono guarda no Drive "Backups sistema estoque".
-- Commit do código no backup: `d86c4b6` (ponto de partida da varredura do próximo backup). Testes guardados no
+- Último backup gerado de novo com o código `6c79cc3` (regra do backup no CLAUDE.md + testes): arquivos idênticos,
+  restauração OK e reconstrução do zero com as 10 telas IGUAIS ao site oficial. `6c79cc3` é o ponto de partida da
+  varredura do próximo backup. Testes guardados no
   projeto: `ferramentas/testar_restauracao.mjs` e `ferramentas/reconstruir_e_comparar.cjs` (CLAUDE.md › BACKUP).
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
