@@ -5,6 +5,28 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/11/2026 · v2.36 REVISÃO GERAL (UX/UI, acessibilidade e desempenho; pedido do dono)
+- Usuário de conferência do Claude: login `conferencia` (criado pelo dono, todos os perfis menos admin; senha
+  trocada pelo banco e guardada só no ambiente do Claude, nunca no repositório). Testes no site oficial e com o
+  banco real usam esse usuário (só leitura nas varreduras).
+- CARTÕES: valor nunca quebra (`.cartao-valor`, `.kpi b`, `.valor-cabe`): fica numa linha e diminui sozinho até
+  caber (`iniciarAjustesTela` em `js/ui.js`, que também faz o ajuste de altura das tabelas da v2.35).
+- DESEMPENHO: (1) `sw.js` guarda na instalação SÓ O NÚCLEO (antes ~700 KB por versão em cada aparelho, com PDF/Excel
+  até no tablet do padeiro); o resto é guardado ao usar (busca com `no-cache`, nunca mistura versão velha).
+  (2) `demo.js` só é baixado no modo demonstração (`import()` dinâmico no `api.js`). (3) Adiantar telas no tempo
+  ocioso respeita "economia de dados"/2G. (4) Auditoria abre com os 500 mais recentes (antes 3.000 registros,
+  5,5 s → 1,2 s), botão "Buscar mais (até 3.000)". Carga ao entrar já era por perfil (v2.26.1): mantida.
+- TOQUE (WCAG 44 px): trilha "Início", seta voltar, botões de ícone (▲ ▼ ⤒), `.btn-peq` (‹ ›), `button.link` e
+  `.btn-link` ganham área de toque invisível de 44 px em tela de toque (sem mudar o desenho).
+- CELULAR: faixas `.chips`/`.abas` não alargam mais a página (Painel de Estoque e Painel do comprador rolavam para o
+  lado).
+- RÓTULOS (leitor de tela): unidade do `QtdUnidade`, filtros de Financeiro, Finalizar bateladas, Pedidos e o dia da
+  Programação.
+- Varredura: 42 telas × 390 claro / 800 escuro / 1280 claro com o banco real (admin-only na demonstração):
+  mediana 0,4 s por tela, nenhum erro, nenhuma rolagem lateral, nenhum valor quebrado, axe (WCAG A/AA) sem
+  pendências nos dois temas (contraste OK).
+- Ideias para depois: no tablet (800) a "Faturar hoje" ainda pede rolagem lateral na tabela (coluna "O que falta").
+
 ## ✅ 30/11/2026 · v2.35 RELATÓRIOS USAM A TELA TODA NO COMPUTADOR (pedido do dono, vale para TODAS as tabelas)
 - Largura: tela com tabela não tem mais o limite de 1600 px (`.conteudo-miolo:has(.tabela-rolagem)`): monitor
   grande = mais espaço para as colunas.

@@ -149,7 +149,7 @@ export function TelaFinanceiro() {
       <label class="campo-inline">até <input class="entrada" type="date" value=${pedAte} onChange=${(e) => setPedAte(e.target.value)} /></label>
       <label class="campo-inline">Vencimento de <input class="entrada" type="date" value=${venDe} onChange=${(e) => setVenDe(e.target.value)} /></label>
       <label class="campo-inline">até <input class="entrada" type="date" value=${venAte} onChange=${(e) => setVenAte(e.target.value)} /></label>
-      <select class="entrada" value=${lanc} onChange=${(e) => setLanc(e.target.value)}>
+      <select class="entrada" aria-label="Situação no sistema financeiro" value=${lanc} onChange=${(e) => setLanc(e.target.value)}>
         <option value="">Lançado e pendente</option><option value="nao">Só pendentes de lançar</option><option value="sim">Só lançados</option>
       </select>
       <${MultiEscolha} todos="Entrega: todas" rotulo="Situação da entrega" valor=${ent} aoMudar=${setEnt}

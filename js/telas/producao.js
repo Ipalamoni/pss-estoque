@@ -111,7 +111,7 @@ function SeletorDia({ dia, setDia }) {
   const h = hojeISO();
   return html`<div class="seletor-dia">
     <button class="btn btn-sec btn-peq" title="Dia anterior" onClick=${() => setDia(somarDias(dia, -1))}>‹</button>
-    <input class="entrada" type="date" value=${dia} onChange=${(e) => e.target.value && setDia(e.target.value)} />
+    <input class="entrada" type="date" aria-label="Dia da programação" value=${dia} onChange=${(e) => e.target.value && setDia(e.target.value)} />
     <button class="btn btn-sec btn-peq" title="Próximo dia" onClick=${() => setDia(somarDias(dia, 1))}>›</button>
     <span class="chips">
       <button class=${'chip' + (dia === somarDias(h, -1) ? ' ativo' : '')} aria-pressed=${!!(dia === somarDias(h, -1))} onClick=${() => setDia(somarDias(h, -1))}>Ontem</button>

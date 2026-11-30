@@ -208,7 +208,7 @@ export function QtdUnidade({ produto, valor, unidade, aoMudar, desabilitado, pla
   return html`<div class="qtd-un">
     <${Numero} valor=${valor} placeholder=${placeholder} desabilitado=${desabilitado} autoFocus=${autoFocus}
       aoMudar=${(v) => aoMudar(v, un)} />
-    <select class="entrada" value=${un} disabled=${desabilitado || uns.length < 2}
+    <select class="entrada" aria-label="Unidade" value=${un} disabled=${desabilitado || uns.length < 2}
       onChange=${(e) => aoMudar(valor, e.target.value)}>
       ${uns.map((u) => html`<option value=${u.un}>${u.un}</option>`)}
     </select>
@@ -505,11 +505,25 @@ export function useHistorico(de) {
 // não desce junto (overscroll-behavior no app.css). A altura se refaz sozinha quando a janela muda de tamanho ou
 // quando o que está acima (cartões, filtros) muda. Pouco espaço (lista mais abaixo na página) = regra do app.css.
 // No celular (cartões) e dentro de janelas (Modal) nada muda.
-export function iniciarAjusteTabelas() {
-  if (window.__ajusteTabelas) return;
-  window.__ajusteTabelas = true;
+// v2.36 · VALOR DOS CARTÕES NUNCA QUEBRA (pedido do dono): fica numa linha só; se não couber, o número diminui
+// até caber (mínimo 12 px). Vale para todos os cartões (.cartao-valor, .kpi b e .valor-cabe).
+const SELETOR_VALOR = '.cartao-valor, .kpi b, .valor-cabe';
+export function iniciarAjustesTela() {
+  if (window.__ajustesTela) return;
+  window.__ajustesTela = true;
   const largo = window.matchMedia('(min-width: 641px)');
   let pedido = 0;
+  let refazerValores = false;
+  const ajustarValores = () => {
+    document.querySelectorAll(SELETOR_VALOR).forEach((el) => {
+      const txt = el.textContent;
+      if (refazerValores || el.dataset.cabe !== txt) { if (el.style.fontSize) el.style.fontSize = ''; el.dataset.cabe = txt; }
+      if (!el.clientWidth || el.scrollWidth <= el.clientWidth + 1) return;
+      const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+      el.style.fontSize = Math.max(12, Math.floor(fs * (el.clientWidth / el.scrollWidth) * 0.97)) + 'px';
+    });
+    refazerValores = false;
+  };
   const ajustar = () => {
     pedido = 0;
     document.querySelectorAll('.tabela-rolagem').forEach((el) => {
@@ -521,10 +535,12 @@ export function iniciarAjusteTabelas() {
       }
       if (el.style.maxHeight !== v) el.style.maxHeight = v;
     });
+    ajustarValores();
   };
   const agendar = () => { if (!pedido) pedido = requestAnimationFrame(ajustar); };
-  window.addEventListener('resize', agendar);
-  new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', () => { refazerValores = true; agendar(); });
+  new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true, characterData: true });
   if ('ResizeObserver' in window) new ResizeObserver(agendar).observe(document.body);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { refazerValores = true; agendar(); });
   agendar();
 }

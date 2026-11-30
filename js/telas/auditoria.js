@@ -13,11 +13,13 @@ export function TelaAuditoria() {
   const [ate, setAte] = useState(hojeISO());
   const [tabela, setTabela] = useState([]);   // vários (vazio = tudo)
   const [regs, setRegs] = useState(null);
+  // DESEMPENHO (v2.36): abre com os 500 mais recentes (é o que a tabela mostra); "Buscar mais" vai até 3.000
+  const [limite, setLimite] = useState(500);
   useEffect(() => {
     setRegs(null);
-    api.listar('auditoria', { desde: new Date(de + 'T00:00:00').toISOString(), ate: new Date(somarDias(ate, 1) + 'T00:00:00').toISOString(), ordem: ['id', 'desc'], limite: 3000 })
+    api.listar('auditoria', { desde: new Date(de + 'T00:00:00').toISOString(), ate: new Date(somarDias(ate, 1) + 'T00:00:00').toISOString(), ordem: ['id', 'desc'], limite })
       .then(setRegs).catch((e) => { avisar(mensagemErro(e), 'erro'); setRegs([]); });
-  }, [de, ate]);
+  }, [de, ate, limite]);
   const lista = useMemo(() => (regs || []).filter((r) => casaVarios(tabela, r.tabela)), [regs, tabela]);
   return html`
     <${Cabecalho} titulo="Auditoria" sub="Registro automático (feito pelo banco) de toda criação e alteração em cadastros, pedidos, programação, usuários e configurações. Não pode ser editado nem apagado." />
@@ -31,6 +33,8 @@ export function TelaAuditoria() {
       <${MultiEscolha} todos="Todos os cadastros" rotulo="Onde" valor=${tabela} aoMudar=${setTabela}
         opcoes=${Object.entries(TABELAS).map(([k, t]) => ({ valor: k, rotulo: t }))} />
     </${Filtros}>
+    ${regs && regs.length >= limite && limite < 3000 && html`<p class="nota">Mostrando os ${limite} registros mais recentes do período.
+      <button type="button" class="btn-link" onClick=${() => setLimite(3000)}>Buscar mais (até 3.000)</button></p>`}
     <p class="nota">As movimentações de estoque não aparecem aqui porque elas mesmas já são um registro permanente (veja “Movimentações”).</p>
     ${regs === null ? html`<${Carregando} />` : html`<${Tabela} id="auditoria.telaauditoria" linhas=${lista} max=${500} colunas=${[
       { chave: 'data_hora', titulo: 'Data/hora', render: (r) => dataHora(r.data_hora) },

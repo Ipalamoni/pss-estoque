@@ -59,7 +59,7 @@ function Abertas() {
   return html`<${AreaProtegida} rotulo="rendimento das bateladas">
     ${atrasadas > 0 && html`<div class="alerta-faixa laranja"><${Icone} nome="relogio" tam=${18} /> ${atrasadas} batelada(s) iniciada(s) há mais de ${tempoTexto(prazo)} ainda sem finalizar.</div>`}
     <div class="filtros fin-barra">
-      <select class="entrada" value=${filtroMac} onChange=${(e) => setFiltroMac(e.target.value)}><option value="">Todas as masseiras</option>${macs.map((m) => html`<option value=${m.id}>${m.nome}</option>`)}</select>
+      <select class="entrada" aria-label="Masseira" value=${filtroMac} onChange=${(e) => setFiltroMac(e.target.value)}><option value="">Todas as masseiras</option>${macs.map((m) => html`<option value=${m.id}>${m.nome}</option>`)}</select>
       <span class="flex1"></span>
       ${podeFin && html`<button class="btn btn-sec" disabled=${ocupado || !sel.size} onClick=${() => finalizar([...sel])}>Finalizar selecionadas (${sel.size})</button>
         <button class="btn btn-pri" disabled=${ocupado || !vis.length} onClick=${() => finalizar(vis.map((b) => b.id))}><${Icone} nome="finalizar" tam=${16} /> Finalizar todas (${vis.length})</button>`}

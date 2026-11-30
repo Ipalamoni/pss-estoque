@@ -93,7 +93,7 @@ export function TelaPedidos() {
     <${Filtros} acoes=${html`<span class="nota">${pl(linhas.length, 'pedido', 'pedidos')}</span>
       <${Exportar} tabela="pedidos.telapedidos" titulo="Pedidos de compra" filtros=${pl(linhas.length, 'pedido', 'pedidos')} arquivo=${`pedidos-${hojeISO()}`} colunas=${colExp} linhas=${linhas}
         abas=${abasPedidos} totais=${['', '', '', '', '', '', 'TOTAL', moeda(total), '', '', '', '']} />`} ativos=${[filtro !== 'pendentes', situacoes.length, de, ate, forn].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Nº do pedido ou fornecedor" />`}>
-      <select class="entrada" value=${filtro} onChange=${(e) => setFiltro(e.target.value)}>
+      <select class="entrada" aria-label="Situação do pedido" value=${filtro} onChange=${(e) => setFiltro(e.target.value)}>
         <option value="pendentes">Pendentes de entrega</option>
         <option value="atrasados">Atrasados</option>
         <option value="semana">Chegam nos próximos 7 dias</option>

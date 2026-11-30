@@ -1,12 +1,14 @@
 // Service worker: deixa o app instalável e abre rápido.
 // A CADA MUDANÇA DE TELA, AUMENTE O NÚMERO DA VERSÃO ABAIXO (ex.: v0.1.1).
-const VERSAO = 'estoque-pss-v2.35.0';
-const ARQUIVOS = ['./', 'index.html', 'versao.js', 'config.js', 'manifest.json', 'css/app.css',
-  'js/app.js', 'js/aviso-producao.js', 'js/preferencias.js', 'js/api.js', 'js/demo.js', 'js/calc.js', 'js/faturamento-calc.js', 'js/util.js', 'js/ui.js', 'js/export.js', 'js/icones.js', 'js/historico.js', 'js/importacao.js', 'js/exportar.js',
-  'js/graficos.js', 'js/frota-csv.js', 'js/frota-dados.js', 'js/producao-util.js', 'js/tema.js', 'js/planilha-worker.js', 'js/marca.js', 'js/resumos.js', 'js/estrutura.js', 'js/entrar-operador.js',
-  'js/telas/auditoria.js', 'js/telas/cadastros-producao.js', 'js/telas/configuracoes.js', 'js/telas/contagem.js', 'js/telas/custos-producao.js', 'js/telas/custos.js', 'js/telas/estoque-local.js', 'js/telas/estoque.js', 'js/telas/fichas.js', 'js/telas/finalizar.js', 'js/telas/historico-producao.js', 'js/telas/financeiro.js', 'js/telas/fornecedores.js', 'js/telas/frota.js', 'js/telas/frota-veiculos.js', 'js/telas/frota-comum.js', 'js/telas/inicio.js', 'js/telas/inventario.js', 'js/telas/locais.js', 'js/telas/maceiras.js', 'js/telas/ordem-pesagem.js', 'js/telas/movimentos.js', 'js/telas/painel-producao.js', 'js/telas/painel.js', 'js/telas/painel-comprador.js', 'js/telas/faturamento.js', 'js/telas/pedidos.js', 'js/telas/pedidos-erp.js', 'js/telas/produtos-comerciais.js', 'js/telas/pesagem-tablet.js', 'js/telas/previsao.js', 'js/telas/producao.js', 'js/telas/produtos.js', 'js/telas/quadro-maceiras.js', 'js/telas/receber.js', 'js/telas/relatorios.js', 'js/telas/requisicoes.js', 'js/telas/saidas.js', 'js/telas/transferencias.js', 'js/telas/usuarios.js',
-  'js/vendor/preact-htm.js', 'js/vendor/supabase.js', 'js/vendor/jspdf.umd.min.js', 'js/vendor/jspdf.plugin.autotable.min.js', 'js/vendor/xlsx.mini.min.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/logo-pss.png', 'icons/logo-palamoni.png', 'icons/logo-palamoni-vertical.png', 'icons/marca-pss.png'];
+const VERSAO = 'estoque-pss-v2.36.0';
+// DESEMPENHO (v2.36): na instalação de cada versão, cada aparelho guarda SÓ O NÚCLEO (o que abre o login e o
+// Início). Antes baixava tudo (~700 KB por versão, inclusive PDF/Excel no tablet do padeiro). As telas e as
+// bibliotecas de PDF/Excel são guardadas quando a pessoa usa, ou adiantadas pelo app no tempo ocioso, e só as
+// telas que ela pode abrir (precarregar, em app.js).
+const ARQUIVOS = ['./', 'index.html', 'versao.js', 'config.js', 'manifest.json', 'css/app.css', 'js/tema.js',
+  'js/app.js', 'js/api.js', 'js/calc.js', 'js/icones.js', 'js/marca.js', 'js/preferencias.js', 'js/producao-util.js', 'js/resumos.js',
+  'js/telas/inicio.js', 'js/ui.js', 'js/util.js', 'js/vendor/preact-htm.js', 'js/vendor/supabase.js',
+  'icons/icon-192.png', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/logo-pss.png', 'icons/logo-palamoni.png', 'icons/logo-palamoni-vertical.png', 'icons/marca-pss.png'];
 // O modo demonstração (banco no navegador, ~16 MB) não fica no cache do app: só baixa se alguém abrir a demonstração.
 const FORA_DO_CACHE = ['/js/vendor/pglite/', '/js/demo/'];
 
@@ -32,5 +34,6 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request).then(guardar).catch(() => caches.match(e.request, { ignoreSearch: true })));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((c) => c || fetch(e.request).then(guardar)));
+  // fora do núcleo: busca na 1ª vez conferindo com o site (no-cache: nunca mistura arquivo de versão velha) e guarda
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((c) => c || fetch(new Request(e.request, { cache: 'no-cache' })).then(guardar)));
 });

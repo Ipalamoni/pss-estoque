@@ -3,7 +3,6 @@
 // MODO 'supabase' = dados reais | MODO 'demo' = demonstração no navegador
 // (o modo é escolhido no arquivo config.js)
 // =====================================================================
-import { apiDemo } from './demo.js';
 
 const CFG = window.CONFIG || {};
 const COLUNAS = { operadores: 'id, nome, ativo, criado_em, areas' };   // a senha do padeiro nunca é lida pela tela
@@ -111,4 +110,5 @@ function criarApiSupabase() {
   };
 }
 
-export const api = CFG.MODO === 'supabase' ? criarApiSupabase() : apiDemo;
+// DESEMPENHO (v2.36): o modo demonstração só é baixado quando está ligado (o site oficial não carrega o demo.js)
+export const api = CFG.MODO === 'supabase' ? criarApiSupabase() : (await import('./demo.js')).apiDemo;

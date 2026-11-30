@@ -1717,7 +1717,7 @@ html[data-tema="escuro"] .tabela.calor tbody tr td.calor-5 { background: #4fbf98
 }
 /* cartões nunca mais largos que a tela (valores grandes, ex.: R$ 129.562,00, no celular) */
 .cartoes > .cartao { min-width: 0; }
-.cartao-valor { overflow-wrap: anywhere; }
+.cartao-valor, .kpi b, .valor-cabe { white-space: nowrap; overflow: hidden; max-width: 100%; }   /* v2.36: nunca quebra; diminui sozinho (ui.js) */
 @media (max-width: 400px) { .cartoes .cartao-valor { font-size: 1.02rem; } }
 table.so-leitor { display: block; left: 0; top: 0; }   /* tabela só para leitor de tela: não alarga a página */
 /* mapa de calor da frota: no celular continua TABELA (desliza para o lado; veículo fixo à esquerda) */
@@ -1955,4 +1955,19 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
 @media (min-width: 641px) {
   .tabela-rolagem { overscroll-behavior: contain; }
   .conteudo-miolo:has(.tabela-rolagem), .conteudo:has(.tabela-rolagem) > .rodape { max-width: none; }
+}
+
+/* =====================================================================
+   VERSÃO 2.36 — REVISÃO GERAL (toque e celular)
+   · Alvos de toque ≥ 44 px (WCAG): "Início" da trilha, seta voltar, botões de ícone (▲ ▼ ⤒), botões pequenos
+     (‹ ›) e links "Ver" ganham uma área de toque invisível de 44 px, sem mudar o desenho.
+   · Faixas de etiquetas (períodos, sinais) nunca alargam a página no celular: rolam dentro delas.
+   ===================================================================== */
+@media (pointer: coarse) {
+  .trilha a, .btn-voltar, .btn-icone, .btn-peq, button.link, .btn-link { position: relative; }
+  .trilha a::after, .btn-voltar::after, .btn-icone::after, .btn-peq::after, button.link::after, .btn-link::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
+@media (max-width: 640px) {
+  .chips, .abas { min-width: 0; max-width: 100%; }
 }
