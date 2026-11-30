@@ -1841,3 +1841,48 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
 .est-tag.emb { background: #7a5b9a; }
 .est-seta { width: 14px; }
 .est-soma { font-size: .88rem; color: var(--texto-2); padding: 4px 6px; }
+
+/* ===== Painel do comprador (v2.32) ===== */
+.pc-nota { margin: 0 0 10px; }
+.pc-sub { display: block; color: var(--texto-2); font-size: .78rem; font-weight: 400; }
+.pc-sinais .cartao-sub { white-space: normal; }
+.pc-chips { margin: 2px 0 8px; }
+.link { border: 0; background: none; padding: 0; font: inherit; color: var(--cor); text-decoration: underline; cursor: pointer; min-height: 24px; }
+.link:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 4px; }
+.pc-farinha { border-top: 4px solid var(--destaque, #fda524); }
+.pc-farinha-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.pc-farinha-topo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1.05rem; }
+.pc-farinha-totais, .pc-cat-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex: 1 1 520px; }
+.pc-farinha-totais > div, .pc-cat-numeros > div { background: var(--fundo); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; text-align: center; min-width: 0; }
+.pc-farinha-totais small, .pc-cat-numeros small { display: block; color: var(--texto-2); font-size: .78rem; }
+.pc-farinha-totais b, .pc-cat-numeros b { display: block; font-size: 1.15rem; color: var(--texto); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-farinha-totais span { display: block; font-size: .78rem; color: var(--texto-2); }
+.pc-dura.vermelho { border-color: var(--vermelho); } .pc-dura.vermelho b { color: var(--vermelho); }
+.pc-dura.laranja { border-color: var(--laranja); } .pc-dura.laranja b { color: var(--laranja); }
+.pc-dura.verde b { color: var(--verde); }
+.pc-farinha-rolagem { box-shadow: none; margin-bottom: 6px; }
+.pc-farinha-tab td { vertical-align: middle; }
+.pc-cat h3 { margin-bottom: 8px; }
+.pc-cat-alerta { margin: 10px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--verde); font-weight: 600; font-size: .9rem; }
+.pc-cat-alerta.tem { color: var(--laranja); }
+.pc-cob { display: inline-flex; align-items: center; gap: 6px; min-width: 150px; }
+.pc-cob-trilho { position: relative; flex: 1; height: 10px; min-width: 90px; background: var(--cinza-f); border-radius: 999px; overflow: visible; }
+.pc-cob-trilho i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.pc-cob-trilho em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texto); opacity: .55; }
+.pc-cob-vermelho { background: var(--vermelho); } .pc-cob-laranja { background: var(--laranja); } .pc-cob-verde { background: var(--verde); } .pc-cob-cinza { background: var(--cinza); }
+.pc-cob-txt { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 44px; text-align: right; }
+.pc-cob-txt.vermelho { color: var(--vermelho); } .pc-cob-txt.laranja { color: var(--laranja); } .pc-cob-txt.verde { color: var(--verde); }
+.pc-sem { color: var(--texto-2); }
+.pc-ped { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.pc-ped small { color: var(--texto-2); white-space: normal; max-width: 300px; }
+.pc-barras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pc-barras li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px); gap: 10px; align-items: center; }
+.pc-barra-nome { min-width: 0; } .pc-barra-nome b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-barra-nome small { color: var(--texto-2); }
+.pc-entrega { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--texto); text-align: left; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .pc-farinha-totais, .pc-cat-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; }
+  .pc-barras li { grid-template-columns: 1fr; gap: 4px; }
+}
+.pc-cat-numeros > div { padding: 8px 4px; }
+.pc-cat-numeros b { font-size: 1rem; }

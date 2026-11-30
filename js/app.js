@@ -45,6 +45,7 @@ const TelaFrotaVeiculos = preguicosa(() => import('./telas/frota-veiculos.js'), 
 const TelaSaidas = preguicosa(() => import('./telas/saidas.js'), 'TelaSaidas');
 const TelaInventario = preguicosa(() => import('./telas/inventario.js'), 'TelaInventario');
 const TelaPedidos = preguicosa(() => import('./telas/pedidos.js'), 'TelaPedidos');
+const TelaPainelComprador = preguicosa(() => import('./telas/painel-comprador.js'), 'TelaPainelComprador');
 const TelaEstoque = preguicosa(() => import('./telas/estoque.js'), 'TelaEstoque');
 const TelaMovimentos = preguicosa(() => import('./telas/movimentos.js'), 'TelaMovimentos');
 const TelaRelatorios = preguicosa(() => import('./telas/relatorios.js'), 'TelaRelatorios');
@@ -108,6 +109,7 @@ const MENU = [
   { id: 'inventario', titulo: 'Inventário', papeis: ['admin', 'almoxarifado', 'recebimento'], tela: TelaInventario },
   { id: 'contagem', titulo: 'Contagem inicial', papeis: ['admin', 'almoxarifado'], tela: TelaContagemInicial },
   { grupo: 'Compras' },
+  { id: 'painel-comprador', titulo: 'Painel do comprador', papeis: ['admin', 'comprador', 'diretoria'], tela: TelaPainelComprador },   // v2.32: mesa de trabalho do comprador
   { id: 'pedidos', titulo: 'Pedidos de compra', papeis: ['admin', 'comprador', 'almoxarifado', 'recebimento', 'diretoria'], tela: TelaPedidos },
   { id: 'estoque', titulo: 'Posição de estoque', papeis: TODOS, tela: TelaEstoque, aoVivo: true },
   { id: 'movimentos', titulo: 'Kardex (movimentações)', papeis: TODOS, tela: TelaMovimentos },
@@ -144,8 +146,8 @@ const TABELAS_AO_VIVO = [...TABELAS_OPERACAO, ...TABELAS_BASE];
 // consumo médio. Vale pelos papéis de quem ENTROU (no "ver como" o administrador continua com tudo).
 // A segurança continua no banco: isto só evita buscar o que a pessoa não vai usar.
 const BLOCOS = {
-  compras: ['pedidos', 'painel', 'relatorios', 'receber', 'financeiro', 'movimentos', 'fornecedores', 'produtos', 'custos'],   // pedidos, itens, recebimentos
-  consumo: ['estoque', 'painel', 'pedidos', 'produtos', 'configuracoes', 'inventario', 'programacao', 'saidas', 'saidas-producao', 'relatorios'],   // consumo médio (a conta mais pesada)
+  compras: ['pedidos', 'painel', 'painel-comprador', 'relatorios', 'receber', 'financeiro', 'movimentos', 'fornecedores', 'produtos', 'custos'],   // pedidos, itens, recebimentos
+  consumo: ['estoque', 'painel', 'painel-comprador', 'pedidos', 'produtos', 'configuracoes', 'inventario', 'programacao', 'saidas', 'saidas-producao', 'relatorios'],   // consumo médio (a conta mais pesada)
   requisicoes: ['requisicoes', 'transferencias', 'estoque-local'],
   frota: ['frota', 'frota-apontar', 'frota-placas'],
 };

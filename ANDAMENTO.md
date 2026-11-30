@@ -17,9 +17,15 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   `liberar_avisos_envio` em `transferencias` (ao virar 'enviada'). Testado no PGlite (4 × OK, idempotente, casos:
   hoje/amanhã, envio, ordem, quantidade, troca de masseira, cancelada, urgente) e no navegador (tablet da masseira
   vazio antes do envio; aviso aparece com "Chegou base da pesagem").
-- Painel do comprador (proposto ao dono em 30/11, aguardando "pode executar"): sinais zerado/abaixo do mínimo ×
-  com/sem pedido, "vai faltar antes de chegar", bloco das farinhas (kg, sacos, dias de cobertura, pedido a caminho),
-  resumo MP × embalagem, lista "Precisa de ação" com sinalizador do pedido, curva A e itens sobrando. Sem mudar o banco.
+- App v2.32.0 PUBLICADO: **Painel do comprador** (Compras › Painel do comprador; admin, comprador, diretoria;
+  `js/telas/painel-comprador.js`). Sinais clicáveis (zerados com/sem pedido, vai faltar antes de chegar, abaixo do
+  mínimo com/sem pedido, pedidos atrasados, entregas em 7 dias); bloco das FARINHAS (grupo "Farinha" ou descrição
+  "Farinha…": kg, sacos, consumo/dia, "dá para X dias", barra de cobertura × prazo do fornecedor, pedido a caminho);
+  resumo matéria-prima × embalagem; lista "Precisa de ação" (do mais urgente; sinalizador do pedido: a tempo / chega
+  tarde e quantos dias sem estoque / atrasado / sem previsão / sem pedido; sugestão na unidade de compra; clique abre
+  o pedido ou um novo); principais (curva A do consumo); próximas entregas; sobrando (>90 dias ou parado 60 dias).
+  Sem mudar o banco. Testado na demonstração (1280 claro, 800 escuro, 390 celular; sem rolagem lateral).
+  Aguardando a avaliação do dono para ajustes.
 
 ## ⚠ RETOMAR AQUI (27/11/2026: o dono saiu para uma reunião)
 - **PENDENTE, PRIMEIRA COISA:** aplicar `banco/atualizar-banco-v2.27.sql` (Produtos comerciais) em produção. O app
