@@ -315,7 +315,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
 ## Pendências que dependem do dono
 - [ ] Cadastrar em Masseiras e operadores › Operadores cada padeiro e cada pessoa da balança (nome, onde trabalha, senha de 6 números digitada pela própria pessoa). Hoje não há nenhum no banco oficial.
-- [x] (30/11) Cadastradas pelo Claude para a demonstração: 5 masseiras (Masseira 1–2 pão de forma, 3 hambúrguer, 4 hot dog, 5 bisnaga) e 5 operadores genéricos (Padeiro 1–3, Pesagem 1–2) com senhas TEMPORÁRIAS (passadas ao dono no chat; trocar pelos nomes reais e redefinir as senhas). Linha de produção ligada às 27 massas.
+- [x] (30/11) Cadastrados pelo Claude para a demonstração: 6 masseiras (Pão de forma 1–2, Hambúrguer 1–2, Hot e bisnaguinha 1–2, com as linhas) e operadores de exemplo (6 padeiros em duplas por par de masseiras; Nayara e Auxiliar de Pesagem na balança) com senhas TEMPORÁRIAS passadas ao dono no chat (redefinir depois). Linha ligada às 27 massas.
 - [ ] Criar o usuário do tablet da BALANÇA (papel só "Pesagem"); o da masseira já existe (papel só "Padeiro").
 - [ ] Cadastrar as fichas por MASSA (nome da produção + nome da base + rendimento em kg) e os Produtos comerciais (marca → massa, peso do pacote).
 - [ ] **Aplicar o banco v2.27** (Produtos comerciais): colar `banco/atualizar-banco-v2.27.sql` no SQL Editor e conferir 6 × OK (ou criar token novo para o Claude aplicar).
