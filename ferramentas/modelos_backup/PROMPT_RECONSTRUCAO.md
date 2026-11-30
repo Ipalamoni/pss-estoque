@@ -47,6 +47,7 @@ O dono **não é técnico** e muitos passos acontecem nas telas dele (GitHub, Su
 | `site/ANDAMENTO.md` | Situação, pendências e histórico recente do projeto |
 | `site/banco/00-instalar-banco-completo.sql` | Cria o banco inteiro do zero (estrutura, segurança, funções) |
 | `site/supabase/functions/admin-usuarios/index.ts` | Função do servidor que cria usuários e redefine senhas |
+| `site/integracao/artas-erp/` | Programa do servidor da empresa que lê os pedidos em aberto no ERP e envia ao Artas (Faturamento) e ao sistema de vendas. Tem o seu próprio `LEIA-ME.md` |
 | `DADOS_PRIVADOS/restaurar-dados.sql` | **Confidencial.** Todos os dados de @@DATA@@ + usuários (sem senhas) |
 | `DADOS_PRIVADOS/usuarios.md` | **Confidencial.** Lista de usuários, nomes e papéis |
 | `CONFERENCIA/` | Impressão digital (SHA-256) de cada arquivo e scripts que provam que ficou idêntico |
@@ -104,7 +105,8 @@ Trocar `kuttfnmjvzgzebjpjvvy` (o projeto antigo) pelo código do projeto novo em
 1. `site/config.js`: `SUPABASE_URL` e `SUPABASE_CHAVE_PUBLICAVEL` (a publishable do passo 3.4). `MODO: 'supabase'`.
 2. `site/index.html`: na linha `Content-Security-Policy`, as DUAS ocorrências (`https://…supabase.co` e
    `wss://…supabase.co`). Se esquecer, o site não consegue falar com o banco.
-Nada mais muda.
+Nada mais muda no site. **Fora do site**, há um 3º lugar com o endereço: o `config.ini` da integração com o
+ERP, no servidor da empresa (`C:\Artas\config.ini`, linhas `supabase_url` e `chave_publicavel`): veja o passo 8C.
 
 ### Passo 7 · Publicar o site (GitHub Pages)
 1. Criar repositório **público** `pss-estoque` (o plano gratuito do GitHub só publica Pages de repositório público;
@@ -137,6 +139,27 @@ Nada mais muda.
 3. Entrar no site e criar as demais pessoas em **Administração › Usuários e acessos › Novo usuário**
    (lista em `DADOS_PRIVADOS/usuarios.md`).
 
+**8C · Religar a integração com o ERP (pedidos em aberto → Faturamento)**
+O programa roda num servidor Windows da empresa (pasta `C:\Artas`, tarefa agendada "Artas", a cada 30 minutos) e
+está em `site/integracao/artas-erp/` (siga o `LEIA-ME.md` de lá). Depois da reconstrução:
+1. O usuário de login `integracao` (papel **só** "Integração") volta nos dados, mas **sem senha**. O administrador
+   define uma senha nova para ele em **Administração › Usuários e acessos › Redefinir senha**.
+2. No servidor, abrir `C:\Artas\config.ini` no Bloco de Notas e colocar essa senha em `senha =`. Se o projeto do
+   Supabase for NOVO, trocar também `supabase_url` e `chave_publicavel` pelos do passo 3.4.
+3. Se a pasta `C:\Artas` também se perdeu: copiar `site/integracao/artas-erp/` para `C:\Artas`, copiar
+   `config.exemplo.ini` como `config.ini` e preencher; rodar `rodar-teste.bat` (só lê), depois `rodar-envio.bat`
+   (tem que terminar com "Enviado ao Artas") e, como administrador do Windows, `instalar-agendamento.bat`.
+   A conexão ODBC do ERP (`ITHALO_PSS_CONSULTOR`) é do servidor; se ela sumiu, quem recria é o técnico do ERP.
+4. O 2º destino (sistema de vendas) só funciona com o `config-vendas.ini` (senha do usuário de integração do
+   vendas, que é OUTRO sistema e outro projeto do Supabase). Sem esse arquivo, só o Artas recebe.
+
+**8D · Tablets da produção (masseiras e balança)**
+Cada tablet entra com um usuário próprio: o da masseira tem o papel **só** "Padeiro" e o da balança **só**
+"Pesagem" (assim abre direto na tela dele, sem menu). Os padeiros e as operadoras da balança continuam com as
+senhas de 6 números (vieram nos dados). No tablet (Samsung Galaxy Tab): instalar o Artas pelo Chrome ("Adicionar à
+tela inicial"), fazer o login, fixar a tela ("Fixar aplicativos" + "Bloquear após desafixar"), desligar a
+atualização automática e o reinício automático do sistema, "Permanecer ativo" ligado e proteção da bateria em 80%.
+
 ### Passo 9 · CONFERÊNCIA (obrigatória)
 1. Arquivos: clonar o repositório publicado e rodar `python3 CONFERENCIA/conferir_arquivos.py <pasta-do-clone>`.
    Esperado: `TODOS OS ARQUIVOS IDÊNTICOS` (ou só `config.js` e `index.html` diferentes, se fez o passo 6).
@@ -144,6 +167,8 @@ Nada mais muda.
 3. Visual: abrir o site e comparar com `ESPECIFICACAO_DO_SISTEMA.md` (menu na mesma ordem, marca Artas Indústria
    grafite no tema claro e branca no escuro, logo PSS ao lado, ícone do app com o "A" de 3 colunas).
 4. Rodapé do menu mostra **versão @@VERSAO@@**. Dados: abrir Estoque, Pedidos e Produção e conferir com o dono.
+5. Integração: em até 30 minutos depois do passo 8C, **Faturamento › Pedidos pendentes** mostra os pedidos do ERP
+   com "ERP atualizado" na hora certa.
 
 ### Passo 10 · Continuar o projeto com o Claude Code (para as próximas melhorias)
 Assim o dono volta a pedir mudanças por conversa, como antes (GUIA_DO_DONO, parte F):
@@ -157,6 +182,8 @@ Assim o dono volta a pedir mudanças por conversa, como antes (GUIA_DO_DONO, par
 
 ## 6. O que NÃO está no pacote (de propósito)
 - Senhas de pessoas, senha do banco, tokens e a chave secreta (`sb_secret_…` / service_role).
+- O `config.ini` e o `config-vendas.ini` da integração (têm senha; ficam só no servidor da empresa).
+- A conexão ODBC do ERP e o próprio ERP (são do servidor da empresa e do fornecedor do ERP).
 - Arquivos que o Supabase guarda fora do banco: nenhum (os anexos ficam dentro do banco e vêm nos dados).
 
 ## 7. Se algo der errado
@@ -164,5 +191,7 @@ Assim o dono volta a pedir mudanças por conversa, como antes (GUIA_DO_DONO, par
 - "Usuário ou senha inválidos" logo após restaurar: faltou o passo 8A.1 para aquele usuário (ou use Redefinir senha).
 - "Só o administrador gerencia usuários": o perfil não tem o papel `admin`.
 - Erro ao criar/redefinir usuário: nome da função `admin-usuarios`, Verify JWT desligado, ORIGENS_PERMITIDAS (passo 5).
+- Pedidos do ERP não chegam: `C:\Artas\artas.log` no servidor (senha errada no `config.ini`, endereço do Supabase antigo ou
+  usuário `integracao` sem o papel "Integração").
 - "PARE: este banco já tem dados" ao restaurar: o banco não é novo. Crie um projeto novo ou peça ajuda técnica.
 - Telas antigas depois de atualizar: fechar e abrir o app (ele guarda os arquivos para abrir rápido).

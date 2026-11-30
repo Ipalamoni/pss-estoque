@@ -141,6 +141,23 @@ Substitua os dois dentro da pasta `site/` antes de enviar.
 
 ---
 
+## Parte E2 · Pedidos do ERP e tablets da produção (20 minutos)
+
+**Pedidos do ERP (para o Faturamento funcionar):** um programa no servidor da empresa (pasta `C:\Artas`) lê os
+pedidos em aberto no ERP a cada 30 minutos e manda para o Artas.
+1. No Artas: **Administração › Usuários e acessos**, usuário `integracao` › **Redefinir senha** › **Gerar senha nova**.
+2. No servidor: abra `C:\Artas\config.ini` no Bloco de Notas e coloque essa senha na linha `senha =`. Se a IA
+   disser que o Supabase é novo, troque também as linhas `supabase_url` e `chave_publicavel` (ela te passa os valores).
+3. Dê dois cliques em `rodar-envio.bat`: tem que terminar com "Enviado ao Artas".
+4. Se a pasta `C:\Artas` também se perdeu, a IA te guia a recriar a partir de `site/integracao/artas-erp/`.
+5. Em até 30 minutos, **Faturamento › Pedidos pendentes** mostra os pedidos.
+
+**Tablets (masseira e balança):** cada tablet entra com o usuário dele (masseira: só "Padeiro"; balança: só
+"Pesagem"). Depois de redefinir a senha desses usuários (passo 3 da Parte E), entre no tablet, instale o Artas pelo
+Chrome, fixe a tela e deixe desligadas a atualização automática e o reinício automático. A IA te guia tela a tela.
+
+---
+
 ## Parte F · Voltar a fazer melhorias com o Claude (opcional, recomendado)
 
 1. Abra https://claude.ai (plano com Claude Code) › https://claude.ai/code › conecte o GitHub quando pedir
