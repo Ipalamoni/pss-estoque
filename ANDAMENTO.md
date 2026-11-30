@@ -74,6 +74,10 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   MPF3 hambúrguer/brioche, MPF4 hot dog, MPF5 pão de leite/caseirinho. ESTOQUE DE TESTE (implantação, 29/11 à noite):
   maior quantidade por receita × 2.000 para cada matéria-prima (farinhas 300 t cada; ≈ R$ 7,3 mi em estoque FICTÍCIO);
   pós no local Pesagem, farinhas/fermento no Depósito produção. Antes de usar de verdade: LIMPEZA dos dados de teste.
+- TESTE 30/11 (banco oficial, desfeito no fim): as 27 massas passaram no fluxo completo (programar → pesar base →
+  enviar → receber → iniciar trocando a farinha → finalizar); baixas certas, nenhuma base sobrando. Demonstração:
+  Kardex, Estoque por local e Posição de estoque se atualizam sozinhos após lançamento. NÃO testado daqui: tempo
+  real entre dois aparelhos (dono testa na demonstração). ⚠ Banco oficial SEM MASSEIRAS e SEM OPERADORES cadastrados.
 - PARA O DONO CONFERIR: glúten sem quantidade na planilha (Hot Dog 275g, Hot Dog 580g, Pão de Leite 400g: ficou de
   fora); "Leite em pó" estava como embalagem 1 un na planilha e entrou como matéria-prima 1 kg na base do pão de leite;
   itens que ficaram na base pela regra (gergelim, dourador, uva passa); os 22 produtos "Apontar ficha técnica".
@@ -311,6 +315,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
 ## Pendências que dependem do dono
 - [ ] Cadastrar em Masseiras e operadores › Operadores cada padeiro e cada pessoa da balança (nome, onde trabalha, senha de 6 números digitada pela própria pessoa). Hoje não há nenhum no banco oficial.
+- [ ] Cadastrar as MASSEIRAS (Masseiras e operadores › Masseiras): o banco oficial não tem nenhuma.
 - [ ] Criar o usuário do tablet da BALANÇA (papel só "Pesagem"); o da masseira já existe (papel só "Padeiro").
 - [ ] Cadastrar as fichas por MASSA (nome da produção + nome da base + rendimento em kg) e os Produtos comerciais (marca → massa, peso do pacote).
 - [ ] **Aplicar o banco v2.27** (Produtos comerciais): colar `banco/atualizar-banco-v2.27.sql` no SQL Editor e conferir 6 × OK (ou criar token novo para o Claude aplicar).
