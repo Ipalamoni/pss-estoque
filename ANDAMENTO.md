@@ -5,6 +5,13 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/11/2026 · BACKUP COMPLETO v2.38.0 entregue (`backup_artas_v2.38.0_2026-11-30.zip`, ~7 MB)
+- Gerado por `ferramentas/gerar_backup.py` com os dados de produção (Management API). Banco completo atualizado até
+  a v2.38 e publicado antes. Restauração TESTADA num PostgreSQL de teste: banco completo + dados, 48 conferências
+  OK, conferência do banco 5 × OK, rodar de novo recusado, usuários restaurados com "trocar senha". Arquivos
+  conferidos por SHA-256 (155, todos idênticos); nenhuma chave secreta. Dono guarda no Drive "Backups sistema estoque".
+- Inclui a programação de TESTE de 29/11 (nº 60, observação "TESTE do Claude") e o usuário `conferencia`.
+
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
 Depende do dono:
 - Tablet da produção: desligar atualização automática (Configurações › Atualização de software; Opções do
@@ -16,7 +23,7 @@ Depende do dono:
   rendimento em pacotes com o engenheiro; embalagens em bobina (compra em kg + fator).
 - Usuário `conferencia` (do Claude): tirar os papéis Integração e Padeiro.
 - Segurança: revogar tokens antigos do Supabase; GitHub com 2º e-mail e verificação em 2 etapas.
-- Backups: guardar no Drive; backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
+- Backups: guardar no Drive o zip v2.38.0 (30/11); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
 - Faturar hoje: redesenhar a coluna "O que falta" (no tablet pede rolagem lateral).
