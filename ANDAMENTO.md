@@ -5,12 +5,18 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
-## ⏳ 30/11/2026 · v2.33 MÓDULO FATURAMENTO (decisões do dono)
+## ✅ 30/11/2026 · BANCOS v2.31 E v2.33 APLICADOS EM PRODUÇÃO (Management API, token dos segredos de rede)
+- `checar_sql.py` OK nos dois. v2.31: 4 × OK. v2.33: 5 × OK. Banco de produção agora na 2.33.0.
+- Conferido: `faturamento_dados()` como admin devolve os pedidos reais, e as 3 telas do Faturamento (código da
+  `main`, v2.34) abriram com eles sem erro (cartões batem: faturam + parciais + não faturam = total de pedidos).
+- Observação para depois: em 1280 px, com os nomes longos reais, a coluna "O que falta" (Faturar hoje) fica
+  estreita no canto direito e a tabela pede rolagem lateral.
+
+## ✅ 30/11/2026 · v2.33 MÓDULO FATURAMENTO (decisões do dono)
 - App v2.33.0 PUBLICADO (menu "Faturamento": admin, diretoria, gestor da produção, engenharia e o perfil
   Faturamento, que agora vê SÓ estas 3 telas). Código: `js/telas/faturamento.js` (telas) + `js/faturamento-calc.js`
   (a conta, sem tela). Dados por UMA função do banco `faturamento_dados()` (o perfil Faturamento não lê as tabelas
-  da produção). **Banco v2.33 PENDENTE APLICAR** (`banco/atualizar-banco-v2.33.sql`; até lá as telas dizem que não
-  conseguiram carregar).
+  da produção). Banco v2.33 APLICADO em 30/11 (`banco/atualizar-banco-v2.33.sql`).
   1. Pedidos pendentes: cards valor a faturar, pedidos (+pacotes), CLIENTES (um cliente pode ter vários pedidos),
      "há 2 dias ou mais"; filtros período, clientes, produtos, "sem faturar há"; abas por pedido / por cliente;
      coluna "Sem faturar" (dias desde a data do pedido); clique abre os itens.
@@ -33,15 +39,14 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   recusados; insert direto recusado), conta (exemplo do dono: São Sebastião marcado não vira Guarani; Guarani
   coberto pelas massas sem marca até onde dá) e navegador (1280 claro, 390 celular perfil Faturamento, 800 escuro).
 
-## ⏳ 30/11/2026 · v2.31 AVISOS SÓ DO DIA E NA ORDEM DA PRODUÇÃO (decisão do dono)
+## ✅ 30/11/2026 · v2.31 AVISOS SÓ DO DIA E NA ORDEM DA PRODUÇÃO (decisão do dono)
 - Regra: aviso de mudança só quando a produção muda NO DECORRER DO DIA (programação de hoje). Mudança para outro
   dia não avisa ninguém. Ordem: primeiro a PESAGEM; a MASSEIRA (próxima célula) só recebe o aviso quando a pesagem
   ENVIA a base daquela produção. Cancelada/trocada de masseira antes do envio: a masseira nem fica sabendo.
 - App v2.31.0 PUBLICADO: telas só mostram avisos de hoje e já liberados (`avisosPendentes`/`avisosGuardados` em
   `js/aviso-producao.js`); quadro das masseiras mostra "N aviso(s) esperando a base sair da pesagem". Funciona com o
   banco antigo (sem a coluna = liberado, comportamento de antes).
-- Banco v2.31 (`banco/atualizar-banco-v2.31.sql`): **PENDENTE APLICAR** (token "claude-artas-2" deu "Invalid access
-  token" em 30/11). Coluna `avisos_producao.liberado_em` (vazio = guardado), `_base_enviada`, gatilho
+- Banco v2.31 (`banco/atualizar-banco-v2.31.sql`): APLICADO em produção em 30/11 (4 × OK). Coluna `avisos_producao.liberado_em` (vazio = guardado), `_base_enviada`, gatilho
   `liberar_avisos_envio` em `transferencias` (ao virar 'enviada'). Testado no PGlite (4 × OK, idempotente, casos:
   hoje/amanhã, envio, ordem, quantidade, troca de masseira, cancelada, urgente) e no navegador (tablet da masseira
   vazio antes do envio; aviso aparece com "Chegou base da pesagem").
