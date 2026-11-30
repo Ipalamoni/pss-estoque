@@ -27,19 +27,34 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e fazer commit junto.
 
-## BACKUP · quando o dono disser "executar backup da versão atual" (ou "faça um backup")
-O backup é SEMPRE COMPLETO: uma pasta zipada com tudo para reconstruir o sistema do zero, idêntico, mesmo que o dono
-perca tudo (conta do Claude, GitHub, Supabase). Ele arrasta a pasta para qualquer IA e ela o guia passo a passo.
+## BACKUP · quando o dono disser "rodar backup do Artas", "backup do sistema Artas", "executar backup da versão atual" ou "faça um backup"
+É SEMPRE o BACKUP DE RESTAURAÇÃO COMPLETO (decisão do dono, 30/11/2026): uma pasta zipada com tudo para recriar o Artas
+DO ZERO, idêntico ao que está no ar (telas, aparência, funções, regras, parâmetros, banco, dados), mesmo que o dono
+perca tudo (conta do Claude, GitHub, Supabase). Ele arrasta a pasta para qualquer IA e ela o guia do início ao fim.
 Conteúdo: código inteiro (`site/`, com CLAUDE.md e ANDAMENTO.md), banco completo, dados do dia + usuários sem senhas
-(`DADOS_PRIVADOS/restaurar-dados.sql`, testado), PROMPT_RECONSTRUCAO.md (para a IA, inclusive como conduzir um dono
-não técnico), GUIA_DO_DONO.md (tela a tela), ESPECIFICACAO_DO_SISTEMA.md e CONFERENCIA/ (SHA-256 + conferência do banco).
+(`DADOS_PRIVADOS/restaurar-dados.sql`), PROMPT_RECONSTRUCAO.md (para a IA, inclusive como conduzir um dono não técnico),
+GUIA_DO_DONO.md (tela a tela), ESPECIFICACAO_DO_SISTEMA.md e CONFERENCIA/ (SHA-256 + conferência do banco).
+0. **PRIMEIRO, VARRER AS NOVIDADES desde o último backup** (o sistema muda o tempo todo; o backup tem que cobrir tudo):
+   achar o último "BACKUP COMPLETO" no ANDAMENTO.md e ver `git log` desde ele. Levantar: telas novas (MENU em `js/app.js`),
+   atualizações do banco (`banco/atualizar-banco-*.sql`: tabelas, funções, regras, parâmetros), funções do servidor
+   (`supabase/functions/`), integrações e programas fora do site (`integracao/`), configurações (`config.js`, CSP do
+   `index.html`, `sw.js`) e tudo que mora FORA do repositório (configurações do Supabase, segredos, servidor da empresa,
+   tablets). Para cada novidade, garantir que o pacote cobre: código em `site/`, banco no banco completo, dados no
+   restaurar-dados, e o que é de fora explicado em `ferramentas/modelos_backup/` (PROMPT, GUIA, LEIA-PRIMEIRO;
+   marcadores @@...@@). Ajustar os modelos, commit + push. Contar ao dono o que entrou de novo no backup.
 1. Conferir que tudo está commitado e publicado (git status limpo, push feito na `main`).
 2. Rodar: `python3 ferramentas/gerar_backup.py --saida <pasta de rascunho>` (lê os dados de produção pela Management
    API com o token dos segredos de rede; sem token, avisar o dono e pedir, ou usar `--sem-dados` só se ele aceitar).
 3. Se o script disser que atualizou `banco/00-instalar-banco-completo.sql`, fazer commit + push e rodar de novo.
-4. Testar a restauração dos dados num PostgreSQL de teste (PGlite com o banco completo) antes de entregar.
+4. TESTAR (obrigatório, com o zip descompactado): `python3 -I CONFERENCIA/conferir_arquivos.py` (todos idênticos);
+   `node ferramentas/testar_restauracao.mjs <pasta>` (RESTAURAÇÃO OK); e a RECONSTRUÇÃO DO ZERO comparada com o site
+   oficial: `node ferramentas/reconstruir_e_comparar.cjs <pasta> <saída> <arquivo-da-senha>` (usuário `conferencia`;
+   a senha fica SÓ no rascunho do Claude; se perdeu, gerar outra pelo banco e guardar só no rascunho, autorizado pelo
+   dono em 30/11/2026). Diferença só de dado lançado depois da exportação (ex.: pedidos do ERP, a cada 30 min) é
+   normal: explicar ao dono ou gerar de novo. Qualquer outra diferença: corrigir antes de entregar.
 5. Entregar o zip ao dono (SendUserFile, display attach) e lembrar de guardar no Drive em "Backups sistema estoque".
-6. Os textos do pacote ficam em `ferramentas/modelos_backup/` (marcadores @@...@@): melhorar lá quando preciso.
+6. Registrar no ANDAMENTO.md "BACKUP COMPLETO vX.Y.Z (data, commit)" com o resultado dos testes: é o ponto de partida
+   da varredura do próximo backup.
 7. Toda atualização nova do banco: arquivo `banco/atualizar-banco-vX.Y.sql` E acrescentar o mesmo conteúdo ao fim de
    `js/demo/banco-demo.sql` (o backup monta o banco completo a partir dos dois). Dados e nomes de pessoas NUNCA vão para
    o repositório (é público): só para dentro do zip.

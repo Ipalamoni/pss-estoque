@@ -14,6 +14,8 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   "trocar senha". RECONSTRUÇÃO DO ZERO só com o zip (site + banco + dados no navegador) × site oficial: 8 telas
   com os mesmos números (Pedidos pendentes, Painel, Produtos, Fichas, Fornecedores, Frota, Estoque, Cadastros) e
   mesma aparência. Nenhuma chave secreta. Dono guarda no Drive "Backups sistema estoque".
+- Commit do código no backup: `d86c4b6` (ponto de partida da varredura do próximo backup). Testes guardados no
+  projeto: `ferramentas/testar_restauracao.mjs` e `ferramentas/reconstruir_e_comparar.cjs` (CLAUDE.md › BACKUP).
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
 
