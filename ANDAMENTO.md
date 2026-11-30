@@ -5,6 +5,18 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/11/2026 · v2.39 PAINEL DO COMPRADOR › FARINHAS (pedido do dono; aguardando validação dele)
+- Só farinhas no bloco: regra = GRUPO "Farinha" do cadastro (descrição só para produto sem grupo). Cadastro (pelo
+  `salvar_produto`, usuário `conferencia`, auditado): "Farinha de soja" e "Fuba italiano" passaram para o grupo
+  "Ingrediente"; Farinha 1–5 ganharam a classificação A–E (integral sem classificação).
+- Saldos de TESTE diferenciados por INVENTÁRIO (Depósito produção, motivo "outros", obs. "TESTE do Claude… pedido do
+  dono"): Farinha 1 350.000 kg, 2 400.000, 3 300.000, 4 220.000, 5 260.000 (integral 70.000).
+- Tela: ordem do maior saldo para o menor; coluna nova "Comparado às outras" com barra VERDE (saldo ÷ maior saldo
+  entre as farinhas) e tracinho tracejado do ESTOQUE MÍNIMO (quando cadastrado; abaixo dele aparece "⚠ abaixo do
+  mínimo"); rótulos nas células (cartões no celular). Nenhuma farinha tem mínimo cadastrado ainda.
+- Observação: a troca de farinha na masseira (`ehFarinha` de `js/telas/maceiras.js`) ainda aceita produto pelo nome
+  ("Farinha de soja" apareceria como opção): alinhar com a regra do grupo se o dono quiser.
+
 ## ✅ 30/11/2026 · BACKUP COMPLETO v2.38.0 entregue (`backup_artas_v2.38.0_2026-11-30.zip`, ~7 MB; versão final da tarde, código `6c79cc3`)
 - Gerado por `ferramentas/gerar_backup.py` com os dados de produção. Modelos do pacote completados
   (`ferramentas/modelos_backup/`): passo 8C (religar a integração do ERP: senha do usuário `integracao`,

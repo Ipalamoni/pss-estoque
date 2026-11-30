@@ -1,6 +1,6 @@
 // Service worker: deixa o app instalável e abre rápido.
 // A CADA MUDANÇA DE TELA, AUMENTE O NÚMERO DA VERSÃO ABAIXO (ex.: v0.1.1).
-const VERSAO = 'estoque-pss-v2.38.0';
+const VERSAO = 'estoque-pss-v2.39.0';
 // DESEMPENHO (v2.36): na instalação de cada versão, cada aparelho guarda SÓ O NÚCLEO (o que abre o login e o
 // Início). Antes baixava tudo (~700 KB por versão, inclusive PDF/Excel no tablet do padeiro). As telas e as
 // bibliotecas de PDF/Excel são guardadas quando a pessoa usa, ou adiantadas pelo app no tempo ocioso, e só as

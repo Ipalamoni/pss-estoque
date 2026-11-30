@@ -1971,3 +1971,12 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
 @media (max-width: 640px) {
   .chips, .abas { min-width: 0; max-width: 100%; }
 }
+
+/* v2.39 · Painel do comprador › Farinhas: barra do saldo comparado às outras (verde, da esquerda para a direita) e
+   tracinho do estoque mínimo. Discreta: trilho claro, barra verde do sistema, sem números por cima. */
+.pc-saldo { display: inline-flex; flex-direction: column; gap: 3px; min-width: 140px; width: 100%; max-width: 260px; }
+.pc-saldo-trilho { position: relative; height: 12px; background: var(--cinza-f); border-radius: 999px; overflow: visible; }
+.pc-saldo-trilho i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--verde); border-radius: 999px; transition: width .3s; }
+.pc-saldo-trilho em { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--texto); opacity: .7; transform: translateX(-1px); }
+.pc-saldo-alerta { color: var(--laranja); font-weight: 600; font-size: .78rem; white-space: nowrap; }
+@media (max-width: 640px) { .pc-saldo { max-width: none; min-width: 120px; } }
