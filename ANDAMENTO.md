@@ -5,6 +5,38 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
+Depende do dono:
+- Tablet da produção: desligar atualização automática (Configurações › Atualização de software; Opções do
+  desenvolvedor › Atualizações automáticas do sistema), reinício automático, Galaxy Store "Nunca", proteger bateria
+  80%, permanecer ativo, fixar o Artas (passo a passo dado no chat em 30/11).
+- Cadastrar os operadores reais (padeiros e balança, senha de 6 números digitada pela pessoa); criar o usuário do
+  tablet da BALANÇA (papel só Pesagem); dar ao engenheiro os papéis engenharia + gestor da produção.
+- Cadastrar fichas por massa (rendimento) e produtos comerciais; preencher tempos e tolerâncias; 2ª etapa do
+  rendimento em pacotes com o engenheiro; embalagens em bobina (compra em kg + fator).
+- Usuário `conferencia` (do Claude): tirar os papéis Integração e Padeiro.
+- Segurança: revogar tokens antigos do Supabase; GitHub com 2º e-mail e verificação em 2 etapas.
+- Backups: guardar no Drive; backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
+- Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
+Propostas esperando OK do dono:
+- Faturar hoje: redesenhar a coluna "O que falta" (no tablet pede rolagem lateral).
+- Artas recarregar sozinho quando o CSS não carregar (tablet). Padeiro criar a própria senha no 1º acesso.
+- Rendimento em pacotes: estimativa da programação em pacotes; campo "peso do pacote" para outras gramaturas.
+- Subtítulo cortado embaixo do nome da masseira (o dono ia conferir na tela).
+- Opcionais: esconder custos também no banco para pesagem/padeiro; levar os testes para o repositório.
+Futuro já decidido: estoque de pão pronto no Faturamento; módulo de embalagem; frota consultando o Firebird.
+
+## ✅ 30/11/2026 · v2.38 DIA QUE PASSOU, PASSOU (decisão do dono)
+- Pesagem e masseiras trabalham SEMPRE no dia de hoje: não pesam nem iniciam batelada em programação de dia que já
+  passou, mesmo sem o engenheiro ter finalizado o dia (vale para todos, inclusive admin). O dia de hoje nunca trava.
+  A pendência de ontem é só do engenheiro ("Finalizar o dia", v2.37, com registro de quem e quando).
+- Batelada que JÁ estava batendo continua podendo ser finalizada; base fora da programação (com motivo) segue igual.
+- Banco v2.38 APLICADO em produção (4 × OK): trava em `registrar_producao` e `iniciar_batelada` (`v_prog.data <
+  _hoje()`). App v2.38.0: tablet da pesagem só "Hoje" e "Amanhã" (saiu "Ontem"); Programação e pesagem num dia que
+  passou = só consulta (sem fila de pesagem nem botão Pesar, com nota).
+- Testado: PGlite (2 × OK; pesar/iniciar ontem recusados, inclusive admin; hoje funciona; batelada batendo de ontem
+  finaliza; depois o dia finaliza) e navegador (fila some e nota aparece ao voltar para ontem; sem erros).
+
 ## ✅ 30/11/2026 · v2.37 FINALIZAR O DIA DA PRODUÇÃO (decisão do dono)
 - Regra do dono: cada dia é uma programação individual. No dia seguinte o engenheiro (admin, engenharia, gestor da
   produção) "finaliza o dia": um OK de ciente de como ficou (ex.: programado 100, feito 90). A pendência some e o
@@ -426,7 +458,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
       for kg, `estimativaPacotes` em `js/telas/producao.js`); campo "peso do pacote da ficha (g)" para converter outras
       gramaturas; pedidos do ERP → bateladas (pacotes ÷ rendimento).
 - [ ] Cadastrar as fichas por MASSA (nome da produção + nome da base + rendimento em kg) e os Produtos comerciais (marca → massa, peso do pacote).
-- [ ] **Aplicar o banco v2.27** (Produtos comerciais): colar `banco/atualizar-banco-v2.27.sql` no SQL Editor e conferir 6 × OK (ou criar token novo para o Claude aplicar).
+- [x] Banco v2.27 (Produtos comerciais) aplicado em 29/11/2026.
 - [ ] Conferir no `artas.log` do servidor se aparecem as linhas "Enviado ao VENDAS".
 - [ ] Tablet da produção: desligar o download automático de atualizações do sistema e terminar os ajustes (permanecer ativo, proteção da bateria, reinício automático, fixar o Artas).
 - [ ] Dar ao engenheiro da produção os papéis "engenharia" + "Gestor da produção".

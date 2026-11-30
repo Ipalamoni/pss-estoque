@@ -28,7 +28,8 @@ export function TelaPesagemTablet() {
   if (!prods) return html`<${Cabecalho} titulo="Pesagem" semVoltar semTrilha /><${Carregando} />`;
   const feitoMap = somaFeito(prods);
   const feito = (pg) => feitoMap.get(pg.id) || 0;
-  const dias = [[somarDias(h, -1), 'Ontem'], [h, 'Hoje'], [somarDias(h, 1), 'Amanhã']];
+  // v2.38: dia que passou, passou: a pesagem trabalha sempre de hoje em diante (o banco também recusa)
+  const dias = [[h, 'Hoje'], [somarDias(h, 1), 'Amanhã']];
 
   return html`<${Cabecalho} titulo="Pesagem" semVoltar semTrilha />
   <div class="pesagem-tablet">

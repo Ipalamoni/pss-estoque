@@ -183,7 +183,8 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
       <${Cartao} titulo="Fora da programação" valor=${rec(fora.reduce((s, p) => s + Number(p.multiplicador), 0))} sub=${pl(fora.length, 'lançamento', 'lançamentos')} />
     </div>
     ${pesagem && html`<${EnviarMisturas} fluxo=${fluxo?.fluxo || []} />`}
-    ${(pesagem || engenharia) && html`<${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${engenharia} pesagem=${pesagem} aoPesar=${setBaixa} />`}
+    ${(pesagem || engenharia) && dia >= hojeISO() && html`<${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${engenharia} pesagem=${pesagem} aoPesar=${setBaixa} />`}
+    ${(pesagem || engenharia) && dia < hojeISO() && html`<p class="nota">Dia que já passou: só consulta. A pesagem e as masseiras não lançam mais neste dia; se faltou produção, aumente a programação de hoje.</p>`}
     ${engenharia && html`<${ProgramarRapido} dia=${dia} aoAlterar=${(f, pa) => setEditar({ data: dia, ficha_id: f || null, produto_comercial_id: pa || null, alterar: true })} />`}
     <div class="titulo-com-acao">
       <h3>Receitas programadas</h3>
@@ -501,7 +502,7 @@ function DetalheProgramacao({ pg, prods, feito, engenharia, pesagem, aoFechar, a
   return html`<${Modal} titulo=${`${f?.codigo} · ${f?.nome} · ${data(pg.data)}`} aoFechar=${aoFechar} largo
     rodape=${html`<span class="espaco"></span>${engenharia && aberta(pg) && html`<button class="btn btn-sec" onClick=${aoEditar}>Editar</button>`}
       ${engenharia && aberta(pg) && (feito > 0 || pg.data < hojeISO()) && html`<button class="btn btn-destaque" onClick=${aoFinalizar}>Finalizar produção</button>`}
-      ${pesagem && aberta(pg) && html`<button class="btn btn-pri" onClick=${aoBaixa}>Pesar</button>`}`}>
+      ${pesagem && aberta(pg) && pg.data >= hojeISO() && html`<button class="btn btn-pri" onClick=${aoBaixa}>Pesar</button>`}`}>
     <div class="info-grade">
       <div><small>Programado</small><b>${rec(Number(pg.quantidade))}</b></div>
       <div><small>Produzido</small><b>${rec(feito)}</b></div>
