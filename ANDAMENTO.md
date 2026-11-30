@@ -5,12 +5,17 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
-## ✅ 30/11/2026 · BACKUP COMPLETO v2.38.0 entregue (`backup_artas_v2.38.0_2026-11-30.zip`, ~7 MB)
-- Gerado por `ferramentas/gerar_backup.py` com os dados de produção (Management API). Banco completo atualizado até
-  a v2.38 e publicado antes. Restauração TESTADA num PostgreSQL de teste: banco completo + dados, 48 conferências
-  OK, conferência do banco 5 × OK, rodar de novo recusado, usuários restaurados com "trocar senha". Arquivos
-  conferidos por SHA-256 (155, todos idênticos); nenhuma chave secreta. Dono guarda no Drive "Backups sistema estoque".
-- Inclui a programação de TESTE de 29/11 (nº 60, observação "TESTE do Claude") e o usuário `conferencia`.
+## ✅ 30/11/2026 · BACKUP COMPLETO v2.38.0 entregue (`backup_artas_v2.38.0_2026-11-30.zip`, ~7 MB, dados das 12h15)
+- Gerado por `ferramentas/gerar_backup.py` com os dados de produção. Modelos do pacote completados
+  (`ferramentas/modelos_backup/`): passo 8C (religar a integração do ERP: senha do usuário `integracao`,
+  `C:\Artas\config.ini`, endereço novo do Supabase) e 8D (tablets), Parte E2 no guia do dono.
+- TESTES: arquivos 155/155 idênticos (SHA-256) e 154/155 iguais ao site no ar (só o ANDAMENTO, mudado depois);
+  restauração num PostgreSQL de teste: 48 conferências OK, banco 5 × OK, rodar de novo recusado, usuários com
+  "trocar senha". RECONSTRUÇÃO DO ZERO só com o zip (site + banco + dados no navegador) × site oficial: 8 telas
+  com os mesmos números (Pedidos pendentes, Painel, Produtos, Fichas, Fornecedores, Frota, Estoque, Cadastros) e
+  mesma aparência. Nenhuma chave secreta. Dono guarda no Drive "Backups sistema estoque".
+- Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
+  prompt traz os valores que o sistema exige.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
 Depende do dono:
