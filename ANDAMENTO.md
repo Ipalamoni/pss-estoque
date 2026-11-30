@@ -5,6 +5,29 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ⏳ 30/11/2026 · v2.33 MÓDULO FATURAMENTO (decisões do dono)
+- App v2.33.0 PUBLICADO (menu "Faturamento": admin, diretoria, gestor da produção, engenharia e o perfil
+  Faturamento, que agora vê SÓ estas 3 telas). Código: `js/telas/faturamento.js` (telas) + `js/faturamento-calc.js`
+  (a conta, sem tela). Dados por UMA função do banco `faturamento_dados()` (o perfil Faturamento não lê as tabelas
+  da produção). **Banco v2.33 PENDENTE APLICAR** (`banco/atualizar-banco-v2.33.sql`; até lá as telas dizem que não
+  conseguiram carregar).
+  1. Pedidos pendentes: cards valor a faturar, pedidos (+pacotes), CLIENTES (um cliente pode ter vários pedidos),
+     "há 2 dias ou mais"; filtros período, clientes, produtos, "sem faturar há"; abas por pedido / por cliente;
+     coluna "Sem faturar" (dias desde a data do pedido); clique abre os itens.
+  2. Faturar hoje: pedidos em aberto × produção programada para HOJE (sempre de hoje para frente: pedido atrasado
+     conta como produção de hoje). Oferta = já produzido + bateladas que faltam × rendimento (PACOTES). Massa com
+     destino = só daquela marca; massa "a definir" cobre qualquer marca dela (a tela explica: "X de massas de …
+     ainda sem marca"). Ordem de chegada = data, depois nº do pedido menor. Pedido só "Fatura hoje" se TODOS os
+     itens completos; senão "Parcial" (e não segura o pão). Abas: por pedido, por massa (pedido × produção, com
+     cada marca) e não parametrizados (produto do ERP sem massa ligada: etiqueta "não parametrizado").
+     Estoque de pão pronto: fica para depois (decisão do dono).
+  3. Simulação: ▲ ▼ ⤒ mudam a ordem e a conta refaz na hora ("nesta ordem faturam N pedidos a mais"); "Salvar
+     ordem" vale para todos (tabela `faturamento_ordens`, histórico + auditoria: "Ordem salva por X em …",
+     "ver alterações"); "Voltar à ordem de chegada"; pedidos novos entram no fim, na ordem de chegada.
+- Testado: PGlite (5 × OK, idempotente; Faturamento/admin leem e salvam; comprador, padeiro, sem perfil e anon
+  recusados; insert direto recusado), conta (exemplo do dono: São Sebastião marcado não vira Guarani; Guarani
+  coberto pelas massas sem marca até onde dá) e navegador (1280 claro, 390 celular perfil Faturamento, 800 escuro).
+
 ## ⏳ 30/11/2026 · v2.31 AVISOS SÓ DO DIA E NA ORDEM DA PRODUÇÃO (decisão do dono)
 - Regra: aviso de mudança só quando a produção muda NO DECORRER DO DIA (programação de hoje). Mudança para outro
   dia não avisa ninguém. Ordem: primeiro a PESAGEM; a MASSEIRA (próxima célula) só recebe o aviso quando a pesagem

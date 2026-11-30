@@ -159,7 +159,7 @@ export const apiDemo = {
     const valores = nomes.map((k) => paramValor(limpar(args[k])));
     try {
       const r = await comoUsuario((tx) => tx.query(f.conjunto ? `select * from public.${nome}(${lista})` : `select public.${nome}(${lista}) as r`, valores));
-      if (!/^(estatisticas|fluxo|previsao|custos|ler_|entrar_|pode)/.test(nome)) avisarMudanca(['*']);
+      if (!/^(estatisticas|fluxo|previsao|custos|ler_|entrar_|pode|faturamento_dados)/.test(nome)) avisarMudanca(['*']);
       if (f.conjunto) return r.rows;
       return f.retorno === 'void' ? null : r.rows[0]?.r ?? null;
     } catch (e) { throw erroAmigavel(e); }

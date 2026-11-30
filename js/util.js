@@ -11,7 +11,7 @@ export const PAPEIS = {
   engenharia: 'Engenharia de produção',
   diretoria: 'Diretoria (consulta)',
   financeiro: 'Financeiro (pedidos e pagamentos)',
-  faturamento: 'Faturamento (previsão de produção)',
+  faturamento: 'Faturamento (pedidos pendentes × produção de hoje)',
   padeiro: 'Padeiro (tablet da Produção Masseiras)',
   gestor_producao: 'Gestor da produção (ordem, masseiras e correções)',
   frota: 'Manutenção de veículos (frota)',
@@ -127,6 +127,8 @@ export const PERMISSOES = {
   produto_comercial: ['admin', 'engenharia'],   // v2.27: cadastrar/editar o de-para pão comercial × nome da produção
   produto_comercial_ver: ['admin', 'engenharia', 'gestor_producao'],   // v2.27: ver a lista e o aviso   // v2.25: só o administrador enquanto o módulo Previsão é construído
   integracao_erp: ['admin', 'integracao'],
+  faturamento: ['admin', 'diretoria', 'gestor_producao', 'engenharia', 'faturamento'],         // v2.33: módulo Faturamento
+  faturamento_ordem: ['admin', 'diretoria', 'gestor_producao', 'engenharia', 'faturamento'],   // v2.33: salvar a ordem da simulação
 };
 // o usuário opera este local? (administrador opera todos)
 // Quem RECEBE no local (aba "A receber" e sininho). Pesagem e masseiras são setores da produção:

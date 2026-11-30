@@ -73,10 +73,14 @@ const TelaHistoricoProducao = preguicosa(() => import('./telas/historico-produca
 const TelaPedidosErp = preguicosa(() => import('./telas/pedidos-erp.js'), 'TelaPedidosErp');
 const TelaProdutosComerciais = preguicosa(() => import('./telas/produtos-comerciais.js'), 'TelaProdutosComerciais');
 const TelaPesagemTablet = preguicosa(() => import('./telas/pesagem-tablet.js'), 'TelaPesagemTablet');
+const TelaFatPendentes = preguicosa(() => import('./telas/faturamento.js'), 'TelaFatPendentes');
+const TelaFatHoje = preguicosa(() => import('./telas/faturamento.js'), 'TelaFatHoje');
+const TelaFatSimulacao = preguicosa(() => import('./telas/faturamento.js'), 'TelaFatSimulacao');
 
 const CFG = window.CONFIG || {};
 const TODOS = Object.keys(PAPEIS).filter((p) => !['financeiro', 'faturamento', 'padeiro', 'frota', 'integracao'].includes(p));   // frota: só o módulo de veículos   // financeiro: só pedidos/pagamentos e previsão; faturamento: só previsão; padeiro: só a produção
 const GESTAO = ['admin', 'diretoria', 'engenharia', 'gestor_producao'];
+const FATURAMENTO = ['admin', 'diretoria', 'gestor_producao', 'engenharia', 'faturamento'];   // o perfil Faturamento só vê estas telas
 // QUIOSQUE (tablet da produção): quem tem SÓ papéis de chão de fábrica (padeiro e/ou pesagem)
 export const ehQuiosque = (papeis) => !!papeis && papeis.length > 0 && papeis.every((p) => ['padeiro', 'pesagem'].includes(p));
 // no quiosque a pessoa só tem a tela de trabalho dela: masseiras (padeiro) e/ou pesagem (balança)
@@ -84,13 +88,17 @@ const TELAS_QUIOSQUE = ['maceiras', 'pesagem'];
 
 // Menu: quem vê cada tela (as gravações são conferidas de novo no banco)
 const MENU = [
-  { id: 'inicio', titulo: 'Início', papeis: [...TODOS, 'financeiro', 'faturamento', 'padeiro'], tela: TelaInicio },
+  { id: 'inicio', titulo: 'Início', papeis: [...TODOS, 'financeiro', 'padeiro'], tela: TelaInicio },
   { grupo: 'Gestão' },
   { id: 'painel-producao', titulo: 'Painel de Produção', papeis: GESTAO, tela: TelaPainelProducao, aoVivo: true },
   { id: 'custos', titulo: 'Central de Custos', papeis: ['admin', 'diretoria'], tela: TelaCustos },
   { id: 'financeiro', titulo: 'Pedidos a pagar', papeis: ['admin', 'financeiro', 'diretoria'], tela: TelaFinanceiro },
-  { id: 'previsao', titulo: 'Programado × produzido', papeis: ['admin', 'engenharia', 'diretoria', 'financeiro', 'faturamento', 'gestor_producao'], tela: TelaPrevisao, aoVivo: true },
+  { id: 'previsao', titulo: 'Programado × produzido', papeis: ['admin', 'engenharia', 'diretoria', 'financeiro', 'gestor_producao'], tela: TelaPrevisao, aoVivo: true },
   { id: 'painel', titulo: 'Painel de Estoque e Compras', papeis: ['admin', 'diretoria', 'comprador', 'almoxarifado', 'engenharia', 'gestor_producao'], tela: TelaPainel },
+  { grupo: 'Faturamento', papeis: FATURAMENTO },   // v2.33: pedidos × produção de hoje
+  { id: 'fat-pendentes', titulo: 'Pedidos pendentes', papeis: FATURAMENTO, tela: TelaFatPendentes },
+  { id: 'fat-hoje', titulo: 'Faturar hoje', papeis: FATURAMENTO, tela: TelaFatHoje },
+  { id: 'fat-simulacao', titulo: 'Simulação do faturamento', papeis: FATURAMENTO, tela: TelaFatSimulacao },
   { grupo: 'Previsão', papeis: ['admin'] },   // módulo em construção: por enquanto só o administrador
   { id: 'pedidos-erp', titulo: 'Pedidos em aberto', papeis: ['admin'], tela: TelaPedidosErp },
   { grupo: 'Produção' },
