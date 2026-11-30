@@ -5,7 +5,7 @@
 //  · Simulação: troca a ordem dos pedidos e vê o que passa a faturar (a ordem salva é de todos, com quem mudou)
 // Os dados vêm de UMA função do banco (faturamento_dados), que confere a permissão.
 // =====================================================================
-import { html, useState, useEffect, useMemo, useApp, Cabecalho, Cartao, Etiqueta, Tabela, Busca, Filtros, MultiEscolha, casaVarios, Carregando, Vazio, Modal, Abas, useAcao } from '../ui.js';
+import { html, useState, useEffect, useRef, useMemo, useApp, Cabecalho, Cartao, Etiqueta, Tabela, Busca, Filtros, MultiEscolha, casaVarios, Carregando, Vazio, Modal, Abas, useAcao } from '../ui.js';
 import { data, dataHora, hojeISO, diasEntre, mensagemErro, pl, num, moeda } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -195,13 +195,8 @@ function Resumo({ r, aoVer, np, aoNP }) {
   </div>`;
 }
 
-function TabelaPedidos({ id, lista, aoClicar, ordenar, mover }) {
-  return html`<${Tabela} id=${id} linhas=${lista} chave="chave" max=${ordenar ? 2000 : 300} aoClicar=${aoClicar} vazio="Nenhum pedido aqui." colunas=${[
-    ordenar && { chave: 'pos', titulo: 'Ordem', valor: (p) => p.pos, render: (p) => html`<span class="fat-ordem" onClick=${(e) => e.stopPropagation()}>
-      <b>${p.pos + 1}º</b>
-      <button type="button" class="btn-icone" aria-label=${`Subir o pedido ${p.numero}`} disabled=${!mover || p.pos === 0} onClick=${() => mover(p.pos, p.pos - 1)}>▲</button>
-      <button type="button" class="btn-icone" aria-label=${`Descer o pedido ${p.numero}`} disabled=${!mover || p.pos === lista.length - 1} onClick=${() => mover(p.pos, p.pos + 1)}>▼</button>
-      <button type="button" class="btn-icone" title="Levar para o 1º lugar" aria-label=${`Levar o pedido ${p.numero} para o 1º lugar`} disabled=${!mover || p.pos === 0} onClick=${() => mover(p.pos, 0)}>⤒</button></span>` },
+function TabelaPedidos({ id, lista, aoClicar }) {
+  return html`<${Tabela} id=${id} linhas=${lista} chave="chave" max=${300} aoClicar=${aoClicar} vazio="Nenhum pedido aqui." colunas=${[
     { chave: 'numero', titulo: 'Pedido', valor: (p) => Number(p.numero) || p.numero, render: (p) => html`<b>${p.numero}</b>` },
     { chave: 'data', titulo: 'Data', render: (p) => data(p.data) },
     { chave: 'dias', titulo: 'Sem faturar', num: true, valor: (p) => diasEntre(p.data, hojeISO()), render: (p) => html`<${Dias} n=${Math.max(0, diasEntre(p.data, hojeISO()))} />` },
@@ -217,7 +212,7 @@ function faltaTexto(p) {
   const np = p.itensCalc.filter((i) => i.situacao === 'nao_param');
   if (!f.length && !np.length) return '–';
   return html`<span class="fat-falta">${f.map((i) => html`<small key=${i.codigo}><b>${pac(i.falta)}</b> de ${pac(i.quantidade)} ${i.nome || i.codigo}</small>`)}
-    ${np.length ? html`<small><${TagNP} /> ${np.map((i) => i.nome || i.codigo).join(', ')}</small>` : ''}</span>`;
+    ${np.length ? html`<small>${p.situacao === 'so_np' ? '' : html`<${TagNP} /> `}${np.map((i) => i.nome || i.codigo).join(', ')}</small>` : ''}</span>`;
 }
 function colunasExp() {
   return [{ titulo: 'Pedido', valor: (p) => p.numero }, { titulo: 'Data', valor: (p) => data(p.data) }, { titulo: 'Cliente', valor: (p) => p.cliente, largura: 30 },
@@ -310,11 +305,121 @@ export function TelaFatSimulacao() {
     <${Resumo} r=${calc.resumo} aoVer=${() => {}} np=${calc.naoParam.length} aoNP=${() => {}} />
     ${dif !== 0 && html`<p class=${'fat-dif ' + (dif > 0 ? 'bom' : 'ruim')}>${dif > 0 ? '▲' : '▼'} Nesta ordem ${dif > 0 ? 'faturam' : 'deixam de faturar'} <b>${pl(Math.abs(dif), 'pedido', 'pedidos')}</b> ${dif > 0 ? 'a mais' : ''} do que na ordem de chegada
       (${moeda(calc.resumo.valorFatura)} × ${moeda(chegada.valorFatura)}).</p>`}
-    <p class="nota">Use ▲ ▼ para mudar a posição (⤒ leva para o 1º lugar). O de cima é atendido primeiro. Pedido parcial não segura o pão: ele passa para os de baixo.</p>
-    <${TabelaPedidos} id="fat.sim" lista=${lista} aoClicar=${setAberto} ordenar mover=${mover} />
+    <p class="nota">${mover ? 'Arraste o pedido pela alça ⠿ (ou clique e arraste o cartão; no celular, segure o cartão um instante e arraste) e solte na posição que quiser. ▲ ▼ também mudam a posição e ⤒ leva para o 1º lugar. ' : ''}O de cima é atendido primeiro. Pedido parcial não segura o pão: ele passa para os de baixo.</p>
+    <${ListaOrdem} lista=${lista} mover=${mover} aoClicar=${setAberto} />
     ${aberto && html`<${ModalPedido} p=${aberto} calc=${aberto} aoFechar=${() => setAberto(null)} />`}
     ${hist && html`<${Modal} titulo="Alterações da ordem" aoFechar=${() => setHist(false)} semProtecao>
       <ul class="lista-alerta">${d.historico.map((h, i) => html`<li key=${i}><b>${h.por || 'Alguém'}</b> salvou a ordem em ${dataHora(h.em)} <small>${pl(h.itens, 'pedido', 'pedidos')} na lista</small></li>`)}</ul>
     </${Modal}>`}`;
 }
 
+
+// ---------------------------------------------------------------------
+// LISTA ARRASTÁVEL (mouse e dedo, com Pointer Events):
+//  · alça ⠿: arrasta na hora (mouse ou dedo)
+//  · cartão: mouse = clicar e arrastar; dedo = SEGURAR um instante e arrastar (senão o dedo não rolaria a tela)
+//  · os outros cartões abrem espaço; perto da borda da tela, a página rola sozinha
+//  · teclado: alça com foco + seta ↑/↓ (e os botões ▲ ▼ ⤒)
+// ---------------------------------------------------------------------
+const SEGURAR_MS = 350;
+function ListaOrdem({ lista, mover, aoClicar }) {
+  const caixa = useRef(null);
+  const st = useRef(null);          // arraste em andamento
+  const [, redesenhar] = useState(0);
+  const tick = () => redesenhar((x) => x + 1);
+
+  useEffect(() => {   // no toque, depois de "segurar", impede a página de rolar enquanto arrasta
+    const el = caixa.current; if (!el) return undefined;
+    const bloquear = (e) => { if (st.current?.ativo) e.preventDefault(); };
+    el.addEventListener('touchmove', bloquear, { passive: false });
+    return () => el.removeEventListener('touchmove', bloquear);
+  }, []);
+  useEffect(() => () => { if (st.current?.timer) clearTimeout(st.current.timer); if (st.current?.rolar) clearInterval(st.current.rolar); }, []);
+
+  const medir = () => [...caixa.current.querySelectorAll('.fat-card')].map((c) => { const r = c.getBoundingClientRect(); return { top: r.top + window.scrollY, h: r.height }; });
+  const ativar = () => {
+    const s = st.current; if (!s || s.ativo) return;
+    s.ativo = true; s.rects = medir(); s.passo = s.rects.length > 1 ? s.rects[1].top - s.rects[0].top - s.rects[0].h : 8;
+    try { navigator.vibrate && navigator.vibrate(30); } catch { /* sem vibração */ }
+    s.rolar = setInterval(() => {   // rola a página quando o dedo/mouse está perto da borda
+      const y = st.current?.y; if (y === undefined) return;
+      const v = y < 70 ? -14 : y > window.innerHeight - 90 ? 14 : 0;
+      if (v) { window.scrollBy(0, v); atualizar(); }
+    }, 30);
+    tick();
+  };
+  const atualizar = () => {
+    const s = st.current; if (!s?.ativo) return;
+    s.dy = s.y + window.scrollY - s.y0page;
+    const r = s.rects[s.de]; const centro = r.top + r.h / 2 + s.dy;
+    let para = 0;
+    s.rects.forEach((x, j) => { if (j !== s.de && x.top + x.h / 2 < centro) para += 1; });
+    s.para = para; tick();
+  };
+  const comecar = (e, i, imediato) => {
+    if (!mover || e.button > 0) return;
+    if (e.target.closest('button') && !e.target.closest('.fat-alca')) return;   // botões ▲ ▼ ⤒ continuam botões
+    st.current = { de: i, para: i, y: e.clientY, x: e.clientX, y0page: e.clientY + window.scrollY, dy: 0, ativo: false, id: e.pointerId, toque: e.pointerType !== 'mouse', moveu: false };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignora */ }
+    if (imediato) { e.preventDefault(); ativar(); }
+    else if (st.current.toque) st.current.timer = setTimeout(ativar, SEGURAR_MS);
+  };
+  const mexer = (e) => {
+    const s = st.current; if (!s || e.pointerId !== s.id) return;
+    const dist = Math.hypot(e.clientX - s.x, (e.clientY + window.scrollY) - s.y0page);
+    if (!s.ativo) {
+      if (s.toque) { if (dist > 10) { clearTimeout(s.timer); st.current = null; } return; }   // o dedo quis rolar a tela
+      if (dist > 6) ativar(); else return;                                                     // mouse: arrastou de verdade
+    }
+    e.preventDefault(); s.moveu = true; s.y = e.clientY; atualizar();
+  };
+  const soltar = (e, cancelou) => {
+    const s = st.current; if (!s || (e && e.pointerId !== s.id)) return;
+    clearTimeout(s.timer); clearInterval(s.rolar);
+    st.current = null;
+    if (s.ativo) {
+      if (!cancelou && s.para !== s.de) mover(s.de, s.para);
+      s.fimArraste = Date.now(); ultimoArraste.current = Date.now(); tick();
+    }
+  };
+  const ultimoArraste = useRef(0);
+  const teclado = (e, i) => {
+    if (!mover) return;
+    if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); mover(i, i - 1); focar(i - 1); }
+    if (e.key === 'ArrowDown' && i < lista.length - 1) { e.preventDefault(); mover(i, i + 1); focar(i + 1); }
+  };
+  const focar = (i) => setTimeout(() => caixa.current?.querySelectorAll('.fat-alca')[i]?.focus(), 30);
+
+  const s = st.current?.ativo ? st.current : null;
+  const deslocar = (j) => {
+    if (!s || j === s.de) return 0;
+    const h = s.rects[s.de].h + s.passo;
+    if (s.de < s.para && j > s.de && j <= s.para) return -h;
+    if (s.para < s.de && j >= s.para && j < s.de) return h;
+    return 0;
+  };
+  if (!lista.length) return html`<${Vazio} texto="Nenhum pedido em aberto." />`;
+  return html`<div class=${'fat-lista' + (s ? ' arrastando' : '')} ref=${caixa} role="list" aria-label="Ordem dos pedidos">
+    ${lista.map((p, i) => {
+      const meu = s && i === s.de;
+      const estilo = meu ? { transform: `translateY(${s.dy}px)` } : s ? { transform: `translateY(${deslocar(i)}px)` } : null;
+      return html`<div key=${p.chave} role="listitem" class=${'fat-card sit-' + p.situacao + (meu ? ' pego' : '')} style=${estilo}
+        onPointerDown=${(e) => comecar(e, i, false)} onPointerMove=${mexer} onPointerUp=${(e) => soltar(e)} onPointerCancel=${(e) => soltar(e, true)}
+        onContextMenu=${(e) => { if (st.current) e.preventDefault(); }}
+        onClick=${(e) => { if (Date.now() - ultimoArraste.current < 300 || e.target.closest('button')) return; aoClicar(p); }}>
+        ${mover && html`<button type="button" class="fat-alca" aria-label=${`Arrastar o pedido ${p.numero} (${i + 1}º). Use as setas para cima e para baixo.`} title="Arraste para mudar a posição"
+          onPointerDown=${(e) => { e.stopPropagation(); comecar(e, i, true); }} onPointerMove=${mexer} onPointerUp=${(e) => soltar(e)} onPointerCancel=${(e) => soltar(e, true)}
+          onKeyDown=${(e) => teclado(e, i)}>⠿</button>`}
+        <b class="fat-pos">${i + 1}º</b>
+        <div class="fat-card-ped"><b>${p.numero}</b><span>${p.cliente}</span></div>
+        <div class="fat-card-data"><small>${data(p.data)}</small><${Dias} n=${Math.max(0, diasEntre(p.data, hojeISO()))} /></div>
+        <div class="fat-card-sit"><${Situacao} p=${p} />${faltaTexto(p) !== '–' ? faltaTexto(p) : ''}</div>
+        <div class="fat-card-num fat-card-pac"><b>${pac(p.pacotes)}</b><small>pacotes</small></div>
+        <div class="fat-card-num fat-card-val"><b>${valor(p)}</b></div>
+        ${mover && html`<span class="fat-ordem">
+          <button type="button" class="btn-icone" aria-label=${`Subir o pedido ${p.numero}`} disabled=${i === 0} onClick=${() => mover(i, i - 1)}>▲</button>
+          <button type="button" class="btn-icone" aria-label=${`Descer o pedido ${p.numero}`} disabled=${i === lista.length - 1} onClick=${() => mover(i, i + 1)}>▼</button>
+          <button type="button" class="btn-icone" title="Levar para o 1º lugar" aria-label=${`Levar o pedido ${p.numero} para o 1º lugar`} disabled=${i === 0} onClick=${() => mover(i, 0)}>⤒</button></span>`}
+      </div>`;
+    })}</div>`;
+}

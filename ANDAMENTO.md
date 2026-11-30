@@ -24,6 +24,11 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   3. Simulação: ▲ ▼ ⤒ mudam a ordem e a conta refaz na hora ("nesta ordem faturam N pedidos a mais"); "Salvar
      ordem" vale para todos (tabela `faturamento_ordens`, histórico + auditoria: "Ordem salva por X em …",
      "ver alterações"); "Voltar à ordem de chegada"; pedidos novos entram no fim, na ordem de chegada.
+- App v2.34.0: na SIMULAÇÃO a lista virou cartões ARRASTÁVEIS (pedido do dono): alça ⠿ arrasta na hora (mouse ou
+  dedo); cartão: mouse = clicar e arrastar, dedo = segurar ~0,35 s e arrastar (passar o dedo rápido só rola a
+  tela); os outros abrem espaço; rola a página perto da borda; teclado: alça + setas ↑/↓; ▲ ▼ ⤒ continuam.
+  `ListaOrdem` em `js/telas/faturamento.js` (Pointer Events). Testado: mouse, alça, teclado, toque segurando e alça
+  no toque (CDP), passada rápida não mexe; celular 390 sem sobreposição.
 - Testado: PGlite (5 × OK, idempotente; Faturamento/admin leem e salvam; comprador, padeiro, sem perfil e anon
   recusados; insert direto recusado), conta (exemplo do dono: São Sebastião marcado não vira Guarani; Guarani
   coberto pelas massas sem marca até onde dá) e navegador (1280 claro, 390 celular perfil Faturamento, 800 escuro).

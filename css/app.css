@@ -1917,3 +1917,31 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
   .fat-massa-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fat-sim-botoes { margin-left: 0; }
 }
+/* simulação: lista arrastável (v2.34) */
+.fat-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.fat-card { display: grid; grid-template-columns: auto 44px minmax(140px, 1.3fr) 110px minmax(180px, 2fr) 80px 110px auto; align-items: center; gap: 10px;
+  background: var(--cartao); border: 1px solid var(--borda); border-left: 5px solid var(--borda); border-radius: 10px; padding: 8px 10px;
+  cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.fat-lista.arrastando .fat-card { cursor: grabbing; }
+.fat-card.pego { transition: none; position: relative; z-index: 5; box-shadow: 0 10px 28px rgba(0,0,0,.22); border-color: var(--cor); }
+.fat-card.sit-fatura, .fat-card.sit-fatura_np { border-left-color: var(--verde); }
+.fat-card.sit-parcial { border-left-color: var(--laranja); }
+.fat-card.sit-nao { border-left-color: var(--vermelho); }
+.fat-alca { width: 44px; height: 44px; border: 1px dashed var(--borda); border-radius: 8px; background: var(--fundo); color: var(--texto-2); font-size: 1.3rem;
+  cursor: grab; touch-action: none; display: inline-flex; align-items: center; justify-content: center; }
+.fat-alca:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.fat-pos { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+.fat-card-ped, .fat-card-data, .fat-card-num, .fat-card-sit { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fat-card-ped span { color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fat-card-data { align-items: flex-start; }
+.fat-card-num { text-align: right; font-variant-numeric: tabular-nums; }
+.fat-card-num small { color: var(--texto-2); }
+.fat-card-sit .etq { align-self: flex-start; }
+@media (max-width: 900px) {
+  .fat-card { grid-template-columns: auto 40px 1fr auto; grid-template-areas: 'alca pos ped num' 'alca pos sit sit' 'alca pos data data' 'alca pos ordem ordem'; row-gap: 6px; }
+  .fat-alca { grid-area: alca; align-self: stretch; height: auto; min-height: 44px; }
+  .fat-pos { grid-area: pos; } .fat-card-ped { grid-area: ped; } .fat-card-sit { grid-area: sit; }
+  .fat-card-data { grid-area: data; flex-direction: row; align-items: center; gap: 8px; }
+  .fat-card-val { grid-area: num; } .fat-card-pac { display: none; }
+  .fat-ordem { grid-area: ordem; justify-self: end; }
+}
