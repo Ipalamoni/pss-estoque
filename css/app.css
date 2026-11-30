@@ -1184,6 +1184,7 @@ html[data-tema="escuro"] {
 .quadro-col header .qc-recado { margin-top: 6px; align-self: flex-start; }
 .qc-aviso { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: .78rem; font-weight: 700; color: #7a4100; background: #fff0dc; border-radius: 999px; padding: 2px 8px; }
 [data-tema="escuro"] .qc-aviso { color: #f7b155; background: #3a2d18; }
+.qc-guardado { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: .78rem; font-weight: 600; color: var(--texto-2); border: 1px dashed var(--borda); border-radius: 999px; padding: 2px 8px; }
 
 /* =====================================================================
    VERSÃO 2.8 — identidade visual ARTAS INDÚSTRIA (símbolo "Silos")

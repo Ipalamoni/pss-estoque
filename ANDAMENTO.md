@@ -5,6 +5,22 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ⏳ 30/11/2026 · v2.31 AVISOS SÓ DO DIA E NA ORDEM DA PRODUÇÃO (decisão do dono)
+- Regra: aviso de mudança só quando a produção muda NO DECORRER DO DIA (programação de hoje). Mudança para outro
+  dia não avisa ninguém. Ordem: primeiro a PESAGEM; a MASSEIRA (próxima célula) só recebe o aviso quando a pesagem
+  ENVIA a base daquela produção. Cancelada/trocada de masseira antes do envio: a masseira nem fica sabendo.
+- App v2.31.0 PUBLICADO: telas só mostram avisos de hoje e já liberados (`avisosPendentes`/`avisosGuardados` em
+  `js/aviso-producao.js`); quadro das masseiras mostra "N aviso(s) esperando a base sair da pesagem". Funciona com o
+  banco antigo (sem a coluna = liberado, comportamento de antes).
+- Banco v2.31 (`banco/atualizar-banco-v2.31.sql`): **PENDENTE APLICAR** (token "claude-artas-2" deu "Invalid access
+  token" em 30/11). Coluna `avisos_producao.liberado_em` (vazio = guardado), `_base_enviada`, gatilho
+  `liberar_avisos_envio` em `transferencias` (ao virar 'enviada'). Testado no PGlite (4 × OK, idempotente, casos:
+  hoje/amanhã, envio, ordem, quantidade, troca de masseira, cancelada, urgente) e no navegador (tablet da masseira
+  vazio antes do envio; aviso aparece com "Chegou base da pesagem").
+- Painel do comprador (proposto ao dono em 30/11, aguardando "pode executar"): sinais zerado/abaixo do mínimo ×
+  com/sem pedido, "vai faltar antes de chegar", bloco das farinhas (kg, sacos, dias de cobertura, pedido a caminho),
+  resumo MP × embalagem, lista "Precisa de ação" com sinalizador do pedido, curva A e itens sobrando. Sem mudar o banco.
+
 ## ⚠ RETOMAR AQUI (27/11/2026: o dono saiu para uma reunião)
 - **PENDENTE, PRIMEIRA COISA:** aplicar `banco/atualizar-banco-v2.27.sql` (Produtos comerciais) em produção. O app
   v2.27.0 JÁ está publicado; até aplicar, só a tela "Produtos comerciais" dá erro ao abrir. Dois caminhos:

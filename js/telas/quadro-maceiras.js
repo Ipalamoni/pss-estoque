@@ -6,6 +6,7 @@ import { html, useState, useApp, Modal, Campo, Numero, Etiqueta, Carregando, use
 import { hora } from '../producao-util.js';
 import { num, hojeISO } from '../util.js';
 import { Icone } from '../icones.js';
+import { avisosPendentes, avisosGuardados } from '../aviso-producao.js';
 import { useFluxo, ETAPAS, useEventos, LinhaTempo } from '../producao-util.js';
 
 export function QuadroMaceiras({ dia, setDia, SeletorDia }) {
@@ -50,8 +51,10 @@ export function QuadroMaceiras({ dia, setDia, SeletorDia }) {
     <div class="quadro">${cols.map((m) => { const itens = daCol(m.id); const tot = itens.reduce((s, p) => s + Number(p.quantidade), 0);
       return html`<section class=${'quadro-col' + (m.id ? '' : ' sem')} key=${m.id ?? 'sem'} ...${alvo(m.id, itens.length)}>
         <header><b class="qc-nome">${m.id ? html`<${Icone} nome="masseira" tam=${20} /> ` : ''}${m.nome}</b><small>${num(tot, 1)} receita(s)${m.capacidade_kg ? ` · ${num(m.capacidade_kg, 0)} kg` : ''}</small>
-          ${m.id && (() => { const pend = (dados.avisos || []).filter((a) => a.maceira_id === m.id && !a.ciente_em);
+          ${m.id && (() => { const pend = avisosPendentes(dados, 'masseira').filter((a) => a.maceira_id === m.id);
+            const guard = avisosGuardados(dados).filter((a) => a.maceira_id === m.id);
             return html`${pend.length > 0 && html`<span class="qc-aviso" title="O tablet ainda não confirmou que viu"><${Icone} nome="aviso" tam=${14} /> ${pend.length} aviso(s) não visto(s) desde ${hora(pend[0].criado_em)}</span>`}
+              ${guard.length > 0 && html`<span class="qc-guardado" title="A masseira recebe o aviso quando a pesagem enviar a base desta produção"><${Icone} nome="relogio" tam=${14} /> ${guard.length} aviso(s) esperando a base sair da pesagem</span>`}
               <button type="button" class="btn btn-sec btn-peq qc-recado" onClick=${() => setRecado(m)}><${Icone} nome="aviso" tam=${14} /> Recado para o padeiro</button>`; })()}
         </header>
         ${itens.map((p, i) => { const f = dados.mapa.ficha.get(p.ficha_id); const fl = fx.get(p.id); const trav = travada(p);

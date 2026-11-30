@@ -7,7 +7,7 @@
 // =====================================================================
 import { html, useEffect, useRef, useApp } from './ui.js';
 import { Icone } from './icones.js';
-import { hojeISO } from './util.js';
+import { hojeISO, diaLocal } from './util.js';
 import { hora } from './producao-util.js';
 
 // o que a pessoa deve fazer (fixo, em preto)
@@ -74,5 +74,12 @@ export function useAlertaSonoro(qtdAvisos) {
   }, [qtdAvisos]);
 }
 
-// avisos ainda não vistos de um setor
-export const avisosPendentes = (dados, setor) => (dados.avisos || []).filter((a) => !a.ciente_em && (a.setor || 'masseira') === setor);
+// v2.31: só vale o aviso da produção DE HOJE (mudança no decorrer do dia). O da masseira fica GUARDADO
+// (liberado_em vazio) até a pesagem enviar a base daquela produção. Banco antigo (sem a coluna) = liberado.
+export const avisoLiberado = (a) => a.liberado_em !== null;
+export const avisoDeHoje = (a) => diaLocal(a.criado_em) === hojeISO();
+// avisos que o setor ainda precisa ver (todos os setores, sem filtro, se setor vier vazio)
+export const avisosPendentes = (dados, setor) => (dados.avisos || []).filter((a) => !a.ciente_em && avisoDeHoje(a) && avisoLiberado(a)
+  && (!setor || (a.setor || 'masseira') === setor));
+// avisos da masseira guardados esperando a base sair da pesagem (só para o PCP acompanhar)
+export const avisosGuardados = (dados) => (dados.avisos || []).filter((a) => !a.ciente_em && avisoDeHoje(a) && !avisoLiberado(a));

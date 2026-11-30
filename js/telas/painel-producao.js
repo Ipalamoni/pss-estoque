@@ -8,6 +8,7 @@ import { Colunas, BarrasH } from '../graficos.js';
 import { useFluxo, ETAPAS, somar, semaforo, tempoTexto, tempoMedio, useRelogio, diaDe, minutos, hora, prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, ESTADO_TEMPO } from '../producao-util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
+import { avisosPendentes } from '../aviso-producao.js';
 
 const DIAS = [{ id: -1, t: 'Ontem' }, { id: 0, t: 'Hoje' }, { id: 1, t: 'Amanhã' }];
 
@@ -47,7 +48,7 @@ export function TelaPainelProducao() {
   const batendoAtrasadas = desloc === 0 ? fluxo.bateladas.filter((b) => b.situacao === 'em_producao'
     && estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, dados.mapa.maceira.get(b.maceira_id))) === 'atraso') : [];
   // avisos de mudança que o tablet ainda não confirmou (por masseira)
-  const naoVistos = desloc === 0 ? [...(dados.avisos || []).filter((a) => !a.ciente_em).reduce((m, a) => { const k = a.setor === 'pesagem' ? 'pesagem' : a.maceira_id; return m.set(k, [...(m.get(k) || []), a]); }, new Map()).entries()] : [];
+  const naoVistos = desloc === 0 ? [...avisosPendentes(dados).reduce((m, a) => { const k = a.setor === 'pesagem' ? 'pesagem' : a.maceira_id; return m.set(k, [...(m.get(k) || []), a]); }, new Map()).entries()] : [];
 
   function alternarTela() { const v = !tela; setTela(v); try { localStorage.setItem('pss-painel-tv', v ? '1' : '0'); } catch { /* ignora */ } }
 
