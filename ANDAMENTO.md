@@ -339,6 +339,12 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - [ ] Cadastrar em Masseiras e operadores › Operadores cada padeiro e cada pessoa da balança (nome, onde trabalha, senha de 6 números digitada pela própria pessoa). Hoje não há nenhum no banco oficial.
 - [x] (30/11) Cadastrados pelo Claude para a demonstração: 6 masseiras (Pão de forma 1–2, Hambúrguer 1–2, Hot e bisnaguinha 1–2, com as linhas) e operadores de exemplo (6 padeiros em duplas por par de masseiras; Nayara e Auxiliar de Pesagem na balança) com senhas TEMPORÁRIAS passadas ao dono no chat (redefinir depois). Linha ligada às 27 massas.
 - [ ] Criar o usuário do tablet da BALANÇA (papel só "Pesagem"); o da masseira já existe (papel só "Padeiro").
+- [ ] **RENDIMENTO EM PACOTES (decisão do dono, 30/11/2026):** o "Rende por receita" das fichas de massa é em PACOTES
+      (unidade comercial: pão de forma 400 g, bisnaguinha 250 g, hot dog na gramatura dele). Na fase de testes fica
+      como está. 2ª ETAPA: conferir marcas com gramatura diferente da mesma massa; o ENGENHEIRO preenche o rendimento
+      por receita. Proposto (aguardando): estimativa da programação = receitas × pacotes (hoje só aparece se a unidade
+      for kg, `estimativaPacotes` em `js/telas/producao.js`); campo "peso do pacote da ficha (g)" para converter outras
+      gramaturas; pedidos do ERP → bateladas (pacotes ÷ rendimento).
 - [ ] Cadastrar as fichas por MASSA (nome da produção + nome da base + rendimento em kg) e os Produtos comerciais (marca → massa, peso do pacote).
 - [ ] **Aplicar o banco v2.27** (Produtos comerciais): colar `banco/atualizar-banco-v2.27.sql` no SQL Editor e conferir 6 × OK (ou criar token novo para o Claude aplicar).
 - [ ] Conferir no `artas.log` do servidor se aparecem as linhas "Enviado ao VENDAS".
