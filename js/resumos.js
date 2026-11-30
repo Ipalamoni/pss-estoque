@@ -2,8 +2,10 @@
 // resumos.js: contas e avisos pequenos usados no Início e nas telas de pedidos/financeiro/produção.
 // Ficam aqui (DESEMPENHO, v2.26.1) para o Início não precisar carregar essas telas inteiras.
 // =====================================================================
-import { html } from './vendor/preact-htm.js';
-import { hojeISO, diasEntre, diaLocal, data, pl } from './util.js';
+import { html, useState, useEffect } from './vendor/preact-htm.js';
+import { hojeISO, diasEntre, diaLocal, data, pl, num } from './util.js';
+import { useApp, Modal, Campo, Carregando, Etiqueta, useAcao } from './ui.js';
+import { Icone } from './icones.js';
 
 export function resumoPedido(pedido, dados) {
   // pelo índice montado na carga (antes varria todos os itens/recebimentos para cada pedido)
@@ -47,9 +49,67 @@ export function linhasFinanceiro(dados) {
   });
 }
 
-export function AvisoFinalizar({ progs, aoAbrir }) {
+// v2.37 · FINALIZAR O DIA (decisão do dono): no dia seguinte o engenheiro dá um OK de que está ciente de como ficou a
+// produção do dia (ex.: programado 100, feito 90). A pendência some e o histórico fica guardado (finalizar_dia no
+// banco). Para recuperar o que faltou, ele aumenta a programação de hoje. Aviso compacto: um por dia em aberto.
+export function AvisoFinalizar({ progs }) {
+  const [abrir, setAbrir] = useState(null);
   const dias = [...new Set(progs.map((p) => p.data))].sort();
-  return html`<div class="aviso-faixa"><span>⚠ Existem <b>${pl(progs.length, 'produção iniciada', 'produções iniciadas')}</b> em dias anteriores pendentes de finalização (${dias.map((d) => data(d).slice(0, 5)).join(', ')}). Confira com a pesagem e finalize.</span>
-    <button class="btn btn-destaque btn-peq" onClick=${() => aoAbrir(dias[0])}>Ver ${data(dias[0]).slice(0, 5)}</button></div>`;
+  return html`<div class="avisos-linha" role="status">${dias.map((d) => {
+    const n = progs.filter((p) => p.data === d).length;
+    return html`<div class="aviso-chip" key=${d}><${Icone} nome="aviso" tam=${18} />
+      <span>Produção de <b>${data(d).slice(0, 5)}</b> para finalizar (${pl(n, 'programação', 'programações')})</span>
+      <button type="button" class="btn btn-destaque btn-peq" onClick=${() => setAbrir(d)}>Finalizar o dia</button></div>`;
+  })}</div>
+  ${abrir && html`<${ModalFinalizarDia} dia=${abrir} aoFechar=${() => setAbrir(null)} />`}`;
+}
+
+const nQtd = (v) => { const x = Number(v) || 0; return num(x, Number.isInteger(x) ? 0 : 1); };
+
+function ModalFinalizarDia({ dia, aoFechar }) {
+  const { api, recarregar, ir } = useApp();
+  const [linhas, setLinhas] = useState(null);
+  const [erro, setErro] = useState(null);
+  const [obs, setObs] = useState('');
+  const [ocupado, executar] = useAcao();
+  useEffect(() => {
+    api.rpc('programacao_dia_resumo', { p_data: dia }).then((r) => setLinhas(r || []))
+      .catch(() => setErro('Não consegui carregar a produção desse dia. Confira a internet e tente de novo.'));
+  }, [dia]);
+  const lista = linhas || [];
+  const prog = lista.reduce((s, l) => s + Number(l.programado), 0);
+  const feito = lista.reduce((s, l) => s + Math.min(Number(l.feito), Number(l.programado)), 0);
+  const batendo = lista.reduce((s, l) => s + Number(l.batendo), 0);
+  const faltou = feito < prog - 0.0005;
+  const dd = data(dia).slice(0, 5);
+  const semana = new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' });
+  async function ok() {
+    const r = await executar(() => api.rpc('finalizar_dia', { p_data: dia, p_obs: obs.trim() || null }),
+      `Produção de ${dd} finalizada. O histórico ficou guardado.`);
+    if (r) { await recarregar(); aoFechar(); }
+  }
+  const pode = linhas && lista.length > 0 && batendo === 0 && !ocupado;
+  return html`<${Modal} titulo=${`Finalizar o dia ${dd} (${semana})`} aoFechar=${aoFechar}
+    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button>
+      <button class="btn btn-pri" disabled=${!pode} onClick=${ok}>${ocupado ? 'Finalizando…' : `Finalizar o dia ${dd}`}</button>`}>
+    ${erro ? html`<p class="alerta">${erro}</p>` : !linhas ? html`<${Carregando} />` : !lista.length ? html`<p class="nota">Não há programação aberta nesse dia.</p>` : html`
+      <p class="nota">Confira como ficou a produção. Ao finalizar, a pendência some e o histórico fica guardado: o que estava programado, o que foi feito e quem finalizou.</p>
+      <div class="tabela-rolagem"><table class="tabela">
+        <thead><tr><th scope="col">Massa</th><th scope="col" class="n">Programado</th><th scope="col" class="n">Feito</th><th scope="col">Situação</th></tr></thead>
+        <tbody>${lista.map((l) => { const falta = Number(l.programado) - Number(l.feito);
+          return html`<tr key=${l.id}><td data-rotulo="Massa"><span class="td-v">${l.ficha}</span></td>
+            <td class="n" data-rotulo="Programado"><span class="td-v">${nQtd(l.programado)}</span></td>
+            <td class="n" data-rotulo="Feito"><span class="td-v">${nQtd(l.feito)}</span></td>
+            <td data-rotulo="Situação"><span class="td-v">${Number(l.batendo) > 0 ? html`<${Etiqueta} cor="laranja">batendo</${Etiqueta}>`
+              : falta > 0.0005 ? html`<${Etiqueta} cor="laranja">faltaram ${nQtd(falta)}</${Etiqueta}>` : html`<${Etiqueta} cor="verde">completo</${Etiqueta}>`}</span></td></tr>`; })}</tbody>
+        <tfoot><tr><td><b>Total do dia</b></td><td class="n" data-rotulo="Programado"><b>${nQtd(prog)}</b></td><td class="n" data-rotulo="Feito"><b>${nQtd(feito)}</b></td>
+          <td data-rotulo="Cumprido"><b>${prog > 0 ? `${num(Math.round((feito / prog) * 100), 0)}%` : ''}</b></td></tr></tfoot>
+      </table></div>
+      ${batendo > 0 && html`<div class="alerta">Ainda ${batendo === 1 ? 'há 1 batelada' : `há ${batendo} bateladas`} desse dia batendo. Finalize antes de fechar o dia.
+        <button type="button" class="btn btn-sec btn-peq" onClick=${() => { aoFechar(); ir('finalizar'); }}>Ir para Finalizar bateladas</button></div>`}
+      ${faltou && batendo === 0 && html`<p class="nota">Se for fazer o que faltou, depois de finalizar aumente a programação de hoje.</p>`}
+      <${Campo} rotulo="Observação (opcional)"><input class="entrada" maxlength="500" value=${obs} onInput=${(e) => setObs(e.target.value)}
+        placeholder="ex.: atraso na masseira 2" /></${Campo}>`}
+  </${Modal}>`;
 }
 

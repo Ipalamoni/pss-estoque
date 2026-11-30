@@ -129,7 +129,7 @@ function InicioOperacao() {
 
   return html`
     <${Cabecalho} titulo=${`${saudacao}, ${usuario.nome.split(' ')[0]}!`} sub=${`O que você precisa fazer agora? · atualizado às ${hora}`} />
-    ${podeFazer('programacao') && pendFinal.length > 0 && html`<${AvisoFinalizar} progs=${pendFinal} aoAbrir=${() => ir('programacao')} />`}
+    ${podeFazer('programacao') && pendFinal.length > 0 && html`<${AvisoFinalizar} progs=${pendFinal} />`}
     ${agora.length > 0 && html`<section class="agora" aria-label="Para fazer agora">
       <h2 class="titulo-bloco">Para fazer agora</h2>
       <div class="agora-lista">${agora.map((a) => html`<button class="tarefa" onClick=${a.f}>

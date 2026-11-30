@@ -5,6 +5,19 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/11/2026 · v2.37 FINALIZAR O DIA DA PRODUÇÃO (decisão do dono)
+- Regra do dono: cada dia é uma programação individual. No dia seguinte o engenheiro (admin, engenharia, gestor da
+  produção) "finaliza o dia": um OK de ciente de como ficou (ex.: programado 100, feito 90). A pendência some e o
+  histórico fica (as quantidades programadas NÃO mudam). Para recuperar o que faltou, AUMENTA a programação de hoje.
+- Banco v2.37 APLICADO em produção (4 × OK): `programacao_dia_resumo(data)` e `finalizar_dia(data, obs)` (só dia que
+  já passou; batelada batendo impede; observação opcional; grava "Dia finalizado: feitas X de Y receitas"; auditoria).
+- App v2.37.0: `AvisoFinalizar` (js/resumos.js) virou aviso compacto "Produção de DD/MM para finalizar (N
+  programações) [Finalizar o dia]" no Início e na Programação e pesagem; janela com massa × programado × feito ×
+  situação, total e % cumprido, observação opcional. Finalizar uma programação por vez continua existindo.
+- Testado: PGlite (2 × OK idempotente; 90 de 100; cancelada intocada; hoje, batelada batendo, repetir, pesar em dia
+  finalizado recusados; anon, sem perfil, padeiro, comprador e update direto recusados; auditoria com quem) e
+  navegador (1280 claro, 390 escuro: aviso, janela, finalizar, aviso some).
+
 ## ✅ 30/11/2026 · v2.36 REVISÃO GERAL (UX/UI, acessibilidade e desempenho; pedido do dono)
 - Usuário de conferência do Claude: login `conferencia` (criado pelo dono, todos os perfis menos admin; senha
   trocada pelo banco e guardada só no ambiente do Claude, nunca no repositório). Testes no site oficial e com o

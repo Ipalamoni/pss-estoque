@@ -172,7 +172,7 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
 
   return html`
     <${SeletorDia} dia=${dia} setDia=${setDia} />
-    ${atraso.length > 0 && html`<${AvisoFinalizar} progs=${atraso} aoAbrir=${setDia} />`}
+    ${atraso.length > 0 && html`<${AvisoFinalizar} progs=${atraso} />`}
     ${semDestino.length > 0 && html`<div class="avisos-linha" role="status"><div class="aviso-chip">
       <${Icone} nome="produtos-comerciais" tam=${18} /><span>${pl(semDestino.length, 'lançamento sem marca definida', 'lançamentos sem marca definida')} (${rec(semDestino.reduce((s, p) => s + Number(p.quantidade), 0))})</span>
       <button type="button" class="btn btn-destaque btn-peq" onClick=${() => setDestino(semDestino[0])}>Definir</button></div></div>`}
