@@ -13,9 +13,10 @@ const HORIZONTE_BARRA = 45;     // a barra de cobertura vai de 0 a 45 dias
 const SOBRANDO_DIAS = 90;       // mais de 90 dias de estoque = dinheiro parado
 const PARADO_DIAS = 60;         // sem saída há mais de 60 dias
 
-// FARINHA: vale o GRUPO do cadastro ("Farinha"); a descrição ("Farinha…") só conta para produto sem grupo.
-// (v2.39: farinha de soja e fubá saíram do grupo Farinha e não entram mais neste bloco)
-export const ehFarinha = (p) => p.categoria === 'materia_prima' && (p.grupo ? /farinha/i.test(p.grupo) : /^farinha/i.test(p.descricao || ''));
+// FARINHA: vale o GRUPO do cadastro, exatamente "Farinha" (as farinhas da masseira, Farinha 1 a 5); a descrição
+// ("Farinha…") só conta para produto sem grupo. Decisão do dono (30/11): soja e fubá foram para "Ingrediente" e a
+// integral para o grupo "Farinha integral" (continua farinha no resto do sistema, só não entra neste bloco).
+export const ehFarinha = (p) => p.categoria === 'materia_prima' && (p.grupo ? p.grupo.trim().toLowerCase() === 'farinha' : /^farinha/i.test(p.descricao || ''));
 
 // situação do pedido em relação ao estoque
 const PEDIDO = {
@@ -255,19 +256,23 @@ function BlocoFarinha({ f, vv, ir }) {
       </div>
     </div>
     <div class="tabela-rolagem pc-farinha-rolagem"><table class="tabela pc-farinha-tab">
-      <thead><tr><th>Farinha</th><th>Classif.</th><th class="n">Saldo</th><th>Comparado às outras</th><th class="n">Consumo/dia</th><th>Dura</th><th class="n">Prazo</th><th>Pedido</th></tr></thead>
+      <thead><tr><th>Farinha</th><th>Classif.</th><th class="n">Saldo</th><th class="pc-th-2l">Comparado às outras</th><th class="pc-th-2l">% do total</th><th class="n pc-th-2l">Consumo/dia</th><th>Dura</th><th class="n">Prazo</th><th>Pedido</th></tr></thead>
       <tbody>${f.itens.map((p) => html`<tr key=${p.id} class="clicavel" tabindex="0" onClick=${() => (p.prox ? ir('pedidos', { abrir: p.prox.pedido.id }) : ir('estoque', { categoria: 'materia_prima' }))}
           onKeyDown=${(e) => { if (e.key === 'Enter') e.currentTarget.click(); }}>
         <td data-rotulo="Farinha"><b>${p.descricao}</b>${p.marca ? html`<small class="pc-sub">${p.marca}</small>` : ''}</td>
         <td data-rotulo="Classificação">${p.classificacao ? html`<${Etiqueta} cor="azul">${p.classificacao}</${Etiqueta}>` : '–'}</td>
         <td class="n" data-rotulo="Saldo">${qtdDupla(p, p.saldo)}</td>
         <td data-rotulo="Comparado às outras"><${BarraSaldo} p=${p} maior=${f.maior} /></td>
+        <td data-rotulo="% do total"><${BarraTotal} valor=${p.saldo} total=${f.saldo} /></td>
         <td class="n" data-rotulo="Consumo/dia">${p.media_dia > 0 ? qu(p.media_dia, p.unidade_estoque, 0) : '–'}</td>
         <td data-rotulo="Dura"><${BarraCobertura} p=${p} /></td>
         <td class="n" data-rotulo="Prazo">${pl(Math.round(p.prazo), 'dia', 'dias')}</td>
         <td data-rotulo="Pedido"><${SinalPedido} p=${p} /></td>
-      </tr>`)}</tbody></table></div>
-    <p class="nota">${vv ? `Valor em estoque: ${moeda(f.itens.reduce((s, p) => s + p.valor, 0))}. ` : ''}"Comparado às outras": a barra verde mostra o saldo de cada farinha em relação à que tem mais; o tracinho marca o estoque mínimo (quando cadastrado no produto). "Dura": vermelha = dura menos que o prazo do fornecedor; laranja = até uma semana a mais; verde = folga.</p>
+      </tr>`)}</tbody>
+      <tfoot><tr><td><b>Total</b></td><td></td><td class="n" data-rotulo="Saldo"><b>${qu(f.saldo, 'kg', 0)}</b></td><td></td>
+        <td data-rotulo="% do total"><${BarraTotal} valor=${f.saldo} total=${f.saldo} /></td>
+        <td class="n" data-rotulo="Consumo/dia"><b>${f.media > 0 ? qu(f.media, 'kg', 0) : '–'}</b></td><td></td><td></td><td></td></tr></tfoot></table></div>
+    <p class="nota">${vv ? `Valor em estoque: ${moeda(f.itens.reduce((s, p) => s + p.valor, 0))}. ` : ''}Barra verde ("Comparado às outras"): o saldo de cada farinha em relação à que tem mais; o tracinho marca o estoque mínimo (quando cadastrado no produto). Barra azul ("% do total"): quanto cada farinha é do total de farinhas. "Dura": vermelha = dura menos que o prazo do fornecedor; laranja = até uma semana a mais; verde = folga.</p>
   </section>`;
 }
 
@@ -283,6 +288,15 @@ function BarraSaldo({ p, maior }) {
   return html`<span class="pc-saldo" title=${dica} role="img" aria-label=${`Saldo: ${dica}`}>
     <span class="pc-saldo-trilho"><i style=${{ width: `${larg}%` }}></i>${posMin !== null && html`<em style=${{ left: `${posMin}%` }} aria-hidden="true"></em>`}</span>
     ${abaixo && html`<small class="pc-saldo-alerta">⚠ abaixo do mínimo</small>`}</span>`;
+}
+
+// v2.39.1 (pedido do dono): barra AZUL = quanto esta farinha é do total das farinhas (com o % escrito ao lado)
+function BarraTotal({ valor, total }) {
+  if (!(total > 0)) return html`<small class="pc-sem">–</small>`;
+  const pct = Math.max(0, Math.min(100, (valor / total) * 100));
+  const txt = `${num(pct, pct > 0 && pct < 10 ? 1 : 0)}%`;
+  return html`<span class="pc-pct" title=${`${txt} do total de farinhas`}>
+    <span class="pc-saldo-trilho pc-pct-trilho" aria-hidden="true"><i style=${{ width: `${pct}%` }}></i></span><b>${txt}</b></span>`;
 }
 
 // barra "dura X dias" com o prazo do fornecedor marcado (risco visível sem depender só da cor: texto + ícone)

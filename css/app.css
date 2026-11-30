@@ -1974,9 +1974,15 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
 
 /* v2.39 · Painel do comprador › Farinhas: barra do saldo comparado às outras (verde, da esquerda para a direita) e
    tracinho do estoque mínimo. Discreta: trilho claro, barra verde do sistema, sem números por cima. */
-.pc-saldo { display: inline-flex; flex-direction: column; gap: 3px; min-width: 140px; width: 100%; max-width: 260px; }
-.pc-saldo-trilho { position: relative; height: 12px; background: var(--cinza-f); border-radius: 999px; overflow: visible; }
+.pc-saldo { display: inline-flex; flex-direction: column; gap: 3px; min-width: 90px; width: 100%; max-width: 110px; }
+.pc-saldo-trilho { position: relative; height: 10px; background: var(--cinza-f); border-radius: 999px; overflow: visible; }
 .pc-saldo-trilho i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--verde); border-radius: 999px; transition: width .3s; }
 .pc-saldo-trilho em { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--texto); opacity: .7; transform: translateX(-1px); }
 .pc-saldo-alerta { color: var(--laranja); font-weight: 600; font-size: .78rem; white-space: nowrap; }
-@media (max-width: 640px) { .pc-saldo { max-width: none; min-width: 120px; } }
+.pc-pct { display: inline-flex; align-items: center; gap: 6px; min-width: 110px; }
+.pc-pct-trilho { flex: 1; min-width: 60px; max-width: 90px; }
+.pc-farinha-tab th.pc-th-2l { white-space: normal; min-width: 0; width: 1%; line-height: 1.2; }
+.pc-farinha-tab tfoot td, .tabela.pc-farinha-tab tfoot td:first-child { background: var(--cabecalho-tabela); }
+.pc-pct-trilho i { background: var(--azul); }
+.pc-pct b { font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; font-size: .9rem; color: var(--texto); }
+@media (max-width: 640px) { .pc-saldo { max-width: 160px; min-width: 110px; } .pc-pct-trilho { max-width: 120px; } }

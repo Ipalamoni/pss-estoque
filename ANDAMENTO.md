@@ -5,6 +5,12 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/11/2026 · v2.39.1 FARINHAS: TOTAL E 2 BARRAS (pedido do dono; aguardando validação dele)
+- Bloco Farinhas = grupo EXATAMENTE "Farinha" (Farinha 1–5). A integral foi para o grupo "Farinha integral" (pelo
+  `salvar_produto`, usuário `conferencia`): continua farinha no sistema, só não entra no bloco.
+- Linha TOTAL (saldo e consumo/dia). Duas barras menores: VERDE "Comparado às outras" (com o tracinho do mínimo) e AZUL
+  "% do total" (com o % escrito). Títulos dessas colunas em 2 linhas para a tabela caber em 1280 px.
+
 ## ✅ 30/11/2026 · v2.39 PAINEL DO COMPRADOR › FARINHAS (pedido do dono; aguardando validação dele)
 - Só farinhas no bloco: regra = GRUPO "Farinha" do cadastro (descrição só para produto sem grupo). Cadastro (pelo
   `salvar_produto`, usuário `conferencia`, auditado): "Farinha de soja" e "Fuba italiano" passaram para o grupo
