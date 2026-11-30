@@ -381,7 +381,7 @@ function TopoQuiosque({ atual, real, visao, telas, ativa, sair, voltarAoMeu }) {
       <span class="marca"><img src="icons/logo-pss.png" alt="Pães São Sebastião" /><span class="marca-sep" aria-hidden="true"></span><${MarcaArtas} classe="marca-sistema" /></span>
       ${telas.length > 1 && html`<nav class="quiosque-telas" aria-label="Telas">${telas.map((t) => html`<a href=${'#' + t.id} class=${'btn ' + (t.id === ativa ? 'btn-pri' : 'btn-sec')} aria-current=${t.id === ativa ? 'page' : null}>${t.titulo}</a>`)}</nav>`}
       <div class="topo-usuario">
-        <span class="so-tela"><strong>${atual.nome}</strong><small>${atual.funcao || 'Tablet da produção'}</small></span>
+        <span class="so-tela"><strong>${atual.nome}</strong><small>${atual.funcao || 'Tablet da produção'} · versão ${window.VERSAO_APP || ''}</small></span>
         <${BotaoTema} />
         ${visao ? html`<button class="btn btn-sec btn-peq" onClick=${voltarAoMeu}>Voltar ao meu acesso</button>`
           : html`<button class="btn-icone" title="Sair do tablet (pede a senha do usuário do tablet)" aria-label="Sair do tablet" onClick=${() => setSairAberto(true)}><${Icone} nome="sair" /></button>`}
@@ -594,13 +594,18 @@ function App() {
   // tela fixada o tablet reabria o Artas, recarregando à toa). No quiosque (só padeiro/pesagem) guardamos um "degrau"
   // a mais no histórico: o Voltar volta para ele e nada acontece. Dentro do app o Voltar segue normal.
   const ehTablet = ehQuiosque(usuario?.papeis);
+  // O Chrome do Android IGNORA no Voltar o degrau criado sem toque da pessoa; por isso ele é refeito no 1º toque na tela
+  // (toque: 1 = criado com toque, que o Chrome respeita).
   useEffect(() => {
     if (!ehTablet) return undefined;
-    const guardar = () => { try { history.pushState({ artasTrava: 1 }, '', location.href); } catch { /* ignora */ } };
-    if (!history.state?.artasTrava) guardar();
-    const aoVoltar = (e) => { if (!e.state?.artasTrava) guardar(); };
+    const guardar = (toque) => { try { history.pushState({ artasTrava: 1, toque }, '', location.href); } catch { /* ignora */ } };
+    if (!history.state?.artasTrava) guardar(0);
+    const aoTocar = () => { if (!history.state?.toque) guardar(1); };
+    const aoVoltar = (e) => { if (!e.state?.artasTrava) guardar(0); };
     window.addEventListener('popstate', aoVoltar);
-    return () => window.removeEventListener('popstate', aoVoltar);
+    document.addEventListener('pointerdown', aoTocar, true);
+    document.addEventListener('keydown', aoTocar, true);
+    return () => { window.removeEventListener('popstate', aoVoltar); document.removeEventListener('pointerdown', aoTocar, true); document.removeEventListener('keydown', aoTocar, true); };
   }, [ehTablet]);
   useEffect(() => {
     const marcar = () => { ultimoToque.current = Date.now(); };

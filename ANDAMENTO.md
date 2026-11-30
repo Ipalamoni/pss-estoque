@@ -10,6 +10,9 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   preso na abertura, piscando a mensagem de desafixar. Agora, para o usuário do tablet (só padeiro/pesagem), o app
   guarda um "degrau" extra no histórico (`artasTrava`, js/app.js): o Voltar não faz nada. Testado: 4× Voltar na tela
   das masseiras e ela continua aberta. Demais usuários: Voltar normal.
+- v2.39.3: o dono ainda viu piscar (provável versão antiga no tablet e/ou o Chrome do Android ignorando degrau criado
+  sem toque). O degrau agora também é criado no 1º toque na tela (`toque: 1`), e o topo do tablet mostra a VERSÃO
+  ("Tablet da produção · versão X") para conferir se atualizou.
 
 ## ✅ 30/11/2026 · v2.39.1 FARINHAS: TOTAL E 2 BARRAS (pedido do dono; aguardando validação dele)
 - Bloco Farinhas = grupo EXATAMENTE "Farinha" (Farinha 1–5). A integral foi para o grupo "Farinha integral" (pelo
