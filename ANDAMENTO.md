@@ -5,6 +5,13 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 02/12/2026 · DOCUMENTAÇÃO: VISÃO GERAL NO CLAUDE.md + CHANGELOG.md (pedido do dono)
+- CLAUDE.md: as regras permanentes ficaram iguais; acrescentada a "VISÃO GERAL DO SISTEMA" (objetivo, tecnologias,
+  pastas, papéis, telas, modelo de dados com as 48 tabelas, regras de negócio, parâmetros, decisões técnicas,
+  pendências), levantada do código e do banco de produção.
+- CHANGELOG.md (novo): histórico do mais recente ao mais antigo (git desde 24/11; antes, `versao_banco`, `banco/`,
+  marcas de versão do CSS e CONTEXTO_PROJETO). Manter o CHANGELOG atualizado a cada entrega, junto com o ANDAMENTO.
+
 ## ✅ 02/12/2026 · LIMPEZA: VOLTOU AO PONTO DE PARTIDA DAS DEMONSTRAÇÕES (OK do dono)
 - Ponto de partida = carga de 29/11 (46 implantações) + ajuste das farinhas de 30/11 (inventário): guardado no banco
   (schema `demo_base`; conferido de 2 jeitos: lançamentos que ficam × foto do backup de 30/11, iguais).

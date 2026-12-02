@@ -29,7 +29,7 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   (aguardando a Qualidade)". Detalhes e perguntas para a Qualidade no ANDAMENTO.md (pendência "TEMPERATURA DA MASSA").
   Quando resolvido, tirar este item daqui.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
-  `ANDAMENTO.md` (situação, versões, pendências) e fazer commit junto.
+  `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.
 
 ## BACKUP · quando o dono disser "rodar backup do Artas", "backup do sistema Artas", "executar backup da versão atual" ou "faça um backup"
 É SEMPRE o BACKUP DE RESTAURAÇÃO COMPLETO (decisão do dono, 30/11/2026): uma pasta zipada com tudo para recriar o Artas
@@ -160,3 +160,183 @@ A frota nunca é tocada. Se já houver dados reais, avisar que a limpeza os apag
 - Ao terminar CADA alteração (já testada), publicar no site oficial sem esperar o dono pedir.
 - PUBLICAR = commit e push direto na branch `main` (o GitHub Pages publica da `main`). Se a sessão estiver em outra
   branch, levar as mudanças para a `main` e fazer push nela. O dono não é técnico: nunca pedir a ele para fazer commit/push.
+
+---
+
+# VISÃO GERAL DO SISTEMA (levantada do código, do banco de produção e dos arquivos do projeto em 02/12/2026)
+As regras acima são permanentes. Esta parte descreve o sistema como ele é. Situação do dia a dia, versões e
+pendências detalhadas: `ANDAMENTO.md`. Histórico de mudanças: `CHANGELOG.md`.
+
+## Objetivo
+Sistema de gestão para indústria (piloto na Pães São Sebastião, panificadora) que cobre compras, estoque e
+almoxarifado, produção (programação, pesagem, masseiras com tablets para os padeiros), custos, fichas técnicas
+(estrutura do produto), faturamento (pedidos do ERP × produção do dia) e manutenção de veículos (frota). Usado no
+computador (controladoria, compras, engenharia), no tablet (produção, de parede, em modo quiosque) e no celular.
+
+## Tecnologias (stack)
+- **Site estático PWA, sem etapa de compilação**: HTML + JavaScript em módulos ES; telas em Preact + htm
+  (`js/vendor/preact-htm.js`); CSS único (`css/app.css`); service worker (`sw.js`) e `manifest.json`.
+- **Bibliotecas locais** (`js/vendor/`, nada de CDN): `supabase.js` (cliente), `jspdf.umd.min.js` +
+  `jspdf.plugin.autotable.min.js` (PDF), `xlsx.mini.min.js` (Excel), `pglite/` (PostgreSQL no navegador, só no modo
+  demonstração). Planilhas enviadas são lidas num Web Worker (`js/planilha-worker.js`).
+- **Banco e login**: Supabase (PostgreSQL 17, região São Paulo; projeto `estoque-pss`, ref `kuttfnmjvzgzebjpjvvy`).
+  Supabase Auth: o usuário digita só o login; por baixo o e-mail é `login@estoque.pss` (`DOMINIO_LOGIN` no `config.js`).
+  Tempo real do Supabase avisa as telas quando tabelas mudam.
+- **Função de servidor**: `supabase/functions/admin-usuarios/index.ts` (Edge Function: criar usuário, redefinir senha;
+  só administrador; confere o login e o papel por dentro).
+- **Hospedagem**: GitHub Pages da branch `main` do repositório `Ipalamoni/pss-estoque` (público) →
+  https://ipalamoni.github.io/pss-estoque/
+- **Integração com o ERP** (`integracao/artas-erp/`): PowerShell (`artas.ps1`) no servidor da empresa, ODBC só leitura
+  no Firebird do ERP, tarefa do Windows a cada 30 min; envia os pedidos de venda em aberto pela RPC
+  `erp_receber_pedidos` (usuário com papel `integracao`) e, opcionalmente, para o sistema de vendas (`config-vendas.ini`).
+- **Ferramentas** (`ferramentas/`): `gerar_backup.py` (backup completo), `checar_sql.py` (recusa UPDATE/DELETE sem
+  WHERE), `testar_restauracao.mjs` e `reconstruir_e_comparar.cjs` (testes do backup), `zerar_demonstracao.sql`
+  (limpeza da fase de testes), `modelos_backup/` (textos do pacote de backup).
+
+## Estrutura de pastas
+| Caminho | O que tem |
+|---|---|
+| `index.html` | Página única; Content-Security-Policy apontando para o endereço exato do Supabase |
+| `config.js` | MODO (`supabase` ou `demo`), endereço do Supabase, chave publicável, domínio do login, tempo de sessão, cor dos PDFs |
+| `versao.js` / `sw.js` | Versão do app (`window.VERSAO_APP`) / service worker (guarda só o núcleo na instalação; o resto ao usar) |
+| `css/app.css` | Todo o visual, em blocos por versão ("VERSÃO 2.x — …"); temas claro/escuro por tokens |
+| `js/app.js` | Esqueleto: login, MENU (telas × papéis), navegação por `#rota`, carga de dados sob medida, tempo real, sininho, quiosque, atualização automática |
+| `js/ui.js` | Componentes: Modal, Campo, Tabela (modo planilha), Filtros, MultiEscolha, Cartao, Etiqueta, avisos, ajustes de tela |
+| `js/util.js` | PAPEIS, PERMISSOES (espelho do banco para esconder botões), CATEGORIAS, TIPOS_MOV, formatação BR |
+| `js/api.js` / `js/demo.js` | Acesso ao Supabase / ao banco de demonstração (PGlite), mesma interface |
+| `js/calc.js`, `js/resumos.js`, `js/estrutura.js`, `js/producao-util.js`, `js/faturamento-calc.js`, `js/frota-dados.js`, `js/frota-csv.js` | Contas sem tela (indicadores de estoque, resumos do Início e avisos, estrutura do produto, tempos da produção, faturamento, frota) |
+| `js/export.js`, `js/exportar.js` | PDF, Excel, imprimir, WhatsApp |
+| `js/telas/*.js` | Uma tela (ou família de telas) por arquivo (40 arquivos) |
+| `js/demo/banco-demo.sql` | Banco de demonstração (estrutura + dados fictícios + todas as atualizações) |
+| `banco/` | `atualizar-banco-vX.Y.sql` (cada mudança, idempotente, com CONFERÊNCIA), `00-instalar-banco-completo.sql` (gerado pelo backup), `tempo-real-v2.5.sql` |
+| `supabase/functions/` | Edge Function `admin-usuarios` |
+| `integracao/artas-erp/` | Programa do servidor para os pedidos do ERP (LEIA-ME, .ps1, .bat, consulta SQL, modelos de .ini) |
+| `icons/` | Marca Artas (`artas-*.svg`), ícones do app, logos do cliente e da Palamoni |
+| `ferramentas/` | Backup, testes do backup, checagem de SQL, limpeza da fase de testes |
+
+## Papéis (uma pessoa pode ter vários)
+admin (Administrador) · comprador · almoxarifado (responsável) · recebimento (assistente) · pesagem · engenharia
+(de produção) · diretoria (consulta) · financeiro (pedidos e pagamentos) · faturamento (pedidos pendentes × produção)
+· padeiro (tablet das masseiras) · gestor_producao (ordem, masseiras e correções) · frota (manutenção de veículos) ·
+integracao (robô do ERP: só entrega pedidos). Quem tem só padeiro e/ou pesagem = QUIOSQUE (tablet, sem menu, não vê
+valores em R$). Regra no banco: `pode(acao)` (lista de ações × papéis) + `_exigir(acao)` em cada função.
+
+## Telas (menu em `js/app.js`; título = nome no menu)
+- **Início**: "O que você precisa fazer agora?" (tarefas por responsável), cartões que levam à tela já filtrada,
+  atalhos, avisos compactos (ex.: produção de dia anterior para finalizar).
+- **Gestão**: Painel de Produção (o dia em tempo real, por linha; "tela cheia" para TV) · Central de Custos (matéria-
+  prima, receitas, produto acabado, estoque valorizado, perdas; admin e diretoria) · Pedidos a pagar (financeiro:
+  pedidos de compra, previsão de pagamento, lançado no sistema da empresa) · Programado × produzido · Painel de
+  Estoque e Compras (indicadores do período, quantidades por grupo, participação por categoria).
+- **Faturamento** (admin, diretoria, gestor, engenharia, faturamento): Pedidos pendentes (valor, pedidos, clientes,
+  dias sem faturar) · Faturar hoje (pedidos × produção programada para hoje, por pedido e por massa, não
+  parametrizados) · Simulação do faturamento (cartões arrastáveis; ordem salva vale para todos, com histórico).
+- **Previsão** (só admin, em construção): Pedidos em aberto (itens dos pedidos do ERP, só leitura).
+- **Produção**: Produção Masseiras (tablet: chegou base, receber, iniciar com senha do padeiro, trocar farinha,
+  finalizar com rendimento, semáforo de tempo, avisos de mudança) · Programação e pesagem (programar o dia por massa
+  ou produto comercial, ordem/urgente, pesar, enviar base, finalizar o dia, quadro das masseiras) · Pesagem (tablet
+  da balança, só Hoje/Amanhã, ação com senha da operadora, base avulsa com motivo) · Finalizar bateladas (esquecidas
+  ou correção) · Histórico da produção (quem fez o quê e quando) · Saídas da produção.
+- **Estoque**: Estoque por local · Transferências (separar, enviar, receber) · Requisições e consumo (PCP pede,
+  almoxarifado envia) · Receber mercadoria (com pedido: conferência item a item, preço da nota; sem pedido: entra e
+  avisa o comprador; pré-cadastro de produto/fornecedor) · Saídas · Inventário · Contagem inicial (saldo de abertura).
+- **Compras**: Painel do comprador (o que vai faltar, cobertura × prazo do fornecedor, bloco das Farinhas com barras,
+  sinalizador do pedido, lista "Precisa de ação") · Pedidos de compra (PDF/WhatsApp, recebimentos, ciência de
+  divergência) · Posição de estoque (saldo, consumo médio, mínimo, situação) · Kardex (extrato com saldo após cada
+  lançamento) · Relatórios.
+- **Cadastros**: Produtos · Fornecedores · Fichas técnicas (PI em cascata, célula, ficha completa com custo por nível) ·
+  Produtos comerciais (de-para pão do ERP × massa, peso do pacote) · Masseiras e operadores (masseiras, linhas,
+  operadores com área e senha de 6 números, células produtivas, tempos do semáforo).
+- **Manutenção de veículos** (admin e frota): Painel da frota · Apontar despesas · Veículos (raio-x) · Placas a
+  resolver · Importar despesas (só admin, CSV do contas a pagar) · Tipos de manutenção.
+- **Administração**: Usuários e acessos (admin) · Configurações e locais (admin) · Auditoria (admin, diretoria).
+- Avisos transversais: sininho por responsável; aviso compacto "N recebimentos para dar ciência" nas telas do comprador.
+
+## Modelo de dados (48 tabelas no schema `public`, TODAS com RLS; 139 funções; escrita só por funções `security definer`)
+**Cadastros**: `produtos` (codigo, codigo_erp, descricao, categoria, grupo, classificacao, marca, unidade_estoque,
+unidade_compra, fator_compra, estoque_minimo, prazo_entrega_dias, fornecedor_padrao_id, saldo, custo_medio,
+controla_estoque, baixa_producao, baixa_requisicao, usado_na, local_padrao_id, unidade2, peso_embalagem_g, ficha_id,
+pre_cadastro…) · `fornecedores` (nome, razao_social, cnpj, tipo_pessoa, contato, telefone, whatsapp, email, endereço,
+condicao_pagamento, prazo_entrega_dias, pre_cadastro…) · `fichas_tecnicas` (codigo, nome, nome_base, rendimento_qtd,
+rendimento_unidade, tempo_batelada_min, tolerancia_batelada_min, linha_id, celula_id, ativo) · `ficha_itens` (ficha_id,
+produto_id, quantidade) · `fichas_historico` · `produtos_comerciais` (codigo, nome, ficha_id, peso_pacote_g) ·
+`unidades` · `locais` (unidade_id, nome, tipo: almoxarifado/deposito/maceiras/pcp/pesagem, papeis) · `celulas` (area,
+local_id) · `linhas_producao` · `maceiras` (capacidade_kg, linhas, operadores, tempo_min) · `operadores` (nome, pin_sal,
+pin_hash, areas) · `perfis` (user_id, usuario, nome, funcao, papeis, ativo) · `parametros` (chave, valor, descricao).
+**Estoque**: `movimentos` (produto_id, tipo, quantidade, custo_unitario, valor, saldo_apos, local_id, saldo_local_apos,
+disp_delta, sep_delta, qtd2, e ligações: recebimento, pedido_item, producao, inventario, corrige_id, transferencia,
+batelada, requisicao, programacao, operador) · `estoque_local` (produto_id × local_id: disponivel, separado, qtd2…) ·
+`transferencias` + `transferencia_itens` · `requisicoes` + `requisicao_itens` · `inventarios` + `inventario_itens` ·
+`contagem_inicial` · `anexos` (arquivos guardados no banco).
+**Compras**: `pedidos` (fornecedor, datas, status, comprador_id, previsão e lançamento financeiro) · `pedido_itens`
+(quantidade, unidade, quantidade_base, preco_unitario, qtd_recebida_base) · `recebimentos` (pedido_id ou sem pedido,
+nota_fiscal, divergencia, divergencia_detalhe, ciente_por/ciente_em/ciente_obs).
+**Produção**: `programacoes` (data, ficha_id, quantidade, itens_alterados, situacao, maceira_id, operador_id,
+prioridade, prioridade_pesagem, produto_comercial_id, finalizada_em/por/obs) · `producoes` (pesagem: ficha_id,
+multiplicador, programacao_id, operador_id, local_id) · `bateladas` (programacao, ficha, maceira, operador, situacao,
+itens, rendimento_padrao, quantidade_produzida, fora_da_ordem) · `batelada_custos` · `correcoes_producao` ·
+`avisos_producao` (setor, tipo, texto, liberado_em, ciente_em/operador).
+**Faturamento e ERP**: `erp_pedidos_itens` (espelho dos pedidos de venda: pedido, cliente, produto, quantidade,
+valores, removido_em) · `erp_sincronizacoes` (cada envio) · `faturamento_ordens` (ordem da simulação, com histórico).
+**Frota**: `frota_veiculos` · `frota_lancamentos` (títulos importados) · `frota_servicos` (nota × veículo: etiquetas,
+km, observação) · `frota_rateios` (nota dividida) · `frota_tags` · `frota_placa_apelidos` · `frota_importacoes`.
+**Sistema**: `auditoria` (tabela, registro, acao, antes, depois; feita por gatilho) · `acessos` · `sininho_vistos` ·
+`preferencias_usuario` · `versao_banco`.
+Fora do `public`: `demo_base` (ponto de partida das demonstrações e usuários protegidos) e esquemas `backup_*`
+(cópias das limpezas). Tipos de movimento: implantação, entrada, consumo pela receita, saída avulsa, saída
+almoxarifado, inventário, correção, transferência, consumo no setor, entrada da produção, perda, entrada manual.
+Categorias de produto: matéria-prima, embalagem, escritório, limpeza, outros, intermediário (PI/base), produto acabado.
+Parâmetros (`parametros`): ciclo_compra_dias, dias_minimos_calculo, empresa_* (cabeçalho do pedido), pedido_rodape,
+frota_inicio_apontamento, janela_consumo_dias, nivel_servico_z, usar_minimo, prazo_entrega_padrao,
+permitir_saldo_negativo, mistura_parada_h, producao_prazo_finalizar_h, producao_tempo_padrao_min,
+producao_tolerancia_batelada_min, producao_tolerancia_min.
+
+## Regras de negócio (o banco aplica; detalhes nas funções e no ANDAMENTO)
+- **Estoque**: todo lançamento passa por `_movimentar` (saldo do produto, saldo por local, custo médio ponderado nas
+  entradas com custo). Nada se apaga: erro se corrige com lançamento de correção (prazos na regra 2.1 acima) ou por
+  inventário. Saída sem saldo depende de `permitir_saldo_negativo`. Bobinas: 2ª medida (qtd2) anda junto.
+- **Compras**: recebimento com diferença de quantidade/preço exige ressalva; sem pedido entra no estoque e fica
+  "divergente"; o comprador (ou admin) dá ciência (`dar_ciencia_divergencia`). Pré-cadastro no recebimento é revisado
+  pelo comprador. Sugestão de compra e mínimo calculado pelo consumo médio (janela, nível de serviço, prazo).
+- **Produção em cascata**: ficha = PI; a BASE (pós) é pesada na balança (`registrar_producao` baixa do local Pesagem e
+  gera 1 base por receita, enviada à Produção Masseiras); a MASSA na masseira (`iniciar_batelada` baixa 1 base + farinha
+  e fermento confirmados/trocados pelo padeiro, do local padrão de cada produto); ao finalizar baixam as embalagens.
+  Programar não baixa nada. Cancelar batelada em produção devolve o consumo.
+- **Programação**: cada dia é individual. Pesagem e masseiras só lançam no dia de hoje (dia que passou, passou; v2.38).
+  No dia seguinte o engenheiro "finaliza o dia" (`finalizar_dia`: guarda programado × feito, quem e quando; batelada
+  batendo impede). Recuperar o que faltou = aumentar a programação de hoje. Destino (marca) pode ficar "a definir".
+- **Avisos da produção**: mudança na programação de HOJE avisa a pesagem; a masseira só é avisada quando a pesagem
+  envia a base. Faixas grandes que somem com "Entendi" + senha (fica registrado).
+- **Faturamento**: pedido do ERP fatura hoje só se TODOS os itens estão cobertos pela produção de hoje (oferta = já
+  produzido + bateladas que faltam × rendimento em pacotes); ordem de chegada (data, depois nº do pedido) ou a ordem
+  salva na simulação. Lista vazia vinda do ERP não apaga nada.
+- **Frota**: dados reais, nunca apagados (gatilhos); só notas a partir de `frota_inicio_apontamento` pedem
+  apontamento; caminhões, utilitários e carros nunca se misturam nas médias.
+- **Nomes de cadastro**: padronizados por gatilho (`nome_padrao`, `nome_titulo`, `nome_maiusculo`), com siglas e
+  nomes próprios de marca (Nordeste, Coamo, Anniela, Realta, Maria, Inês) mantidos em maiúscula.
+- **Valores**: quem é só da produção (pesagem/padeiro) não vê R$ nas telas.
+
+## Decisões técnicas
+- Sem build e sem CDN (CSP restrita; bibliotecas versionadas em `js/vendor/`). Toda HTML por templates `html\``.
+- Segurança no banco: RLS em todas as tabelas, escrita por funções `security definer` com `_exigir`, `revoke` de
+  `public`/`anon`; a tela só esconde botões.
+- Modo demonstração = o MESMO banco (arquivos SQL) rodando no navegador (PGlite): é onde tudo é testado antes.
+- Desempenho: carga de dados e tempo real sob medida por papel (`blocosDoUsuario`), histórico dos últimos 60 dias,
+  índices em `dados.mapa`, telas carregadas sob demanda (`preguicosa`) e adiantadas no tempo ocioso (respeita economia
+  de dados); service worker guarda só o núcleo; `demo.js` só no modo demonstração.
+- Atualização do app: confere versão nova a cada 30 min e aplica sozinho em momento seguro (quiosque 20 s parado;
+  demais 10 min); sem perder digitação (`useRascunho`, `AreaProtegida`, `Modal`).
+- Tablet quiosque: só a tela de trabalho, cada ação pede nome + senha de 6 números e a pessoa sai na hora; botão
+  Voltar do Android não fecha o app (degrau no histórico); versão visível no topo.
+- Relatórios em "modo planilha": largura total, altura até o fim da janela, cabeçalho e total sempre à vista.
+- Banco em produção é alterado pela Management API do Supabase (token nos segredos de rede do ambiente), sempre com
+  arquivo em `banco/` e bloco de CONFERÊNCIA; versões registradas em `versao_banco`.
+
+## Pendências (lista viva no ANDAMENTO.md › "PENDÊNCIAS EM ABERTO")
+- ⏰ Temperatura da massa na finalização da batelada: aguardando a Qualidade (lembrete ativo acima).
+- Tablet: desligar atualização e reinício automáticos, bateria 80%; cadastrar operadores reais; usuário do tablet da
+  balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).
+- Propostas aguardando OK: coluna "O que falta" no tablet (Faturar hoje), recarregar sozinho se o CSS não carregar,
+  padeiro criar a própria senha, programação em pacotes, troca de farinha da masseira pela regra do grupo.
+- Fim da fase de testes: limpeza final preservando o usuário protegido. Backup do sistema de vendas pendente.
+- Futuro decidido: estoque de pão pronto no Faturamento, módulo de embalagem, frota lendo o Firebird direto.

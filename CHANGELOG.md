@@ -1,0 +1,160 @@
+# CHANGELOG · Artas Indústria (Projeto Artas)
+
+Do mais recente para o mais antigo. Reconstruído só a partir do que existe: histórico do git (começa em 24/11/2026,
+versão 2.23.0), `ANDAMENTO.md`, `CONTEXTO_PROJETO.md`, a tabela `versao_banco` do banco de produção, os cabeçalhos
+dos arquivos em `banco/` e as marcas de versão no código (`css/app.css`, comentários "v2.x"). Onde a fonte só dá um
+resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do banco de produção.
+
+---
+
+## 02/12/2026
+- **Pendência ativa registrada** (commit `5193ee3`): marcação da TEMPERATURA da massa na finalização da batelada;
+  lembrete no CLAUDE.md a cada tarefa até resolver; perguntas para a Qualidade no ANDAMENTO. Nada implementado ainda.
+- **Limpeza repetível da fase de testes** (`c95e1ae`): ponto de partida das demonstrações guardado no banco (schema
+  `demo_base`: carga de 29/11 + ajuste das farinhas de 30/11; usuários protegidos); `ferramentas/zerar_demonstracao.sql`
+  (trava se houver registro de usuário protegido, cópia em `backup_demo_<data>`, apaga o operacional, recoloca saldos
+  e custos, registra "LIMPEZA DOS TESTES" na auditoria, conferência). Primeira execução: 75 lançamentos, 13
+  programações, 5 pesagens, 5 bateladas, 4 transferências, 1 recebimento e 27 avisos removidos. Regra no CLAUDE.md.
+- **v2.40.1 (app)** (`d9377d9`): aviso COMPACTO "N recebimentos para dar ciência (com diferença do pedido · sem
+  pedido) [Ver e dar ciência]" (`AvisoRecebimentos`, `js/resumos.js`) no Painel do comprador, Pedidos de compra
+  (substitui a faixa grande), Posição de estoque e Kardex; só para quem dá ciência (comprador/admin).
+- **v2.40.0 (banco)**: `nome_padrao` mantém em maiúscula nomes próprios de marca (Nordeste, Coamo, Anniela, Realta,
+  Maria, Inês). Farinhas renomeadas: MP001 Farinha Nordeste (A), MPF2 Coamo (B), MPF3 Anniela (C), MPF4 Realta (D),
+  MPF5 Maria Inês (E).
+
+## 30/11/2026
+- **v2.39.3 (app)** (`258816d`): tablet fixado: a proteção do botão Voltar também é criada no 1º toque (o Chrome do
+  Android ignora a criada sem toque); versão visível no topo do tablet ("Tablet da produção · versão X").
+- **v2.39.2 (app)** (`ece40be`): no tablet da produção (quiosque) o botão Voltar do Android não fecha mais o Artas
+  (com a tela fixada ele ficava preso na abertura).
+- **v2.39.1 (app)** (`b56a150`): Painel do comprador › Farinhas: só o grupo exatamente "Farinha" (integral passou
+  para o grupo "Farinha integral"); linha de TOTAL; duas barras menores: verde "Comparado às outras" (com tracinho do
+  estoque mínimo e "⚠ abaixo do mínimo") e azul "% do total".
+- **v2.39.0 (app)** (`7d5117b`): bloco Farinhas pela regra do grupo (soja e fubá foram para "Ingrediente"),
+  classificação A–E nas farinhas 1–5, ordem do maior saldo para o menor, barra do saldo. Saldos de teste
+  diferenciados por inventário.
+- **Backup completo v2.38.0** (`f6e3f9d`, `f5d0b1f`, `d86c4b6`, `074d18c`, `6c79cc3`, `a7d58e1`): banco completo
+  atualizado até a v2.38; modelos do pacote ganharam o passo de religar a integração do ERP (8C) e os tablets (8D);
+  regra do "backup de restauração completo" no CLAUDE.md (varrer novidades primeiro; testar restauração e
+  reconstrução do zero); testes guardados em `ferramentas/testar_restauracao.mjs` e `ferramentas/reconstruir_e_comparar.cjs`.
+  Último pacote: código `6c79cc3`, 157 arquivos idênticos, restauração 48 × OK, 10 telas iguais ao site oficial.
+- **v2.38 (banco + app)** (`28c9097`): "dia que passou, passou": `registrar_producao` e `iniciar_batelada` recusam
+  programação de dia anterior; tablet da pesagem só "Hoje" e "Amanhã"; dia passado na Programação = só consulta.
+  Pendências consolidadas no topo do ANDAMENTO.
+- **v2.37 (banco + app)** (`acd27ae`): "Finalizar o dia": `programacao_dia_resumo` e `finalizar_dia` (só dia que
+  passou; batelada batendo impede; grava "Dia finalizado: feitas X de Y receitas"); aviso compacto "Produção de DD/MM
+  para finalizar [Finalizar o dia]" no Início e na Programação, janela com massa × programado × feito × % cumprido.
+- **v2.36 (app)** (`72e9c18`): revisão geral: valor dos cartões nunca quebra (diminui até caber); service worker
+  guarda só o núcleo na instalação; `demo.js` só no modo demonstração; adiantar telas respeita economia de dados;
+  Auditoria abre com os 500 mais recentes ("Buscar mais"); área de toque de 44 px em botões pequenos; faixas de
+  etiquetas não alargam a página no celular; rótulos para leitor de tela.
+- **v2.35 (app)** (`a89ffda`): relatórios usam a largura toda no computador; tabela até o fim da janela, cabeçalho e
+  total sempre à vista; a página não desce junto ao fim da rolagem (`iniciarAjustesTela`).
+- **Bancos v2.31 e v2.33 aplicados em produção** (`5fd7152`).
+- **v2.34 (app)** (`66cd6ab`): Simulação do faturamento com cartões arrastáveis (mouse, dedo e teclado).
+- **v2.33 (banco + app)** (`d05f578`): módulo FATURAMENTO: Pedidos pendentes, Faturar hoje (pedidos × produção de
+  hoje, por pedido, por massa e não parametrizados) e Simulação da ordem (tabela `faturamento_ordens`, histórico);
+  dados por uma função (`faturamento_dados`); perfil Faturamento vê só estas telas.
+- **v2.32 (app)** (`095695e`): Painel do comprador (sinais clicáveis, bloco das farinhas com cobertura × prazo,
+  resumo matéria-prima × embalagem, "Precisa de ação" com sinalizador do pedido, principais, próximas entregas,
+  sobrando).
+- **v2.31 (banco + app)** (`0e30027`): aviso da masseira só depois que a pesagem envia a base
+  (`avisos_producao.liberado_em`, gatilho `liberar_avisos_envio`); telas só mostram avisos de hoje.
+- Registros no ANDAMENTO (`d28ad6f`, `586dae4`, `5785bc6`, `5caebb1`): rendimento das fichas em pacotes (2ª etapa
+  com o engenheiro); 6 masseiras e operadores de demonstração; teste do fluxo completo das 27 massas.
+
+## 29/11/2026
+- Carga de dados de teste no banco oficial (`529557c`, `c630a47`): 77 matérias-primas, 64 embalagens, 27 receitas em
+  cascata (base + massa), 63 produtos comerciais; farinhas 1–5 e estoque de teste (implantação).
+- **v2.30.0 (banco + app)** (`6f0017f`): células produtivas (`celulas`, `salvar_celula`, "Feito na célula") e
+  estrutura do produto em cascata (PI dentro de PI, sem laço); ficha completa com custo por nível.
+- **v2.29.1 (app)** (`255aec5`): balança e masseiras somam os lançamentos da mesma massa.
+- **v2.29.0 (banco + app)** (`48dfb2d`): programação por produto comercial (PA) ou massa (PI) com destino
+  (`produto_comercial_id`, `definir_destino_programacao`); nome da base na ficha; aviso da pesagem com a operadora.
+- **v2.28.0 (banco + app)** (`474721d`, `6e2c833`): tablet da produção em modo QUIOSQUE para masseira e balança
+  (sem menu; cada ação com nome + senha e saída automática); operadores com área (masseira/pesagem); base avulsa com
+  motivo; atualização automática em momento seguro; recarrega se o CSS não carregar.
+- Decisões registradas no ANDAMENTO (`b4b58de` a `513b249`): configuração do tablet, níveis base/massa, programação
+  por PA/PI, quem define o destino.
+
+## 27/11/2026
+- **v2.27.0 (banco + app)** (`c322042`, `594f3ec`): Produtos comerciais (de-para pão do ERP × nome da produção, peso
+  do pacote; sugestão "N produtos vieram do ERP sem cadastro"); ficha técnica passa a ser o "nome da produção".
+- **v2.26.1 (app)** (`59e3ef4`): carga de dados e tempo real sob medida por papel; Início mais leve (`js/resumos.js`).
+- **v2.26.0 (banco + app)** (`cbd0411`): consumo médio lê só a janela do cálculo; "Pedidos em aberto" no cache.
+
+## 26/11/2026
+- **Integração ERP 1.1.0** (`7995fd2`): envio opcional também para o sistema de vendas (`config-vendas.ini`).
+- **v2.25.1 (app)** (`024399a`): grupos do menu no tema claro em grafite claro.
+- **v2.25.0 (banco + app)** (`a9e0d01`): módulo Previsão (só admin), tela Pedidos em aberto (itens do ERP com valores,
+  busca, filtros, totais, Excel/PDF, selo da última atualização).
+- Integração ligada no servidor (`a8742d9`); programa 1.0.2 sem o nome "robô" (`e1d16e1`); 1.0.1 período de 30 dias
+  (`94e7b30`); consulta só pedidos em aberto (`712e11f`).
+- **v2.24.1 (app)** (`8209f02`): nomes dos grupos do menu lateral em destaque (faixa grafite).
+- **v2.24.0 (banco + app)** (`2d15a52`, `b6339e8`): integração com o ERP etapa 1: papel `integracao`,
+  `erp_pedidos_itens` (espelho), `erp_sincronizacoes`, RPC `erp_receber_pedidos`; programa PowerShell em
+  `integracao/artas-erp/`. Função `admin-usuarios` republicada (aceita frota e integracao). Causa dos tokens
+  "inválidos" encontrada (prefixo Bearer vazio no segredo de rede).
+- Limpeza dos dados de teste feita (`5d9e1f7`) e procedimento registrado no CLAUDE.md (`cd40ed2`).
+
+## 25/11/2026
+- Nome do sistema definido: Artas (Artas Indústria); PSS é a empresa do piloto (`22943cb`, `089c083`).
+- `CONTEXTO_PROJETO.md`, documento de passagem (`8fa3e2b`).
+- **v2.23.1 (app)** (`e1dd2cb`): frota: notas antes de 01/11/2026 podem ser apontadas e ter a placa resolvida de forma
+  opcional; avisos compactos lado a lado no celular; estouro de largura do Início corrigido.
+- Supabase no plano Pro, projetos em Micro (`3abfd2b`, `e89c3f5`); backup do sistema de vendas iniciado e parado por
+  falta de token válido (`bb6e3cf`, `9db957f`).
+- Backup completo do estoque v2.23.0 feito e testado (43 conferências OK, 6.170 registros) e entregue ao dono.
+
+## 24/11/2026
+- **v2.23.0 (banco + app)** (`155ef49`, 1º commit do histórico atual): frota com data de início do apontamento
+  (01/11/2026; parâmetro `frota_inicio_apontamento`) e dados da frota protegidos contra a limpeza de testes.
+- **v2.22.0 (app)**: Painel da frota com "Caminhões por tipo" e filtro; categoria "Caminhão toco".
+- **v2.21.3 / v2.21.2 / v2.21.1 (app)**: placa nunca encolhe; histórico do veículo com destaques; frota sem centavos
+  (Excel exato).
+- **v2.21.0 (banco)**: correção da importação da frota (UPDATE com WHERE); importar só para admin;
+  `ferramentas/checar_sql.py`.
+- **v2.20.0 (banco + app)**: módulo MANUTENÇÃO DE VEÍCULOS (Painel, Apontar despesas com divisão de nota, Veículos com
+  raio-x, Placas a resolver, Importar despesas incremental, Tipos de manutenção); carga inicial de 58 veículos e 43
+  correções de placa (fora do repositório).
+- **v2.19.0 (banco + app)**: consumo só pode ser corrigido até 1 hora depois; transferência não se corrige.
+- **v2.18.0 (banco + app)**: prazo para corrigir lançamento (mesmo dia; admin a qualquer momento); aviso "Prazo para
+  correção encerrado" com ida ao Inventário.
+- **v2.17.0 (banco)**: cidades, bairros, endereços, pessoas e nome fantasia com cada palavra maiúscula.
+- **v2.16.0 (banco + app)**: padrão dos nomes por gatilho (1ª letra maiúscula; razão social e UF em maiúsculas;
+  siglas preservadas); 78 nomes arrumados.
+- **v2.15.0 (app)**: "Abrir em nova janela" e Ctrl+clique no menu; tempo sem uso contado junto entre janelas.
+- **v2.14.0 (app)**: relatórios com filtros, contagem e Excel/PDF/Imprimir/WhatsApp/Colunas numa faixa só; filtros de
+  vários itens com caixinhas em 18 telas.
+- **v2.13.0 (banco + app)**: preferências de cada pessoa (colunas visíveis nos relatórios, `preferencias_usuario`);
+  listas em "modo planilha" (cabeçalho e 1ª coluna travados, zebrado; cartões no celular).
+- Backup completo do dia (código, banco, dados, usuários sem senhas, guia e prompt).
+
+## 22–23/11/2026 (sem histórico de git; fontes: `versao_banco`, `banco/`, `css/app.css`, CONTEXTO_PROJETO)
+- **v2.12 / v2.12.1 (app)**: tablet das masseiras centralizado, letras maiores e ícone da masseira; legibilidade em
+  todo o sistema (nenhum texto de apoio abaixo de ~14 px); faixas de título das seções do tablet.
+- **v2.11.0 (banco + app)**: pré-cadastro de produto/fornecedor no recebimento sem pedido (comprador revisa); sininho
+  por responsável.
+- **v2.10.0 (banco + app)**: padeiro finaliza a batelada no tablet (rendimento médio); tempo e tolerância por receita;
+  selo de tempo das bateladas (cor fixa + ícone + texto).
+- **v2.9.0 (banco + app)**: ordem da pesagem e botão urgente; avisos amarelos (pesagem também); "mistura" passa a se
+  chamar "base"; faixa "Receber base"; fila inteligente da masseira.
+- **v2.8 / v2.8.1 (app)**: identidade visual ARTAS INDÚSTRIA (símbolo "Silos", grafite/branco por tema); ajuste da fila
+  da masseira.
+- **v2.7.0 (banco + app)**: papel Gestor da produção; avisos de mudança na programação no tablet; produção fora da
+  ordem; correções de batelada; confirmações simples no tablet.
+- **v2.6 (banco)**: reforço de segurança (regras de acesso) e tempo real.
+- **v2.5 (app + banco opcional)**: desempenho em celular e tablet; `tempo-real-v2.5.sql` (tempo real para pedidos,
+  recebimentos e cadastros).
+- **v2.4 (app)**: revisão de UX dos painéis (acessibilidade e leitura).
+- **v2.3 (app)**: semáforo azul na produção (marca no CSS).
+- **v2.1 (app)**: revisão de layout e navegação.
+
+## 13–21/11/2026 (fonte: `versao_banco`)
+- **2.0.0 (21/11)**: estoque por unidade e local, transferências, requisição, bobinas (2ª medida), novo fluxo da
+  produção (pesagem → mistura → masseiras), bateladas, Painel de Produção e Central de Custos.
+- **1.3.3 (19/11)**: fornecedor pessoa física/jurídica; CNPJ/CPF sem pontuação e com conferência dos dígitos.
+- **1.3.0 (13/11)**: contagem inicial pelo almoxarifado (saldo inicial em duas etapas).
+- **1.2.0 (13/11)**: gestão de custos (último custo e custo médio; fichas com custo) e últimas compras.
+- **1.1.0 (13/11)**: financeiro (contas a pagar dos pedidos), previsão de produção e perfil faturamento.
+- **1.0.0 (13/11)**: instalação inicial (compras e estoque).
