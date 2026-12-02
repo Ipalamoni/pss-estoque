@@ -69,6 +69,20 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
 
+## ⏰ PENDÊNCIA ATIVA · TEMPERATURA DA MASSA NA FINALIZAÇÃO DA BATELADA (dono, 02/12/2026) · LEMBRAR A CADA TAREFA
+- Hoje o padeiro anota num PAPEL a temperatura da massa quando finaliza a batelada. Fora do padrão, o pão pode crescer
+  demais ou de menos. Objetivo: campo para anotar a temperatura ao FINALIZAR a batelada (tablet da masseira) e
+  RELATÓRIOS para a Qualidade.
+- Situação: AGUARDANDO O DONO conversar com a Qualidade (marcou para 03/12/2026). NÃO implementar antes.
+- Perguntas para a Qualidade: (1) temperatura ideal e faixa aceitável (mín./máx., em °C), é uma só ou muda por massa?
+  (2) em que momento mede (ao sair da masseira?) e com qual termômetro; (3) o que fazer quando sai da faixa (só
+  registrar, avisar alguém, corrigir algo?); (4) é obrigatório em toda batelada?; (5) que relatório a Qualidade quer
+  (por dia, por massa, por masseira, por padeiro; % fora da faixa); (6) anotar também temperatura da água/ambiente?
+- Ideia para quando for fazer (respeitando as regras das telas da produção): na finalização, teclado numérico GRANDE
+  para a temperatura (é a única digitação além da senha); faixa por ficha técnica (engenharia preenche); fora da
+  faixa = aviso laranja/vermelho com ícone + texto, SEM travar a produção; fica registrado padeiro, hora e tablet;
+  relatório "Temperatura das massas" para a Qualidade (filtros, Excel/PDF).
+
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
 Depende do dono:
 - Tablet da produção: fixação da tela FEITA pelo dono (30/11); falta desligar atualização automática (Configurações › Atualização de software; Opções do
@@ -83,6 +97,7 @@ Depende do dono:
 - Backups: guardar no Drive o zip v2.38.0 (30/11); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
+- ⏰ TEMPERATURA DA MASSA na finalização da batelada: aguardando a Qualidade (ver pendência ativa acima).
 - Faturar hoje: redesenhar a coluna "O que falta" (no tablet pede rolagem lateral).
 - Artas recarregar sozinho quando o CSS não carregar (tablet). Padeiro criar a própria senha no 1º acesso.
 - Rendimento em pacotes: estimativa da programação em pacotes; campo "peso do pacote" para outras gramaturas.

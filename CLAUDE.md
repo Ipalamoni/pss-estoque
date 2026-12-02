@@ -24,6 +24,10 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   LINHA/BLOCO SEPARADO para copiar e colar (nome, validade, projeto, permissões). Nunca em bloco único.
   O token só é colado no formulário seguro, nunca no chat.
 
+- ⏰ LEMBRETE ATIVO (pedido do dono, 02/12/2026; vale até ele dizer que resolveu): a CADA tarefa do projeto, lembrar
+  o dono em uma linha: "Lembrete: falta resolver a marcação da TEMPERATURA da massa na finalização da batelada
+  (aguardando a Qualidade)". Detalhes e perguntas para a Qualidade no ANDAMENTO.md (pendência "TEMPERATURA DA MASSA").
+  Quando resolvido, tirar este item daqui.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e fazer commit junto.
 
