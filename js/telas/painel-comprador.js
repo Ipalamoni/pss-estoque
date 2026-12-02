@@ -8,6 +8,7 @@ import { html, useState, useMemo, useApp, Cabecalho, Cartao, Etiqueta, Tabela, B
 import { CATEGORIAS, CATEGORIAS_CADASTRO, num, moeda, data, hojeISO, somarDias, diasEntre, pl, qu, qtdDupla, numeroPedido, contem, veValores, diaLocal } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
+import { AvisoRecebimentos } from '../resumos.js';
 
 const HORIZONTE_BARRA = 45;     // a barra de cobertura vai de 0 a 45 dias
 const SOBRANDO_DIAS = 90;       // mais de 90 dias de estoque = dinheiro parado
@@ -165,6 +166,7 @@ export function TelaPainelComprador() {
       <${Exportar} tabela="painel-comprador.acao" titulo="Painel do comprador — precisa de ação" arquivo=${`painel-comprador-${hoje}`}
         filtros=${SINAIS.find((s) => s[0] === sinal)[1]} colunas=${colunas.map((k) => ({ titulo: k.titulo, valor: k.exp, largura: k.largura }))} linhas=${lista} />
     </${Cabecalho}>
+    <${AvisoRecebimentos} />
     ${semHistorico && html`<p class="nota pc-nota">Ainda há pouco histórico de consumo: os dias de cobertura aparecem conforme a produção for dando baixa nos insumos.</p>`}
 
     <div class="cartoes pc-sinais">

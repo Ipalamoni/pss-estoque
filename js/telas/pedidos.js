@@ -5,7 +5,7 @@ import { pdfPedido, pdfTabela, salvarPDF, imprimirPDF, excel, pdfBlob, compartil
 import { Exportar } from '../exportar.js';
 import { HistoricoAuditoria } from '../historico.js';
 import { Icone } from '../icones.js';
-import { resumoPedido } from '../resumos.js';
+import { resumoPedido, AvisoRecebimentos } from '../resumos.js';
 export { resumoPedido };   // (mudou para resumos.js: o Início usa sem carregar esta tela inteira)
 
 export const COR_STATUS = { aberto: 'azul', parcial: 'laranja', recebido: 'verde', cancelado: 'cinza', encerrado: 'cinza' };
@@ -39,10 +39,8 @@ export function TelaPedidos() {
   const [pendencias, setPendencias] = useState(!!estadoRota?.pendencias);
   const [ultimas, setUltimas] = useState(false);
   useEffect(() => { if (estadoRota) setEstadoRota(null); }, []);
-  const pendRec = (dados.recebimentos || []).filter((r) => r.divergencia && !r.ciente_por);
 
   const todos = useMemo(() => dados.pedidos.map((p) => ({ ...p, r: resumoPedido(p, dados) })), [dados]);
-  const qtdDivPend = todos.filter((p) => p.r.divPendente).length;
   const linhas = useMemo(() => todos.filter((p) => {
     if (filtro === 'pendentes' && !p.r.pendente) return false;
     if (filtro === 'atrasados' && !p.r.atrasado) return false;
@@ -86,10 +84,7 @@ export function TelaPedidos() {
       ${podeFazer('pedido') && html`<button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Novo pedido</button>`}
     </${Cabecalho}>
     ${ultimas && html`<${UltimasCompras} aoFechar=${() => setUltimas(false)} />`}
-    ${pendRec.length > 0 && html`<div class="aviso-faixa">
-      <span>⚠ <b>${pl(pendRec.length, 'recebimento', 'recebimentos')} aguardando a ciência do comprador</b>${' '}
-        (${[qtdDivPend && pl(qtdDivPend, 'pedido com divergência', 'pedidos com divergência'), pendRec.filter((r) => !r.pedido_id).length && pl(pendRec.filter((r) => !r.pedido_id).length, 'sem pedido', 'sem pedido')].filter(Boolean).join(' · ')}).</span>
-      <button class="btn btn-destaque btn-peq" onClick=${() => setPendencias(true)}>Ver e dar ciência</button></div>`}
+    <${AvisoRecebimentos} aoVer=${() => setPendencias(true)} />
     <${Filtros} acoes=${html`<span class="nota">${pl(linhas.length, 'pedido', 'pedidos')}</span>
       <${Exportar} tabela="pedidos.telapedidos" titulo="Pedidos de compra" filtros=${pl(linhas.length, 'pedido', 'pedidos')} arquivo=${`pedidos-${hojeISO()}`} colunas=${colExp} linhas=${linhas}
         abas=${abasPedidos} totais=${['', '', '', '', '', '', 'TOTAL', moeda(total), '', '', '', '']} />`} ativos=${[filtro !== 'pendentes', situacoes.length, de, ate, forn].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Nº do pedido ou fornecedor" />`}>

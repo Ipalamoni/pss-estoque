@@ -113,3 +113,20 @@ function ModalFinalizarDia({ dia, aoFechar }) {
   </${Modal}>`;
 }
 
+// v2.40.1 (dono, 02/12): RECEBIMENTO PARA O COMPRADOR DAR CIÊNCIA (preço/quantidade diferente do pedido ou recebido SEM
+// pedido; o banco marca os dois como "divergência"). Aviso COMPACTO e discreto no Painel do comprador, Pedidos de
+// compra, Posição de estoque e Kardex (o sininho e o Início já mostram). Só para quem dá a ciência (comprador/admin).
+export const recebimentosParaCiencia = (dados) => (dados?.recebimentos || []).filter((r) => r.divergencia && !r.ciente_por);
+export function AvisoRecebimentos({ aoVer }) {
+  const { dados, podeFazer, ir } = useApp();
+  if (!podeFazer || !podeFazer('pedido')) return null;
+  const pend = recebimentosParaCiencia(dados);
+  if (!pend.length) return null;
+  const sem = pend.filter((r) => !r.pedido_id).length;
+  const dif = pend.length - sem;
+  const det = [dif && `${dif} com diferença do pedido`, sem && `${sem} sem pedido`].filter(Boolean).join(' · ');
+  return html`<div class="avisos-linha" role="status"><div class="aviso-chip"><${Icone} nome="aviso" tam=${18} />
+    <span><b>${pl(pend.length, 'recebimento', 'recebimentos')}</b> para dar ciência (${det})</span>
+    <button type="button" class="btn btn-destaque btn-peq" onClick=${() => (aoVer ? aoVer() : ir('pedidos', { pendencias: true }))}>Ver e dar ciência</button></div></div>`;
+}
+

@@ -3,6 +3,7 @@ import { html, useState, useMemo, useEffect, useApp, Modal, Busca, Etiqueta, Cab
 import { STATUS_ESTOQUE } from '../calc.js';
 import { veValores, CATEGORIAS, qtd, num, moeda, contem, qtdDupla, dataHora, hojeISO, mensagemErro, qu, plural, pl } from '../util.js';
 import { pdfTabela } from '../export.js';
+import { AvisoRecebimentos } from '../resumos.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
 
@@ -91,6 +92,7 @@ export function TelaEstoque() {
 
   return html`
     <${Cabecalho} titulo="Posição de estoque" sub=${`Atualizado em ${dataHora(dados.carregadoEm)} · consumo médio dos últimos ${params.janela_consumo_dias || 90} dias`} />
+    <${AvisoRecebimentos} />
     <${Filtros} ativos=${[status.length, grupo.length, classif.length, cats.length, completo].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto" />`}
       acoes=${html`<span class="nota">${agrupar ? pl(grupos2.length, 'grupo', 'grupos') : pl(linhas.length, 'item', 'itens')}</span>
       ${agrupar ? html`<${Exportar} tabela="estoque.telaestoque" titulo="Estoque por grupo e classificação" filtros=${dataHora(new Date())} arquivo=${`estoque-por-classificacao-${hojeISO()}`}

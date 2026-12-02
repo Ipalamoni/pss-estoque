@@ -5,6 +5,17 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 02/12/2026 · v2.40 MARCAS COM MAIÚSCULA + FARINHAS COM NOMES REAIS + AVISO DE CIÊNCIA PARA O COMPRADOR
+- Banco v2.40 APLICADO (4 × OK): `nome_padrao` mantém com maiúscula os NOMES PRÓPRIOS de marca (lista no banco:
+  Nordeste, Coamo, Anniela, Realta, Maria, Inês; marca nova = atualização do banco). Decisão do dono.
+- Farinhas renomeadas (salvar_produto, usuário conferencia): MP001 Farinha Nordeste (A), MPF2 Farinha Coamo (B),
+  MPF3 Farinha Anniela (C), MPF4 Farinha Realta (D), MPF5 Farinha Maria Inês (E).
+- App v2.40.1: `AvisoRecebimentos` (js/resumos.js) = aviso COMPACTO "N recebimentos para dar ciência (X com diferença
+  do pedido · Y sem pedido) [Ver e dar ciência]" no Painel do comprador, Pedidos de compra (substitui a faixa grande),
+  Posição de estoque e Kardex; só para quem dá a ciência (comprador/admin). Sininho e Início já mostravam.
+  Testado na demonstração: recebimento com preço maior e sem pedido aparecem nos 4 avisos, no Início e no sininho do
+  comprador; o botão abre a lista; depois da ciência tudo some.
+
 ## ✅ 30/11/2026 · v2.39.2 TABLET FIXADO: BOTÃO VOLTAR NÃO FECHA O ARTAS
 - Com a tela fixada (Samsung "Fixar a tela"), o Voltar do Android na tela inicial fechava o app e o tablet ficava
   preso na abertura, piscando a mensagem de desafixar. Agora, para o usuário do tablet (só padeiro/pesagem), o app
