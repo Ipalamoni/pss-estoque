@@ -8,6 +8,9 @@
 - `pss-estoque` e `pss-vendas` são apenas os nomes técnicos dos repositórios (o endereço do site depende deles; não
   renomear sem planejar). Nas telas, o nome é **Artas Indústria**; nas conversas, **Projeto Artas** (módulos: estoque/compras,
   produção, manutenção de veículos; vendas é o sistema de indicadores de vendas, em repositório separado).
+- O Artas é um PRODUTO da **Palamoni Consultoria Empresarial**, feito para ser COMERCIALIZADO (alinhado com o chat,
+  02/12/2026). Linhas planejadas: **Artas Indústria** (este repositório) e **Artas Gourmet** (restaurantes).
+  Registro da marca no INPI: a fazer (pendência do dono).
 
 Identidade visual: marca **Artas Indústria**, símbolo "Silos" (A formado por 3 colunas). Componente `js/marca.js`
 (`MarcaArtas`, `SimboloArtas`), arquivos em `icons/artas-*.svg`, ícones do app em `icons/`. Cor: grafite #3D3D3A no
@@ -30,6 +33,9 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   Quando resolvido, tirar este item daqui.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.
+- O CHAT do Claude (claude.ai) lê `CLAUDE.md`, `ANDAMENTO.md` e `CHANGELOG.md` DIRETO deste repositório: manter os três
+  atualizados e PUBLICADOS (push na `main`) a cada entrega. Mensagem que começa com "DECISÃO DO CHAT" vem do chat:
+  registrar no ANDAMENTO.md (seção "Decisões do chat", com a data) e aplicar.
 
 ## BACKUP · quando o dono disser "rodar backup do Artas", "backup do sistema Artas", "executar backup da versão atual" ou "faça um backup"
 É SEMPRE o BACKUP DE RESTAURAÇÃO COMPLETO (decisão do dono, 30/11/2026): uma pasta zipada com tudo para recriar o Artas
@@ -325,7 +331,9 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
   índices em `dados.mapa`, telas carregadas sob demanda (`preguicosa`) e adiantadas no tempo ocioso (respeita economia
   de dados); service worker guarda só o núcleo; `demo.js` só no modo demonstração.
 - Atualização do app: confere versão nova a cada 30 min e aplica sozinho em momento seguro (quiosque 20 s parado;
-  demais 10 min); sem perder digitação (`useRascunho`, `AreaProtegida`, `Modal`).
+  demais 10 min); sem perder digitação (`useRascunho`, `AreaProtegida`, `Modal`). Se o CSS não carregar
+  (`conferirVisual`, js/app.js): busca de novo em 1,5 s e, se ainda faltar, recarrega a página 1 vez (no máximo a cada
+  2 min). Testado em 02/12/2026 (falha curta: só busca de novo; falha longa: recarrega e abre com o visual).
 - Tablet quiosque: só a tela de trabalho, cada ação pede nome + senha de 6 números e a pessoa sai na hora; botão
   Voltar do Android não fecha o app (degrau no histórico); versão visível no topo.
 - Relatórios em "modo planilha": largura total, altura até o fim da janela, cabeçalho e total sempre à vista.
@@ -334,9 +342,9 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
 
 ## Pendências (lista viva no ANDAMENTO.md › "PENDÊNCIAS EM ABERTO")
 - ⏰ Temperatura da massa na finalização da batelada: aguardando a Qualidade (lembrete ativo acima).
-- Tablet: desligar atualização e reinício automáticos, bateria 80%; cadastrar operadores reais; usuário do tablet da
-  balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).
-- Propostas aguardando OK: coluna "O que falta" no tablet (Faturar hoje), recarregar sozinho se o CSS não carregar,
-  padeiro criar a própria senha, programação em pacotes, troca de farinha da masseira pela regra do grupo.
+- Tablet: desligar o reinício automático e ligar "permanecer ativo" (atualização automática e bateria 80% já
+  feitos); cadastrar operadores reais; usuário do tablet da balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).
+- Propostas aguardando OK: coluna "O que falta" no tablet (Faturar hoje), padeiro criar a própria senha, programação em pacotes, troca de farinha da masseira pela regra do grupo.
 - Fim da fase de testes: limpeza final preservando o usuário protegido. Backup do sistema de vendas pendente.
+- Dono: guardar no Drive ("Backups sistema estoque") os backups de 24/11 e 30/11; registro da marca no INPI.
 - Futuro decidido: estoque de pão pronto no Faturamento, módulo de embalagem, frota lendo o Firebird direto.

@@ -8,6 +8,11 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 ---
 
 ## 02/12/2026
+- **Alinhamento com o chat do claude.ai** (documentação): teste confirmou a recarga automática quando o CSS não
+  carrega (`conferirVisual`, existente desde v2.27.1/v2.28.0); CLAUDE.md com o Artas como produto da Palamoni
+  (linhas Artas Indústria e Artas Gourmet; INPI a fazer) e a regra de manter CLAUDE.md/ANDAMENTO.md/CHANGELOG.md
+  publicados para o chat ler, com registro das mensagens "DECISÃO DO CHAT"; pendências do tablet e do Drive atualizadas.
+- **Documentação**: visão geral do sistema no CLAUDE.md e este CHANGELOG.md (commit `1856558`).
 - **Pendência ativa registrada** (commit `5193ee3`): marcação da TEMPERATURA da massa na finalização da batelada;
   lembrete no CLAUDE.md a cada tarefa até resolver; perguntas para a Qualidade no ANDAMENTO. Nada implementado ainda.
 - **Limpeza repetível da fase de testes** (`c95e1ae`): ponto de partida das demonstrações guardado no banco (schema

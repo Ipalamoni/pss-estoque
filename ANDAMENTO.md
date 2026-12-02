@@ -5,6 +5,15 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
+- 02/12/2026 · alinhamento com o chat: (1) "recarregar sozinho quando o CSS não carregar" já existia (v2.27.1/v2.28.0,
+  `conferirVisual` em js/app.js): TESTADO hoje (falha curta → busca de novo sem recarregar; falha longa → recarrega 1
+  vez e abre com o visual) e retirado das pendências. (2) Artas = produto da Palamoni Consultoria Empresarial para
+  comercializar; linhas Artas Indústria (este repositório) e Artas Gourmet (restaurantes); INPI a fazer. (3) Tablet:
+  feitos atualização automática desligada e bateria 80%; faltam reinício automático e permanecer ativo. (4) Drive:
+  backups de 24/11 e 30/11 AINDA NÃO guardados (dono). (5) Regra nova no CLAUDE.md: manter os 3 arquivos publicados
+  a cada entrega; mensagens "DECISÃO DO CHAT" são registradas aqui e aplicadas.
+
 ## ✅ 02/12/2026 · DOCUMENTAÇÃO: VISÃO GERAL NO CLAUDE.md + CHANGELOG.md (pedido do dono)
 - CLAUDE.md: as regras permanentes ficaram iguais; acrescentada a "VISÃO GERAL DO SISTEMA" (objetivo, tecnologias,
   pastas, papéis, telas, modelo de dados com as 48 tabelas, regras de negócio, parâmetros, decisões técnicas,
@@ -92,21 +101,23 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
 Depende do dono:
-- Tablet da produção: fixação da tela FEITA pelo dono (30/11); falta desligar atualização automática (Configurações › Atualização de software; Opções do
-  desenvolvedor › Atualizações automáticas do sistema), reinício automático, Galaxy Store "Nunca", proteger bateria
-  80%, permanecer ativo, fixar o Artas (passo a passo dado no chat em 30/11).
+- Tablet da produção: FEITOS pelo dono: tela fixada (30/11), atualização automática desligada e bateria protegida em
+  80% (02/12). FALTA: desligar o reinício automático (Assistência do aparelho e bateria › Otimização automática) e
+  ligar "Permanecer ativo" (Opções do desenvolvedor); Galaxy Store em "Nunca" (passo a passo dado em 30/11).
 - Cadastrar os operadores reais (padeiros e balança, senha de 6 números digitada pela pessoa); criar o usuário do
   tablet da BALANÇA (papel só Pesagem); dar ao engenheiro os papéis engenharia + gestor da produção.
 - Cadastrar fichas por massa (rendimento) e produtos comerciais; preencher tempos e tolerâncias; 2ª etapa do
   rendimento em pacotes com o engenheiro; embalagens em bobina (compra em kg + fator).
 - Usuário `conferencia` (do Claude): tirar os papéis Integração e Padeiro.
+- Registro da marca Artas no INPI (produto da Palamoni para comercializar; linhas Artas Indústria e Artas Gourmet).
 - Segurança: revogar tokens antigos do Supabase; GitHub com 2º e-mail e verificação em 2 etapas.
-- Backups: guardar no Drive o zip v2.38.0 (30/11); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
+- Backups: guardar no Drive ("Backups sistema estoque") os backups de 24/11 e 30/11 (dono confirmou em 02/12 que
+  ainda NÃO guardou); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
 - ⏰ TEMPERATURA DA MASSA na finalização da batelada: aguardando a Qualidade (ver pendência ativa acima).
 - Faturar hoje: redesenhar a coluna "O que falta" (no tablet pede rolagem lateral).
-- Artas recarregar sozinho quando o CSS não carregar (tablet). Padeiro criar a própria senha no 1º acesso.
+- Padeiro criar a própria senha no 1º acesso.
 - Rendimento em pacotes: estimativa da programação em pacotes; campo "peso do pacote" para outras gramaturas.
 - Subtítulo cortado embaixo do nome da masseira (o dono ia conferir na tela).
 - Opcionais: esconder custos também no banco para pesagem/padeiro; levar os testes para o repositório.
@@ -238,7 +249,7 @@ Futuro já decidido: estoque de pão pronto no Faturamento; módulo de embalagem
   tablet após desafixar" ligados. FALTA: desligar o download automático de atualizações (o dono não achou a opção;
   estava atualizando o sistema manualmente: retomar depois), e conferir se fez "Permanecer ativo" (opções do
   desenvolvedor), "Proteção da bateria" (80%) e "Reinício automático" desligado; fixar o Artas e testar.
-  Ideia proposta ao dono (aguardando OK): o Artas recarregar sozinho quando o CSS não carregar.
+  Recarregar sozinho quando o CSS não carregar: JÁ FEITO (v2.27.1/v2.28.0) e testado em 02/12/2026.
 - Feito em 27/11: v2.26.0 (consumo médio só na janela, aplicado), v2.26.1 (carga e tempo real sob medida por
   papel), v2.27.0 (nome da produção × produto comercial), integração ERP 1.1.0 (2º destino vendas, rodando no
   servidor desde 26/11 21:42, valores em R$ chegando). Pacote de instruções do VENDAS entregue ao dono.
@@ -546,7 +557,7 @@ Futuro já decidido: estoque de pão pronto no Faturamento; módulo de embalagem
 - [ ] Cadastrar as fichas por MASSA (nome da produção + nome da base + rendimento em kg) e os Produtos comerciais (marca → massa, peso do pacote).
 - [x] Banco v2.27 (Produtos comerciais) aplicado em 29/11/2026.
 - [ ] Conferir no `artas.log` do servidor se aparecem as linhas "Enviado ao VENDAS".
-- [ ] Tablet da produção: desligar o download automático de atualizações do sistema e terminar os ajustes (permanecer ativo, proteção da bateria, reinício automático, fixar o Artas).
+- [ ] Tablet da produção: falta desligar o reinício automático e ligar "permanecer ativo" (atualização automática desligada, bateria 80% e tela fixada: feitos).
 - [ ] Dar ao engenheiro da produção os papéis "engenharia" + "Gestor da produção".
 - [ ] Preencher tempos e tolerâncias nas Fichas técnicas.
 - [ ] Criar o usuário do tablet da produção.
