@@ -5,6 +5,16 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 02/12/2026 · LIMPEZA: VOLTOU AO PONTO DE PARTIDA DAS DEMONSTRAÇÕES (OK do dono)
+- Ponto de partida = carga de 29/11 (46 implantações) + ajuste das farinhas de 30/11 (inventário): guardado no banco
+  (schema `demo_base`; conferido de 2 jeitos: lançamentos que ficam × foto do backup de 30/11, iguais).
+- Apagado dos testes do dono (nada do usuário protegido): 75 lançamentos, 13 programações, 5 pesagens, 5 bateladas,
+  4 transferências, 1 recebimento, 27 avisos. Cópia em `backup_demo_20261201_2350`; auditoria "LIMPEZA DOS TESTES".
+  Conferência 4 × OK; saldos: Coamo 400.000, Nordeste 350.000, Anniela 300.000, Maria Inês 260.000, Realta 220.000,
+  integral 70.000 kg.
+- Repetível: `ferramentas/zerar_demonstracao.sql` (CLAUDE.md › LIMPEZA). Testado no banco de demonstração (trava do
+  protegido para sem apagar; limpeza volta saldos e custos exatamente; 2ª vez também).
+
 ## ✅ 02/12/2026 · v2.40 MARCAS COM MAIÚSCULA + FARINHAS COM NOMES REAIS + AVISO DE CIÊNCIA PARA O COMPRADOR
 - Banco v2.40 APLICADO (4 × OK): `nome_padrao` mantém com maiúscula os NOMES PRÓPRIOS de marca (lista no banco:
   Nordeste, Coamo, Anniela, Realta, Maria, Inês; marca nova = atualização do banco). Decisão do dono.

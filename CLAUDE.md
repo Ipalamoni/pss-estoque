@@ -59,12 +59,23 @@ GUIA_DO_DONO.md (tela a tela), ESPECIFICACAO_DO_SISTEMA.md e CONFERENCIA/ (SHA-2
    `js/demo/banco-demo.sql` (o backup monta o banco completo a partir dos dois). Dados e nomes de pessoas NUNCA vão para
    o repositório (é público): só para dentro do zip.
 
-## LIMPEZA · quando o dono disser "zerar a base de testes" (ou "repetir a limpeza dos testes")
-Procedimento e scripts (L1 conferir, L1b quem cadastrou, L2 zerar, L3 voltar atrás) no documento do Projeto
-`claude/limpeza-dados-teste.md` (privado: tem nomes; NUNCA copiar os scripts para este repositório público).
-Ler o documento inteiro, conferir as regras com o dono, testar no banco de demonstração (PostgreSQL local com
-`js/demo/banco-demo.sql`) e só rodar o L2 com o OK dele depois da conferência L1/L1b. A frota nunca é tocada.
-Feita pela 1ª vez em 26/11/2026. Se já houver dados reais, avisar que a limpeza os apagaria e ajustar antes.
+## LIMPEZA · quando o dono disser "volta como estava antes", "zerar a base de testes" ou "repetir a limpeza dos testes"
+FASE DE TESTES (decisão do dono, 02/12/2026): voltar SEMPRE ao PONTO DE PARTIDA DAS DEMONSTRAÇÕES (carga de 29/11 +
+ajuste das farinhas de 30/11), com os mesmos saldos, para ele simular do zero.
+- Rodar `ferramentas/zerar_demonstracao.sql` inteiro pela Management API (`checar_sql.py` antes). Ele: PARA sem apagar
+  nada se houver registro de usuário PROTEGIDO no que seria apagado; copia tudo para `backup_demo_<data>` (para
+  desfazer); apaga o operacional (lançamentos fora da carga, programações, pesagens, bateladas, transferências,
+  requisições, recebimentos, inventários e avisos da produção); recoloca saldos e custos do ponto de partida; registra
+  "LIMPEZA DOS TESTES" na auditoria; mostra a CONFERÊNCIA (tudo OK). Contar ao dono o que saiu.
+- O ponto de partida e a lista de usuários protegidos ficam SÓ no banco (schema `demo_base`, fora da API do site;
+  `demo_base.info` › `usuarios_protegidos`). Nunca nomes nem ids no repositório. Cadastros, usuários, padeiros, pedidos
+  de compra, frota, ERP e auditoria nunca são tocados.
+- USUÁRIO PROTEGIDO: o comprador que está fazendo cadastros reais (o dono disse quem). Se a trava parar, mostrar ao
+  dono o que é dele e perguntar antes de qualquer coisa.
+FIM DOS TESTES (quando o dono pedir): apagar TUDO que foi teste, MENOS o que foi feito pelo usuário protegido. Fazer
+antes a conferência (o que sai, o que fica, por quem foi feito), mostrar ao dono e só apagar com o OK dele; cópia e
+auditoria como acima. O documento antigo de limpeza fica no Projeto (`claude/limpeza-dados-teste.md`, privado).
+A frota nunca é tocada. Se já houver dados reais, avisar que a limpeza os apagaria e ajustar antes.
 
 ## 1. Segurança máxima (prioridade número 1)
 - Nunca colocar segredo no código: chave `service_role`, senhas, tokens. Só a chave **publicável** do Supabase pode ficar no `config.js`.
