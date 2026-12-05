@@ -185,9 +185,19 @@ def exportar_dados(ref):
     usuarios = api_sql(ref, """select coalesce(json_agg(json_build_object('id', id, 'email', email, 'criado_em', created_at,
         'confirmado_em', email_confirmed_at, 'app', raw_app_meta_data, 'meta', raw_user_meta_data) order by created_at), '[]') v from auth.users""")[0]['v']
     versao = api_sql(ref, "select versao v from public.versao_banco where versao ~ '^[0-9.]+$' order by string_to_array(versao, '.')::int[] desc limit 1")[0]['v']
-    return tabelas, dados, usuarios, versao
+    # ponto de partida das demonstrações e usuários protegidos (schema demo_base, fora da API do site; dez/2026)
+    extra = {}
+    defs = api_sql(ref, """select c.relname t, json_agg(json_build_object('c', a.attname, 'tipo', format_type(a.atttypid, a.atttypmod)) order by a.attnum) cols,
+        (select json_agg(k.attname order by k.attnum) from pg_index i join pg_attribute k on k.attrelid = i.indrelid and k.attnum = any(i.indkey)
+          where i.indrelid = c.oid and i.indisprimary) pk
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+        where n.nspname = 'demo_base' and c.relkind = 'r' group by c.oid, c.relname order by c.relname""")
+    for d in defs:
+        extra[d['t']] = {'cols': d['cols'], 'pk': d['pk'] or [],
+                         'dados': api_sql(ref, f'select coalesce(json_agg(x), \'[]\') v from demo_base."{d["t"]}" x')[0]['v']}
+    return tabelas, dados, usuarios, versao, extra
 
-def sql_restaurar(tabelas, dados, usuarios, versao_banco, versao, data):
+def sql_restaurar(tabelas, dados, usuarios, versao_banco, versao, data, extra=None):
     def lit(obj):
         j = json.dumps(obj, ensure_ascii=False)
         tag = '$dados$'
@@ -230,6 +240,17 @@ def sql_restaurar(tabelas, dados, usuarios, versao_banco, versao, data):
         ov = ' overriding system value' if any(c['id'] for c in cs) else ''
         L.append(f'-- {t}: {len(dados[t])} registro(s)')
         L.append(f'insert into public."{t}" ({nomes}){ov}\nselect {nomes} from jsonb_populate_recordset(null::public."{t}", {lit(dados[t])});')
+    if extra:
+        L += ['', '-- 2b) PONTO DE PARTIDA DAS DEMONSTRAÇÕES e usuários protegidos (schema demo_base, fora da API do site;',
+              '--     usado por ferramentas/zerar_demonstracao.sql: "volta como estava antes")',
+              'create schema if not exists demo_base;', 'revoke all on schema demo_base from public, anon, authenticated;']
+        for t, d in extra.items():
+            cols = ', '.join(f'"{c["c"]}" {c["tipo"]}' for c in d['cols']) + (f', primary key ({", ".join(chr(34) + k + chr(34) for k in d["pk"])})' if d['pk'] else '')
+            L.append(f'create table if not exists demo_base."{t}" ({cols});')
+            L.append(f'revoke all on demo_base."{t}" from public, anon, authenticated;')
+            if d['dados']:
+                nomes = ', '.join(f'"{c["c"]}"' for c in d['cols'])
+                L.append(f'insert into demo_base."{t}" ({nomes}) select {nomes} from jsonb_populate_recordset(null::demo_base."{t}", {lit(d["dados"])});')
     L += ['', '-- 3) numeração automática continua de onde parou']
     for t, cs in tabelas.items():
         for c in cs:
@@ -238,6 +259,7 @@ def sql_restaurar(tabelas, dados, usuarios, versao_banco, versao, data):
     L += ['', 'commit;', '', '-- CONFERÊNCIA: a coluna "esperado" tem que ser igual a "encontrado" em todas as linhas']
     partes = [f"select 'usuários de login' item, (select count(*) from auth.users)::int encontrado, {len(usuarios)} esperado"]
     partes += [f"select '{t}', (select count(*) from public.\"{t}\")::int, {len(dados[t])}" for t in tabelas]
+    partes += [f"select 'demo_base.{t}', (select count(*) from demo_base.\"{t}\")::int, {len(d['dados'])}" for t, d in (extra or {}).items()]
     L.append('select item, encontrado, esperado, case when encontrado >= esperado then \'OK\' else \'ATENÇÃO\' end resultado from (\n  '
              + '\n  union all '.join(partes) + '\n) r order by item;')
     return '\n'.join(L) + '\n'
@@ -285,11 +307,15 @@ def main():
     # dados de hoje (privados: só no zip)
     admin, admin_nome, resumo = 'SEU-USUARIO', 'SEU NOME', ['- Dados de produção: **não incluídos** (backup feito com --sem-dados).']
     if not a.sem_dados:
-        tabelas, dados, usuarios, versao_banco = exportar_dados(ref_proj)
+        tabelas, dados, usuarios, versao_banco, extra = exportar_dados(ref_proj)
         if versao_banco != ref['ultima']:
             sys.exit(f'PARE: o banco de produção está na versão {versao_banco} e o código na {ref["ultima"]}. Aplique a atualização antes do backup.')
+        # impressão digital da SEGURANÇA de produção (cada função, regra de acesso, gatilho, privilégio): o teste de
+        # restauração (ferramentas/testar_restauracao.mjs) compara com o banco reconstruído, item por item
+        seg = api_sql(ref_proj, ler('ferramentas/conferir_seguranca.sql'))[0]['v']
+        open(os.path.join(pasta, 'CONFERENCIA', 'seguranca-producao.json'), 'w', encoding='utf-8').write(json.dumps(seg, ensure_ascii=False, indent=1))
         priv = os.path.join(pasta, 'DADOS_PRIVADOS'); os.makedirs(priv)
-        sql = sql_restaurar(tabelas, dados, usuarios, versao_banco, versao, data)
+        sql = sql_restaurar(tabelas, dados, usuarios, versao_banco, versao, data, extra)
         open(os.path.join(priv, 'restaurar-dados.sql'), 'w', encoding='utf-8').write(sql)
         open(os.path.join(priv, 'usuarios.md'), 'w', encoding='utf-8').write(f'# Usuários em {data} (CONFIDENCIAL · sem senhas)\n\n' + usuarios_de_dados(dados, usuarios))
         email = {u['id']: u['email'] for u in usuarios}

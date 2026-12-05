@@ -50,5 +50,22 @@ const leit = await db.transaction(async (tx) => { await tx.query(`select set_con
   return (await tx.query(`select (select count(*) from public.produtos)::int produtos, (select count(*) from public.programacoes)::int programacoes`)).rows[0]; });
 console.log('5) admin restaurado lendo pelo acesso normal:', JSON.stringify(leit));
 console.log('6) senhas: todos os usuários com "trocar senha" =', (await db.query(`select bool_and((raw_user_meta_data->>'trocar_senha')::boolean) v from auth.users`)).rows[0].v);
+// 7) SEGURANÇA IGUAL À DE PRODUÇÃO: compara a impressão digital (funções, regras de acesso, gatilhos, privilégios)
+const refSeg = B + '/CONFERENCIA/seguranca-producao.json';
+if (fs.existsSync(refSeg)) {
+  const prod = JSON.parse(fs.readFileSync(refSeg, 'utf8'));
+  const rec = (await db.query(fs.readFileSync(B + '/site/ferramentas/conferir_seguranca.sql', 'utf8'))).rows[0].v;
+  const dif = [];
+  for (const k of Object.keys(prod)) {
+    const chave = (x) => (typeof x === 'object' && x ? (x.f || x.t || x.r || x.g || x.s) : x);
+    const mp = new Map((prod[k] || []).map((x) => [chave(x), JSON.stringify(x)]));
+    const mr = new Map((rec[k] || []).map((x) => [chave(x), JSON.stringify(x)]));
+    for (const [c, v] of mp) if (mr.get(c) !== v) dif.push(`${k}: ${c} ${mr.has(c) ? 'DIFERENTE' : 'FALTANDO'}`);
+    for (const c of mr.keys()) if (!mp.has(c)) dif.push(`${k}: ${c} A MAIS no reconstruído`);
+  }
+  const tot = Object.entries(prod).map(([k, x]) => `${(x || []).length} ${k}`).join(', ');
+  if (dif.length) { falhou = true; console.log('7) segurança: ATENÇÃO,', dif.length, 'diferença(s):', dif.slice(0, 15).join(' | ')); }
+  else console.log('7) segurança IGUAL à de produção, item por item (' + tot + ')');
+} else console.log('7) segurança: sem referência de produção no pacote (backup --sem-dados)');
 console.log(falhou ? 'RESULTADO: FALHOU (não entregue o backup)' : 'RESULTADO: RESTAURAÇÃO OK');
 process.exit(falhou ? 1 : 0);

@@ -89,6 +89,8 @@ antigas, use-as. Recomende ligar a verificação em duas etapas nas duas.
   fichas técnicas, auditoria e preferências.
 - No fim, a tabela de CONFERÊNCIA deve mostrar `OK` em todas as linhas.
 - Ele se recusa a rodar num banco que já tenha pedidos/movimentos/produções (proteção contra sobrescrever).
+- Também recria, numa área FECHADA para o site (schema `demo_base`), o ponto de partida das demonstrações e a lista de
+  usuários protegidos, usados pelo `site/ferramentas/zerar_demonstracao.sql` ("volta como estava antes").
 - Se o dono quiser começar **sem** os dados antigos, pule este passo e use o passo 7B.
 
 ### Passo 5 · Função do servidor `admin-usuarios`
@@ -164,6 +166,12 @@ atualização automática e o reinício automático do sistema, "Permanecer ativ
 1. Arquivos: clonar o repositório publicado e rodar `python3 CONFERENCIA/conferir_arquivos.py <pasta-do-clone>`.
    Esperado: `TODOS OS ARQUIVOS IDÊNTICOS` (ou só `config.js` e `index.html` diferentes, se fez o passo 6).
 2. Banco: SQL Editor › colar `CONFERENCIA/conferir-banco.sql` › Run. Todas as linhas `OK`.
+2b. SEGURANÇA IGUAL À DE HOJE: `CONFERENCIA/seguranca-producao.json` é a impressão digital da segurança do banco
+   original (cada função: se confere o papel, search_path, quem pode executar, conteúdo; cada tabela: regra de acesso
+   ligada e o que sem login/logado pode fazer; cada regra de acesso; cada gatilho: travas de não apagar, auditoria,
+   padronização de nomes; tempo real; área privada). Rode `site/ferramentas/conferir_seguranca.sql` no SQL Editor do
+   banco novo e compare com o arquivo: tem que ser IGUAL. Com terminal: `node site/ferramentas/testar_restauracao.mjs
+   <pasta do backup>` faz essa comparação sozinho (item 7 "segurança IGUAL").
 3. Visual: abrir o site e comparar com `ESPECIFICACAO_DO_SISTEMA.md` (menu na mesma ordem, marca Artas Indústria
    grafite no tema claro e branca no escuro, logo PSS ao lado, ícone do app com o "A" de 3 colunas).
 4. Rodapé do menu mostra **versão @@VERSAO@@**. Dados: abrir Estoque, Pedidos e Produção e conferir com o dono.

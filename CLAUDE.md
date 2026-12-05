@@ -42,7 +42,7 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
 DO ZERO, idêntico ao que está no ar (telas, aparência, funções, regras, parâmetros, banco, dados), mesmo que o dono
 perca tudo (conta do Claude, GitHub, Supabase). Ele arrasta a pasta para qualquer IA e ela o guia do início ao fim.
 Conteúdo: código inteiro (`site/`, com CLAUDE.md e ANDAMENTO.md), banco completo, dados do dia + usuários sem senhas
-(`DADOS_PRIVADOS/restaurar-dados.sql`), PROMPT_RECONSTRUCAO.md (para a IA, inclusive como conduzir um dono não técnico),
++ ponto de partida das demonstrações e usuários protegidos (`demo_base`) (`DADOS_PRIVADOS/restaurar-dados.sql`), PROMPT_RECONSTRUCAO.md (para a IA, inclusive como conduzir um dono não técnico),
 GUIA_DO_DONO.md (tela a tela), ESPECIFICACAO_DO_SISTEMA.md e CONFERENCIA/ (SHA-256 + conferência do banco).
 0. **PRIMEIRO, VARRER AS NOVIDADES desde o último backup** (o sistema muda o tempo todo; o backup tem que cobrir tudo):
    achar o último "BACKUP COMPLETO" no ANDAMENTO.md e ver `git log` desde ele. Levantar: telas novas (MENU em `js/app.js`),
@@ -57,7 +57,9 @@ GUIA_DO_DONO.md (tela a tela), ESPECIFICACAO_DO_SISTEMA.md e CONFERENCIA/ (SHA-2
    API com o token dos segredos de rede; sem token, avisar o dono e pedir, ou usar `--sem-dados` só se ele aceitar).
 3. Se o script disser que atualizou `banco/00-instalar-banco-completo.sql`, fazer commit + push e rodar de novo.
 4. TESTAR (obrigatório, com o zip descompactado): `python3 -I CONFERENCIA/conferir_arquivos.py` (todos idênticos);
-   `node ferramentas/testar_restauracao.mjs <pasta>` (RESTAURAÇÃO OK); e a RECONSTRUÇÃO DO ZERO comparada com o site
+   `node ferramentas/testar_restauracao.mjs <pasta>` (RESTAURAÇÃO OK, inclusive o item 7: SEGURANÇA IGUAL à de produção,
+   item por item, pela impressão digital `ferramentas/conferir_seguranca.sql` gravada no zip: funções, privilégios,
+   regras de acesso, gatilhos, tempo real, área privada `demo_base`); e a RECONSTRUÇÃO DO ZERO comparada com o site
    oficial: `node ferramentas/reconstruir_e_comparar.cjs <pasta> <saída> <arquivo-da-senha>` (usuário `conferencia`;
    a senha fica SÓ no rascunho do Claude; se perdeu, gerar outra pelo banco e guardar só no rascunho, autorizado pelo
    dono em 30/11/2026). Diferença só de dado lançado depois da exportação (ex.: pedidos do ERP, a cada 30 min) é
