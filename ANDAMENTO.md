@@ -5,6 +5,12 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 👉 RETOMAR AQUI (05/12/2026): o dono vai abrir uma CONVERSA NOVA
+- Documento de passagem atualizado: `CONTEXTO_PROJETO.md` (situação, combinados, pendências e a mensagem de abertura).
+- Pedido em aberto: VARREDURA DE SEGURANÇA com o Claude Security. Não rodou nesta sessão (sem o modo Workflow). Para
+  rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
+  nova, pedir de novo.
+
 ## ✅ 05/12/2026 · BACKUP COMPLETO v2.40.1 entregue (`backup_artas_v2.40.1_2026-12-05.zip`; código `ad12ad2`)
 - Varredura desde o backup de 30/11 (`6c79cc3`): v2.39–v2.40.1, banco v2.40, limpeza repetível, CHANGELOG. FALTAVA no
   pacote o ponto de partida das demonstrações (`demo_base`): o backup passou a incluir (DADOS_PRIVADOS).

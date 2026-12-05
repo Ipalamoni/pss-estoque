@@ -8,6 +8,8 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 ---
 
 ## 05/12/2026
+- **Documento de passagem** (`CONTEXTO_PROJETO.md` reescrito, sem nomes de pessoas): situação, combinados, pendências
+  e mensagem para abrir a conversa nova. Varredura do Claude Security pedida e não rodada (sessão sem o modo Workflow).
 - **Backup completo v2.40.1** (`44ae3a3`, `ad12ad2`): o backup passou a incluir o ponto de partida das demonstrações
   e os usuários protegidos (`demo_base`) e a conferência de SEGURANÇA item por item (`ferramentas/conferir_seguranca.sql`;
   referência de produção no zip; comparação no `testar_restauracao.mjs`, item 7). Prompt de reconstrução atualizado.
