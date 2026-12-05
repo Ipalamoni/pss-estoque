@@ -7,6 +7,13 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 05/12/2026
+- **Backup completo v2.40.1** (`44ae3a3`, `ad12ad2`): o backup passou a incluir o ponto de partida das demonstrações
+  e os usuários protegidos (`demo_base`) e a conferência de SEGURANÇA item por item (`ferramentas/conferir_seguranca.sql`;
+  referência de produção no zip; comparação no `testar_restauracao.mjs`, item 7). Prompt de reconstrução atualizado.
+  Testes: arquivos idênticos, restauração 53 × OK, segurança igual (139 funções, 48 tabelas, 47 regras, 75 gatilhos),
+  limpeza funcionando no reconstruído, 10 telas iguais ao site oficial.
+
 ## 02/12/2026
 - **Alinhamento com o chat do claude.ai** (documentação): teste confirmou a recarga automática quando o CSS não
   carrega (`conferirVisual`, existente desde v2.27.1/v2.28.0); CLAUDE.md com o Artas como produto da Palamoni

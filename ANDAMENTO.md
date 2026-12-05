@@ -5,6 +5,17 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 05/12/2026 · BACKUP COMPLETO v2.40.1 entregue (`backup_artas_v2.40.1_2026-12-05.zip`; código `ad12ad2`)
+- Varredura desde o backup de 30/11 (`6c79cc3`): v2.39–v2.40.1, banco v2.40, limpeza repetível, CHANGELOG. FALTAVA no
+  pacote o ponto de partida das demonstrações (`demo_base`): o backup passou a incluir (DADOS_PRIVADOS).
+- NOVO: conferência de SEGURANÇA item por item (`ferramentas/conferir_seguranca.sql`: cada função com definer,
+  search_path, quem executa e conteúdo; cada tabela com RLS e privilégios; cada regra de acesso; cada gatilho; tempo
+  real; área privada). Referência de produção gravada no zip (`CONFERENCIA/seguranca-producao.json`).
+- TESTES: 161 arquivos idênticos; restauração 53 × OK (20.503 registros); SEGURANÇA IGUAL à de produção (139 funções,
+  48 tabelas, 47 regras, 75 gatilhos, 23 tempo real, 1 área privada); "zerar a base de testes" funciona no
+  reconstruído (4 × OK); reconstrução do zero × site oficial: 10 telas IGUAIS, versão 2.40.1. Sem segredos.
+- `ad12ad2` é o ponto de partida da varredura do próximo backup. Dono guarda no Drive (ainda não guardou 24/11 e 30/11).
+
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
 - 02/12/2026 · alinhamento com o chat: (1) "recarregar sozinho quando o CSS não carregar" já existia (v2.27.1/v2.28.0,
   `conferirVisual` em js/app.js): TESTADO hoje (falha curta → busca de novo sem recarregar; falha longa → recarrega 1
@@ -111,7 +122,7 @@ Depende do dono:
 - Usuário `conferencia` (do Claude): tirar os papéis Integração e Padeiro.
 - Registro da marca Artas no INPI (produto da Palamoni para comercializar; linhas Artas Indústria e Artas Gourmet).
 - Segurança: revogar tokens antigos do Supabase; GitHub com 2º e-mail e verificação em 2 etapas.
-- Backups: guardar no Drive ("Backups sistema estoque") os backups de 24/11 e 30/11 (dono confirmou em 02/12 que
+- Backups: guardar no Drive ("Backups sistema estoque") os backups de 24/11, 30/11 e 05/12 (dono confirmou em 02/12 que
   ainda NÃO guardou); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
