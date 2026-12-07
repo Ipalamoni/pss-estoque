@@ -29,7 +29,9 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
 
 - ⏰ LEMBRETE ATIVO (pedido do dono, 02/12/2026; vale até ele dizer que resolveu): a CADA tarefa do projeto, lembrar
   o dono em uma linha: "Lembrete: falta resolver a marcação da TEMPERATURA da massa na finalização da batelada
-  (aguardando a Qualidade)". Detalhes e perguntas para a Qualidade no ANDAMENTO.md (pendência "TEMPERATURA DA MASSA").
+  (aguardando o engenheiro dizer o que fazer fora da faixa)". Desenho já decidido (07/12: flag "Controlar temperatura"
+  + faixa mín./máx. no cadastro do PI; temperatura digitada ao finalizar a batelada) no ANDAMENTO.md (pendência
+  "TEMPERATURA DA MASSA"). NÃO implementar antes da resposta do dono.
   Quando resolvido, tirar este item daqui.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.
@@ -344,7 +346,7 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
   arquivo em `banco/` e bloco de CONFERÊNCIA; versões registradas em `versao_banco`.
 
 ## Pendências (lista viva no ANDAMENTO.md › "PENDÊNCIAS EM ABERTO")
-- ⏰ Temperatura da massa na finalização da batelada: aguardando a Qualidade (lembrete ativo acima).
+- ⏰ Temperatura da massa: desenho decidido (07/12); aguardando o engenheiro sobre a ação fora da faixa (lembrete ativo acima).
 - Tablet: desligar o reinício automático e ligar "permanecer ativo" (atualização automática e bateria 80% já
   feitos); cadastrar operadores reais; usuário do tablet da balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).
 - Propostas aguardando OK: coluna "O que falta" no tablet (Faturar hoje), padeiro criar a própria senha, programação em pacotes, troca de farinha da masseira pela regra do grupo.

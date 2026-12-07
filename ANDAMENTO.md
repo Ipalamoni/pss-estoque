@@ -107,7 +107,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Hoje o padeiro anota num PAPEL a temperatura da massa quando finaliza a batelada. Fora do padrão, o pão pode crescer
   demais ou de menos. Objetivo: campo para anotar a temperatura ao FINALIZAR a batelada (tablet da masseira) e
   RELATÓRIOS para a Qualidade.
-- Situação: AGUARDANDO O DONO conversar com a Qualidade (marcou para 03/12/2026). NÃO implementar antes.
+- Situação: desenho definido pelo dono em 07/12 (abaixo); falta só a resposta do engenheiro sobre a ação fora da faixa. NÃO implementar antes.
 - Perguntas para a Qualidade: (1) temperatura ideal e faixa aceitável (mín./máx., em °C), é uma só ou muda por massa?
   (2) em que momento mede (ao sair da masseira?) e com qual termômetro; (3) o que fazer quando sai da faixa (só
   registrar, avisar alguém, corrigir algo?); (4) é obrigatório em toda batelada?; (5) que relatório a Qualidade quer
@@ -116,6 +116,18 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   para a temperatura (é a única digitação além da senha); faixa por ficha técnica (engenharia preenche); fora da
   faixa = aviso laranja/vermelho com ícone + texto, SEM travar a produção; fica registrado padeiro, hora e tablet;
   relatório "Temperatura das massas" para a Qualidade (filtros, Excel/PDF).
+- **DESENHO DECIDIDO PELO DONO (07/12/2026) · NÃO IMPLEMENTAR AINDA:**
+  1. O controle fica no CADASTRO DO PI (ficha técnica), não preso ao nível "massa": opção **"Controlar temperatura"**
+     (sim/não). Motivo: há produtos com mais de uma etapa que precisam de medição, ex.: PANETONE = 1ª massa
+     ("esponja", o miolo) + 2ª massa (esponja batida com o resto da massa) → 2 medições, uma em cada PI.
+  2. Marcando SIM, aparecem os campos **mínimo e máximo (°C)**: uma faixa POR PI (cada massa a sua).
+  3. No processo já desenhado, ao **FINALIZAR A BATELADA** de um PI com o controle ligado, o operador vê o botão
+     **"Temperatura da massa"** e digita a temperatura final (ex.: 22). Fica registrado com a batelada (quem, quando,
+     tablet). PI sem o controle: finalização como hoje.
+  4. **EM ABERTO (dono confirmando com o engenheiro de produção):** o que fazer quando a temperatura sai da faixa.
+     - Se for SÓ PARA ANOTAR: registra os graus e a massa segue o processo normalmente, sem aviso nem ação.
+     - Se o engenheiro pedir AÇÃO (aviso, descartar, reprocessar...): entender a regra com o dono e programar também.
+  Aguardando a resposta do dono para começar. Depois de feito: relatório de temperaturas e tirar o lembrete do CLAUDE.md.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
 Depende do dono:
@@ -133,7 +145,7 @@ Depende do dono:
   faltam os de 24/11 e 30/11 (se ainda existirem); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
-- ⏰ TEMPERATURA DA MASSA na finalização da batelada: aguardando a Qualidade (ver pendência ativa acima).
+- ⏰ TEMPERATURA DA MASSA na finalização da batelada: desenho decidido em 07/12 (flag + faixa mín./máx. no PI, temperatura ao finalizar); aguardando o engenheiro dizer o que fazer fora da faixa (ver pendência ativa acima).
 - Faturar hoje: redesenhar a coluna "O que falta" (no tablet pede rolagem lateral).
 - Padeiro criar a própria senha no 1º acesso.
 - Rendimento em pacotes: estimativa da programação em pacotes; campo "peso do pacote" para outras gramaturas.

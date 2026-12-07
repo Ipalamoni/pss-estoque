@@ -8,6 +8,9 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 ---
 
 ## 07/12/2026
+- Temperatura da massa: desenho decidido pelo dono e anotado no ANDAMENTO (opção "Controlar temperatura" no cadastro do PI,
+  faixa mín./máx. por PI, temperatura digitada ao finalizar a batelada). Não implementado: aguarda o engenheiro dizer o que
+  fazer fora da faixa.
 - Backup de 05/12 conferido no OneDrive do dono (SHA-256 idêntico); local dos backups registrado no CLAUDE.md e no ANDAMENTO.
 
 ## 05/12/2026
