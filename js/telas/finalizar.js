@@ -10,6 +10,8 @@ import { Exportar } from '../exportar.js';
 
 const hora = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
+// v2.41: temperatura da massa (só nos PIs com "Controlar temperatura"; aqui é opcional: o engenheiro pode não ter o dado)
+const grau = (v) => (v === null || v === undefined || v === '' ? '' : `${String(Number(v)).replace('.', ',')} °C`);
 
 export function TelaFinalizar() {
   const [aba, setAba] = useState('abertas');
@@ -24,6 +26,7 @@ function Abertas() {
   const [lista, setLista] = useState(null);
   const [sel, setSel] = useState(new Set());
   const [rend, setRend] = useState({});
+  const [temp, setTemp] = useState({});
   const [filtroMac, setFiltroMac] = useState('');
   const [ocupado, executar] = useAcao();
   const prazo = Number(dados.params.producao_prazo_finalizar_h || 12) * 60;
@@ -47,10 +50,12 @@ function Abertas() {
     const bs = lista.filter((b) => ids.includes(b.id));
     const semQtd = bs.find((b) => n(rend[b.id]) == null);
     if (semQtd) return avisar(`Digite quanto rendeu a batelada nº ${semQtd.id} (${ficha(semQtd)?.nome}).`, 'erro');
+    const tempRuim = bs.find((b) => temp[b.id] && !(n(temp[b.id]) >= 0 && n(temp[b.id]) <= 60));
+    if (tempRuim) return avisar(`Temperatura da batelada nº ${tempRuim.id}: digite um número de 0 a 60 °C (ou deixe vazio).`, 'erro');
     const total = bs.reduce((s, b) => s + (n(rend[b.id]) || 0), 0);
     if (bs.length > 1 && !(await confirmar({ titulo: `Finalizar ${bs.length} bateladas`, ok: 'Finalizar', cancelar: 'Voltar',
       mensagem: html`<p>Total produzido: <b>${num(total, 0)}</b>. ${bs.filter(alterou).length ? `${bs.filter(alterou).length} com rendimento diferente do padrão.` : 'Todas no rendimento padrão.'}</p>` }))) return;
-    const r = await executar(() => api.rpc('finalizar_bateladas', { p: { itens: bs.map((b) => ({ id: b.id, quantidade: n(rend[b.id]) })) } }),
+    const r = await executar(() => api.rpc('finalizar_bateladas', { p: { itens: bs.map((b) => ({ id: b.id, quantidade: n(rend[b.id]), temperatura: temp[b.id] ? n(temp[b.id]) : null })) } }),
       bs.length > 1 ? `${bs.length} bateladas finalizadas.` : 'Batelada finalizada.');
     if (r !== null) { setSel(new Set()); await recarregar(true); }
   }
@@ -68,7 +73,7 @@ function Abertas() {
     <div class="tabela-rolagem"><table class="tabela fin-tabela">
       <thead><tr>
         ${podeFin && html`<th class="col-check"><input type="checkbox" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(vis.map((b) => b.id)) : new Set())} /></th>`}
-        <th>Nº</th><th>Início</th><th>Masseira</th><th>Padeiro</th><th>Receita</th><th class="n">Padrão</th><th class="n col-rend">Rendeu</th>${podeFin && html`<th></th>`}
+        <th>Nº</th><th>Início</th><th>Masseira</th><th>Padeiro</th><th>Receita</th><th class="n">Padrão</th><th class="n col-rend">Rendeu</th><th class="n">Temp. (°C)</th>${podeFin && html`<th></th>`}
       </tr></thead>
       <tbody>${vis.map((b) => { const f = ficha(b); const m = minutos(b.iniciada_em); const alt = alterou(b);
         return html`<tr key=${b.id} class=${(sel.has(b.id) ? 'sel ' : '') + (m > prazo ? 'linha-alerta' : '')}>
@@ -81,12 +86,14 @@ function Abertas() {
           <td class="n">${b.rendimento_padrao != null ? `${num(b.rendimento_padrao, 0)} ${f?.rendimento_unidade || ''}` : '–'}</td>
           <td class="n col-rend">${podeFin ? html`<div class=${'rend-campo' + (alt ? ' alterado' : '')}><${Numero} valor=${rend[b.id] ?? ''} aoMudar=${(v) => setRend({ ...rend, [b.id]: v })} />
               ${alt && html`<small>${(n(rend[b.id]) || 0) > Number(b.rendimento_padrao) ? '+' : ''}${num((n(rend[b.id]) || 0) - Number(b.rendimento_padrao), 0)}</small>`}</div>` : num(b.rendimento_padrao, 0)}</td>
+          <td class="n">${f?.controla_temperatura && podeFin ? html`<input class="entrada fin-temp" inputmode="decimal" maxlength="4" placeholder="opcional" aria-label=${`Temperatura da massa da batelada nº ${b.id}`}
+              value=${temp[b.id] ?? ''} onInput=${(e) => setTemp({ ...temp, [b.id]: e.target.value })} />` : html`<small class="texto-cinza">–</small>`}</td>
           ${podeFin && html`<td class="acoes-linha"><button class="btn btn-pri btn-peq" disabled=${ocupado} onClick=${() => finalizar([b.id])}>Finalizar</button>
             <button class="btn btn-sec btn-peq" disabled=${ocupado} onClick=${() => setCorrigir(b)}><${Icone} nome="corrigir" tam=${14} /> Corrigir</button></td>`}
         </tr>`; })}</tbody>
       <tfoot><tr>${podeFin && html`<td></td>`}<td colspan="5"><b>${vis.length} batelada(s)</b></td>
         <td class="n">${num(vis.reduce((s, b) => s + Number(b.rendimento_padrao || 0), 0), 0)}</td>
-        <td class="n col-rend"><b>${num(vis.reduce((s, b) => s + (n(rend[b.id]) || 0), 0), 0)}</b></td>${podeFin && html`<td></td>`}</tr></tfoot>
+        <td class="n col-rend"><b>${num(vis.reduce((s, b) => s + (n(rend[b.id]) || 0), 0), 0)}</b></td><td></td>${podeFin && html`<td></td>`}</tr></tfoot>
     </table></div>`}
     ${corrigir && html`<${CorrigirBatelada} b=${corrigir} aoFechar=${() => setCorrigir(null)} />`}</${AreaProtegida}>`;
 }
@@ -159,7 +166,7 @@ function Finalizadas() {
     { titulo: 'Padeiro', valor: (b) => dados.mapa.operador.get(b.operador_id)?.nome || '' }, { titulo: 'Receita', valor: (b) => `${f(b)?.codigo} ${f(b)?.nome}` },
     { titulo: 'Situação', valor: (b) => (b.situacao === 'finalizada' ? 'Finalizada' : 'Cancelada') },
     { titulo: 'Padrão', valor: (b) => Number(b.rendimento_padrao || 0), num: true }, { titulo: 'Produzido', valor: (b) => Number(b.quantidade_produzida || 0), num: true },
-    { titulo: 'Diferença', valor: (b) => dif(b) ?? '', num: true }, { titulo: 'Finalizou', valor: (b) => `${pes(b.finalizada_por)} ${b.finalizada_em ? dataHora(b.finalizada_em) : ''}` },
+    { titulo: 'Diferença', valor: (b) => dif(b) ?? '', num: true }, { titulo: 'Temperatura (°C)', valor: (b) => (b.temperatura_final != null ? Number(b.temperatura_final) : ''), num: true }, { titulo: 'Finalizou', valor: (b) => `${pes(b.finalizada_por)} ${b.finalizada_em ? dataHora(b.finalizada_em) : ''}` },
     { titulo: 'Motivo cancelamento', valor: (b) => b.cancelada_motivo || '' }];
   return html`<div class="filtros filtros-com-acoes"><label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label> <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
       <div class="filtros-acoes">${lista && html`<${Exportar} tabela="finalizar.finalizadas" titulo="Bateladas finalizadas" filtros=${`${de} a ${ate}`} arquivo="bateladas" linhas=${lista} colunas=${colunasExp} />`}</div></div>
@@ -173,6 +180,7 @@ function Finalizadas() {
         render: (b) => (b.situacao === 'cancelada' ? html`<${Etiqueta} cor="cinza" titulo=${b.cancelada_motivo}>cancelada</${Etiqueta}>` : num(b.quantidade_produzida, 0)) },
       { chave: 'd', titulo: 'Dif. padrão', num: true, valor: (b) => dif(b) ?? 0,
         render: (b) => { const d = dif(b); return d == null ? '–' : html`<span class=${d < 0 ? 'texto-vermelho' : d > 0 ? 'texto-verde' : ''}>${d > 0 ? '+' : ''}${num(d, 0)}</span>`; } },
+      { chave: 't', titulo: 'Temperatura', num: true, valor: (b) => (b.temperatura_final != null ? Number(b.temperatura_final) : -1), render: (b) => grau(b.temperatura_final) || html`<small class="texto-cinza">–</small>` },
       { chave: 'fin', titulo: 'Finalizou', render: (b) => html`<small>${pes(b.finalizada_por)}</small>` },
     ]} totais=${{ rotulo: 'Total', q: num(lista.reduce((s, b) => s + Number(b.quantidade_produzida || 0), 0), 0) }} />`}`;
 }

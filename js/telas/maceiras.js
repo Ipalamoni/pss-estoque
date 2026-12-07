@@ -328,20 +328,50 @@ function TrocarFarinha({ atual, aoFechar, aoEscolher }) {
 // ------------------------- finalizar batelada (padeiro: um toque, sem quantidade) -------------------------
 // O padeiro vira a massa na divisora e toca em SIM. O sistema registra o rendimento médio da receita
 // (definido pelo engenheiro); a quantidade NÃO aparece aqui.
+// v2.41: PI com "Controlar temperatura" → depois do SIM, teclado grande para a TEMPERATURA da massa (°C).
+// Fora da faixa só registra: nenhum aviso, nenhuma trava (decisão do dono, 07/12/2026).
+const TECLAS_TEMP = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'apagar'];
+const tempValida = (t) => /^\d{1,2}(,\d)?$/.test(t) && Number(t.replace(',', '.')) <= 60;
 function FinalizarBatelada({ bs, operador, antes, aoFechar }) {
   const { dados, api, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
   const b = bs[0]; const varias = bs.length > 1;
   const m = dados.mapa.maceira.get(b.maceira_id);
   const nome = (x) => dados.mapa.ficha.get(x.ficha_id)?.nome;
-  async function sim() {
+  const pedem = bs.filter((x) => dados.mapa.ficha.get(x.ficha_id)?.controla_temperatura);
+  const [etapa, setEtapa] = useState(-1);          // -1 = pergunta; 0..n = temperatura da batelada pedem[etapa]
+  const [temps, setTemps] = useState({});         // { id da batelada: '22,5' }
+  async function finalizarTodas(t) {
     let ok = true;
     for (const x of bs) {   // uma por vez: se uma falhar, para e avisa
-      const r = await executar(() => api.rpc('finalizar_batelada_padeiro', { p: { id: x.id, operador_id: operador.id, pin: operador.pin } }));
+      const r = await executar(() => api.rpc('finalizar_batelada_padeiro', { p: { id: x.id, operador_id: operador.id, pin: operador.pin, temperatura: t[x.id] || null } }));
       if (r === null) { ok = false; break; }
     }
     await recarregar(true);
     if (ok) { avisar(`${varias ? `${bs.length} bateladas finalizadas` : 'Batelada finalizada'}. Obrigado, ${operador.nome.split(' ')[0]}!`); aoFechar(true); }
+  }
+  const sim = () => (pedem.length ? setEtapa(0) : finalizarTodas({}));
+  if (etapa >= 0) {
+    const x = pedem[etapa]; const valor = temps[x.id] || '';
+    const tecla = (d) => setTemps((t) => {
+      const v = t[x.id] || '';
+      if (d === 'apagar') return { ...t, [x.id]: v.slice(0, -1) };
+      if (d === ',' ? (!v || v.includes(',')) : (v.includes(',') ? /,\d$/.test(v) : v.length >= 2)) return t;   // até 2 dígitos e 1 casa depois da vírgula
+      return { ...t, [x.id]: v + d };
+    });
+    const ultima = etapa === pedem.length - 1;
+    return html`<${Modal} semProtecao titulo="Temperatura da massa" aoFechar=${() => aoFechar(false)}>
+      <div class="fora-ordem temp-massa">
+        <p class="fo-pergunta">Qual a temperatura da massa de <b>${nome(x)}</b>?</p>
+        ${pedem.length > 1 && html`<p>${dados.mapa.maceira.get(x.maceira_id)?.nome} · começou às ${hora(x.iniciada_em)} · ${etapa + 1} de ${pedem.length}</p>`}
+        <div class="temp-visor" role="status" aria-live="polite" aria-label=${`Temperatura digitada: ${valor || 'nenhuma'} graus`}>
+          <span class=${valor ? '' : 'vazio'}>${valor || '--'}</span><small>°C</small></div>
+        <div class="pin-teclado">${TECLAS_TEMP.map((d) => html`<button key=${d} class=${'pin-tecla' + (d === 'apagar' ? ' sec' : '')} disabled=${ocupado}
+          aria-label=${d === 'apagar' ? 'Apagar' : d === ',' ? 'Vírgula' : d} onClick=${() => tecla(d)}>${d === 'apagar' ? '⌫' : d}</button>`)}</div>
+        <button class="btn btn-pri btn-gigante btn-bloco" disabled=${ocupado || !tempValida(valor)}
+          onClick=${() => (ultima ? finalizarTodas(temps) : setEtapa(etapa + 1))}><${Icone} nome="finalizar" tam=${24} /> ${ultima ? 'SALVAR E FINALIZAR' : 'PRÓXIMA'}</button>
+        <button class="btn btn-sec btn-gigante btn-bloco" disabled=${ocupado} onClick=${() => setEtapa(etapa - 1)}>Voltar</button>
+      </div></${Modal}>`;
   }
   return html`<${Modal} semProtecao titulo=${antes ? 'Antes de começar a próxima' : 'Finalizar batelada'} aoFechar=${() => aoFechar(false)}>
     <div class="fora-ordem">
@@ -352,7 +382,7 @@ function FinalizarBatelada({ bs, operador, antes, aoFechar }) {
           <p>${m?.nome} · começou às ${hora(b.iniciada_em)}. Já virou a massa na divisora?</p>`}
       <button class="btn btn-pri btn-gigante btn-bloco" disabled=${ocupado} onClick=${sim}><${Icone} nome="finalizar" tam=${24} /> ${varias ? 'SIM, TODAS TERMINARAM' : 'SIM, TERMINOU'}</button>
       <button class="btn btn-sec btn-gigante btn-bloco" disabled=${ocupado} onClick=${() => aoFechar(false)}>NÃO, voltar</button>
-      <p class="nota">Fica registrado quem finalizou, o dia e a hora.</p>
+      <p class="nota">${pedem.length ? 'Depois do SIM, digite a temperatura da massa. ' : ''}Fica registrado quem finalizou, o dia e a hora.</p>
     </div></${Modal}>`;
 }
 

@@ -43,6 +43,7 @@ export function TelaFichas() {
         { chave: 'celula', titulo: 'Feito na célula', valor: (f) => dados.mapa.celula?.get(f.celula_id)?.nome || '', render: (f) => dados.mapa.celula?.get(f.celula_id)?.nome || html`<small class="texto-cinza">–</small>` },
         { chave: 'rendimento_qtd', titulo: 'Rende por receita', num: true, valor: (f) => Number(f.rendimento_qtd || 0),
           render: (f) => (f.rendimento_qtd ? `${qtd(f.rendimento_qtd)} ${f.rendimento_unidade || ''}` : html`<${Etiqueta} cor="laranja">preencher</${Etiqueta}>`) },
+        { chave: 'temp', titulo: 'Temperatura', valor: (f) => faixaTemperatura(f), render: (f) => faixaTemperatura(f) || html`<small class="texto-cinza">–</small>` },
         { chave: 'n', titulo: 'Ingredientes', num: true, valor: (f) => itensDe(f.id).length, render: (f) => itensDe(f.id).length },
         { chave: 'peso', titulo: 'Massa (kg)', num: true, valor: (f) => pesoKg(itensDe(f.id), dados.mapa.produto), render: (f) => qtd(pesoKg(itensDe(f.id), dados.mapa.produto)) },
         { chave: 'atualizado_em', titulo: 'Última alteração', render: (f) => (f.atualizado_em ? html`${dados.mapa.perfil.get(f.atualizado_por)?.nome}` : '–') }, { chave: 'quando', titulo: 'Quando', valor: (f) => f.atualizado_em || '', render: (f) => (f.atualizado_em ? dataHora(f.atualizado_em) : '–') },
@@ -54,6 +55,10 @@ export function TelaFichas() {
     ${editando && html`<${FormFicha} ficha=${editando} itens=${editando.id ? itensDe(editando.id) : []} aoFechar=${() => setEditando(null)}
       somenteLeitura=${!pode} aoUsar=${podeFazer('saida_receita') && editando.id ? () => ir('saidas', { aba: 'receita', ficha: editando.id }) : null} />`}`;
 }
+
+// v2.41: temperatura com vírgula (22,5) e sem zeros sobrando
+const grau = (v) => (v === null || v === undefined || v === '' ? '' : String(Number(v)).replace('.', ','));
+export const faixaTemperatura = (f) => (f?.controla_temperatura ? `${grau(f.temperatura_min)} a ${grau(f.temperatura_max)} °C` : '');
 
 function pesoKg(itens, mp) {
   return itens.reduce((s, it) => s + (mp.get(it.produto_id)?.categoria !== 'embalagem' && String(mp.get(it.produto_id)?.unidade_estoque).toLowerCase() === 'kg' ? Number(it.quantidade) : 0), 0);
@@ -73,7 +78,9 @@ function FormFicha({ ficha, itens, aoFechar, somenteLeitura, aoUsar, aoCriado })
     rendimento_qtd: ficha.rendimento_qtd ? String(Number(ficha.rendimento_qtd)).replace('.', ',') : '', rendimento_unidade: ficha.rendimento_unidade || 'pacotes',
     observacao: ficha.observacao || '', ativo: ficha.ativo !== false, linha_id: ficha.linha_id || null,
     tempo_batelada_min: ficha.tempo_batelada_min ? String(ficha.tempo_batelada_min) : '',
-    tolerancia_batelada_min: ficha.tolerancia_batelada_min != null ? String(ficha.tolerancia_batelada_min) : '', celula_id: ficha.celula_id || null });
+    tolerancia_batelada_min: ficha.tolerancia_batelada_min != null ? String(ficha.tolerancia_batelada_min) : '', celula_id: ficha.celula_id || null,
+    // v2.41: controle da temperatura da massa (faixa mín./máx.; o padeiro digita ao finalizar; fora da faixa só registra)
+    controla_temperatura: !!ficha.controla_temperatura, temperatura_min: grau(ficha.temperatura_min), temperatura_max: grau(ficha.temperatura_max) });
   const [embLinhas, setEmbLinhas] = useState(() => itens.filter((i) => ehEmb(i.produto_id)).map((i) => ({ k: Math.random(), produto_id: i.produto_id, quantidade: String(Number(i.quantidade)).replace('.', ',') })));
   const mudarEmb = (k, ch) => setEmbLinhas((l) => l.map((x) => (x.k === k ? { ...x, ...ch } : x)));
   itens = itens.filter((i) => !ehEmb(i.produto_id));
@@ -98,6 +105,11 @@ function FormFicha({ ficha, itens, aoFechar, somenteLeitura, aoUsar, aoCriado })
     const its = [...linhas.filter((l) => l.produto_id && n(l.quantidade) > 0).map((l) => ({ produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: l.unidade })),
       ...embLinhas.filter((l) => l.produto_id && n(l.quantidade) > 0).map((l) => ({ produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: dados.mapa.produto.get(l.produto_id).unidade_estoque }))];
     if (embLinhas.some((l) => l.produto_id && n(l.quantidade) > 0) && !(n(f.rendimento_qtd) > 0)) return avisar('Com embalagem na ficha, informe quanto 1 receita rende (para saber quantas embalagens usa).', 'erro');
+    if (f.controla_temperatura) {
+      const tmin = n(f.temperatura_min), tmax = n(f.temperatura_max);
+      if (tmin === null || tmax === null) return avisar('Controlar temperatura: informe a temperatura mínima e a máxima (°C).', 'erro');
+      if (tmin > tmax) return avisar('A temperatura mínima não pode ser maior que a máxima.', 'erro');
+    }
     const rq = n(f.rendimento_qtd);
     if (f.rendimento_qtd && !(rq > 0)) return avisar('O rendimento por receita precisa ser um número maior que zero.', 'erro');
     const rend = rq > 0 ? { rendimento_qtd: rq, rendimento_unidade: String(f.rendimento_unidade || 'un').trim(), rendimento: `${String(f.rendimento_qtd).trim()} ${String(f.rendimento_unidade || 'un').trim()}` }
@@ -143,6 +155,12 @@ function FormFicha({ ficha, itens, aoFechar, somenteLeitura, aoUsar, aoCriado })
         <input class="entrada" inputmode="numeric" value=${f.tempo_batelada_min} onInput=${set('tempo_batelada_min')} placeholder=${String(dados.params.producao_tempo_padrao_min || 20)} /></${Campo}>
       <${Campo} rotulo="Tolerância (min)" ajuda=${`Minutos a mais permitidos (ex.: panetone com 2 fases tem tolerância maior). Passou do tempo + tolerância: ATRASADA. Vazio = padrão (${dados.params.producao_tolerancia_batelada_min ?? 10} min).`}>
         <input class="entrada" inputmode="numeric" value=${f.tolerancia_batelada_min} onInput=${set('tolerancia_batelada_min')} placeholder=${String(dados.params.producao_tolerancia_batelada_min ?? 10)} /></${Campo}>
+      <${Campo} rotulo="Temperatura da massa" classe="larga" ajuda="Marcado: ao finalizar a batelada deste PI, o padeiro digita a temperatura da massa. Fora da faixa só fica registrado (não avisa nem trava).">
+        <label class="check"><input type="checkbox" checked=${f.controla_temperatura} onChange=${(e) => set('controla_temperatura')(e.target.checked)} /> Controlar temperatura</label></${Campo}>
+      ${f.controla_temperatura && html`<${Campo} rotulo="Temperatura mínima (°C)" obrigatorio>
+          <input class="entrada" inputmode="decimal" maxlength="5" placeholder="ex.: 22" value=${f.temperatura_min} onInput=${set('temperatura_min')} /></${Campo}>
+        <${Campo} rotulo="Temperatura máxima (°C)" obrigatorio>
+          <input class="entrada" inputmode="decimal" maxlength="5" placeholder="ex.: 28" value=${f.temperatura_max} onInput=${set('temperatura_max')} /></${Campo}>`}
       <${Campo} rotulo="Observação" classe="larga"><textarea class="entrada" rows="2" value=${f.observacao} onInput=${set('observacao')}></textarea></${Campo}>
     </fieldset>
     <h3>Ingredientes: matérias-primas e PIs (quantidade para 1 receita)</h3>
