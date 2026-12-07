@@ -7,6 +7,9 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 07/12/2026
+- Backup de 05/12 conferido no OneDrive do dono (SHA-256 idêntico); local dos backups registrado no CLAUDE.md e no ANDAMENTO.
+
 ## 05/12/2026
 - **Documento de passagem** (`CONTEXTO_PROJETO.md` reescrito, sem nomes de pessoas): situação, combinados, pendências
   e mensagem para abrir a conversa nova. Varredura do Claude Security pedida e não rodada (sessão sem o modo Workflow).

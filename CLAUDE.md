@@ -64,7 +64,8 @@ GUIA_DO_DONO.md (tela a tela), ESPECIFICACAO_DO_SISTEMA.md e CONFERENCIA/ (SHA-2
    a senha fica SÓ no rascunho do Claude; se perdeu, gerar outra pelo banco e guardar só no rascunho, autorizado pelo
    dono em 30/11/2026). Diferença só de dado lançado depois da exportação (ex.: pedidos do ERP, a cada 30 min) é
    normal: explicar ao dono ou gerar de novo. Qualquer outra diferença: corrigir antes de entregar.
-5. Entregar o zip ao dono (SendUserFile, display attach) e lembrar de guardar no Drive em "Backups sistema estoque".
+5. Entregar o zip ao dono (SendUserFile, display attach) e lembrar de guardar no OneDrive, pasta `ARTAS\Artas Industria\BKP`
+   (passar o SHA-256 para ele conferir com `Get-FileHash` no PowerShell).
 6. Registrar no ANDAMENTO.md "BACKUP COMPLETO vX.Y.Z (data, commit)" com o resultado dos testes: é o ponto de partida
    da varredura do próximo backup.
 7. Toda atualização nova do banco: arquivo `banco/atualizar-banco-vX.Y.sql` E acrescentar o mesmo conteúdo ao fim de
@@ -348,5 +349,5 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
   feitos); cadastrar operadores reais; usuário do tablet da balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).
 - Propostas aguardando OK: coluna "O que falta" no tablet (Faturar hoje), padeiro criar a própria senha, programação em pacotes, troca de farinha da masseira pela regra do grupo.
 - Fim da fase de testes: limpeza final preservando o usuário protegido. Backup do sistema de vendas pendente.
-- Dono: guardar no Drive ("Backups sistema estoque") os backups de 24/11 e 30/11; registro da marca no INPI.
+- Backups: o dono guarda no OneDrive (pasta ARTAS\Artas Industria\BKP); o de 05/12 está lá, conferido. Registro da marca no INPI.
 - Futuro decidido: estoque de pão pronto no Faturamento, módulo de embalagem, frota lendo o Firebird direto.

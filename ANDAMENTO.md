@@ -20,7 +20,8 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - TESTES: 161 arquivos idênticos; restauração 53 × OK (20.503 registros); SEGURANÇA IGUAL à de produção (139 funções,
   48 tabelas, 47 regras, 75 gatilhos, 23 tempo real, 1 área privada); "zerar a base de testes" funciona no
   reconstruído (4 × OK); reconstrução do zero × site oficial: 10 telas IGUAIS, versão 2.40.1. Sem segredos.
-- `ad12ad2` é o ponto de partida da varredura do próximo backup. Dono guarda no Drive (ainda não guardou 24/11 e 30/11).
+- `ad12ad2` é o ponto de partida da varredura do próximo backup. GUARDADO pelo dono (07/12/2026) no OneDrive, pasta
+  `ARTAS\Artas Industria\BKP`; conferido pelo código SHA-256 (A56D4540…62ECC4C): idêntico ao gerado e testado.
 
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
 - 02/12/2026 · alinhamento com o chat: (1) "recarregar sozinho quando o CSS não carregar" já existia (v2.27.1/v2.28.0,
@@ -128,8 +129,8 @@ Depende do dono:
 - Usuário `conferencia` (do Claude): tirar os papéis Integração e Padeiro.
 - Registro da marca Artas no INPI (produto da Palamoni para comercializar; linhas Artas Indústria e Artas Gourmet).
 - Segurança: revogar tokens antigos do Supabase; GitHub com 2º e-mail e verificação em 2 etapas.
-- Backups: guardar no Drive ("Backups sistema estoque") os backups de 24/11, 30/11 e 05/12 (dono confirmou em 02/12 que
-  ainda NÃO guardou); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
+- Backups: o de 05/12 está GUARDADO no OneDrive do dono (pasta ARTAS\Artas Industria\BKP, conferido em 07/12);
+  faltam os de 24/11 e 30/11 (se ainda existirem); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
 - ⏰ TEMPERATURA DA MASSA na finalização da batelada: aguardando a Qualidade (ver pendência ativa acima).
