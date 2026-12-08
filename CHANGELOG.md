@@ -8,6 +8,8 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 ---
 
 ## 08/12/2026 · v2.41.0 (app + banco)
+- Pendências novas com lembrete ativo (CLAUDE.md/ANDAMENTO): roteiro de testes (compras, transferências, produção) e
+  divisão do sistema em módulos, ambos junto com o dono; dono testar o apontamento da temperatura.
 - **Temperatura da massa**: "Controlar temperatura" com faixa mínima e máxima (°C) no cadastro de cada PI (ficha técnica);
   no tablet da masseira, ao finalizar a batelada de um PI com o controle, teclado grande para digitar a temperatura
   (gravada na batelada). Fora da faixa só registra (sem aviso nem trava). Temperatura também em Finalizar bateladas

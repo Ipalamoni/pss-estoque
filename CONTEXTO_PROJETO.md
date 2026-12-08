@@ -55,6 +55,9 @@ Continuar o Projeto Artas. Leia o CONTEXTO_PROJETO.md, o CLAUDE.md, o ANDAMENTO.
 
 ## 5. Pendências (lista completa no topo do ANDAMENTO.md)
 
+- **⏰ LEMBRAR O DONO EM TODA RESPOSTA (até concluir):** (1) roteiro de testes de compras, transferências e produção,
+  feito JUNTO com ele; (2) dividir o sistema em módulos, JUNTO com ele; (3) ele testar o apontamento da temperatura.
+
 - **Varredura de segurança com o Claude Security:** o dono pediu em 05/12, mas NÃO rodou porque esta sessão não tinha
   o modo de fluxos de trabalho (Workflow). Para rodar: ligar `enableWorkflows: true` no `.claude/settings.json` do
   repositório (commit) ou em /config › "Dynamic workflows", abrir sessão NOVA e pedir de novo. O plugin já está

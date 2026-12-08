@@ -27,6 +27,13 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   LINHA/BLOCO SEPARADO para copiar e colar (nome, validade, projeto, permissões). Nunca em bloco único.
   O token só é colado no formulário seguro, nunca no chat.
 
+- ⏰ LEMBRETE ATIVO (pedido do dono, 08/12/2026; vale em TODA conversa do Projeto Artas, mesmo nova, até ele dizer
+  que cada item terminou): no FIM de CADA resposta, lembrar o dono destas pendências (junto com o que mais estiver
+  pendente), em poucas linhas:
+  1. ROTEIRO DE TESTES: criar JUNTO com o dono um roteiro para testar compras, transferências e produção.
+  2. DIVIDIR O SISTEMA EM MÓDULOS: definir JUNTO com o dono.
+  3. TESTAR O APONTAMENTO DA TEMPERATURA da massa (v2.41) no tablet e nas fichas: teste do dono.
+  Detalhes no ANDAMENTO.md (pendência "LEMBRETE ATIVO"). Item concluído: tirar daqui e do ANDAMENTO.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.
 - O CHAT do Claude (claude.ai) lê `CLAUDE.md`, `ANDAMENTO.md` e `CHANGELOG.md` DIRETO deste repositório: manter os três
@@ -343,6 +350,8 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
   arquivo em `banco/` e bloco de CONFERÊNCIA; versões registradas em `versao_banco`.
 
 ## Pendências (lista viva no ANDAMENTO.md › "PENDÊNCIAS EM ABERTO")
+- ⏰ Com o dono (lembrete ativo acima): roteiro de testes (compras, transferências, produção); dividir o sistema em
+  módulos; dono testar o apontamento da temperatura.
 - Relatório de temperatura das massas para a Qualidade (futuro; o registro funciona desde v2.41).
 - Tablet: desligar o reinício automático e ligar "permanecer ativo" (atualização automática e bateria 80% já
   feitos); cadastrar operadores reais; usuário do tablet da balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).

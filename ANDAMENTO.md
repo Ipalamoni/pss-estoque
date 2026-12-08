@@ -103,6 +103,16 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
 
+## ⏰ LEMBRETE ATIVO (dono, 08/12/2026) · LEMBRAR NO FIM DE CADA RESPOSTA, EM TODA CONVERSA DO PROJETO, ATÉ CONCLUIR
+1. **Roteiro de testes** (fazer JUNTO com o dono): roteiro passo a passo para testar COMPRAS (pedido → recebimento →
+   divergência/ciência), TRANSFERÊNCIAS (separar → enviar → receber/cancelar) e PRODUÇÃO (programar → pesar → enviar
+   base → masseira iniciar/finalizar → finalizar o dia), com o que conferir em cada passo.
+2. **Dividir o sistema em módulos** (definir JUNTO com o dono): como separar o Artas em módulos (ex.: estoque/compras,
+   produção, faturamento, frota) para organizar, contratar e vender por partes.
+3. **Testar o apontamento da temperatura** (v2.41, teste do dono): ligar "Controlar temperatura" numa ficha, finalizar
+   uma batelada no tablet digitando a temperatura e conferir no Histórico da produção e em Finalizar bateladas.
+Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
+
 ## ✅ 08/12/2026 · v2.41.0 TEMPERATURA DA MASSA · banco APLICADO em produção (6 × OK) e site publicado
 - Decisão do dono (07/12, confirmada com o engenheiro de produção): o controle fica no CADASTRO DO PI (ficha técnica),
   não preso ao nível massa (ex.: panetone = esponja + massa final → 2 medições, uma em cada PI).
@@ -140,6 +150,7 @@ Depende do dono:
   faltam os de 24/11 e 30/11 (se ainda existirem); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
+- ⏰ Com o dono (lembrete ativo acima): roteiro de testes; dividir o sistema em módulos; dono testar a temperatura.
 - Relatório de TEMPERATURA DAS MASSAS para a Qualidade (futuro; registro já funcionando desde v2.41.0).
 - Faturar hoje: redesenhar a coluna "O que falta" (no tablet pede rolagem lateral).
 - Padeiro criar a própria senha no 1º acesso.
