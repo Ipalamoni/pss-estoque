@@ -7,6 +7,12 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 08/12/2026 · v2.41.0 (app + banco)
+- **Temperatura da massa**: "Controlar temperatura" com faixa mínima e máxima (°C) no cadastro de cada PI (ficha técnica);
+  no tablet da masseira, ao finalizar a batelada de um PI com o controle, teclado grande para digitar a temperatura
+  (gravada na batelada). Fora da faixa só registra (sem aviso nem trava). Temperatura também em Finalizar bateladas
+  (opcional para o engenheiro), nas finalizadas/Excel e no Histórico da produção. Banco v2.41 aplicado (6 × OK).
+
 ## 07/12/2026
 - Temperatura da massa: desenho decidido pelo dono e anotado no ANDAMENTO (opção "Controlar temperatura" no cadastro do PI,
   faixa mín./máx. por PI, temperatura digitada ao finalizar a batelada). Não implementado: aguarda o engenheiro dizer o que

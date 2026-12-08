@@ -15,8 +15,8 @@ Continuar o Projeto Artas. Leia o CONTEXTO_PROJETO.md, o CLAUDE.md, o ANDAMENTO.
 
 ## 2. Onde estamos (05/12/2026)
 
-- **Site** (GitHub Pages da `main`): versão **2.40.1** · https://ipalamoni.github.io/pss-estoque/
-- **Banco de produção** (Supabase `estoque-pss`, ref `kuttfnmjvzgzebjpjvvy`): versão **2.40.0**.
+- **Site** (GitHub Pages da `main`): versão **2.41.0** · https://ipalamoni.github.io/pss-estoque/
+- **Banco de produção** (Supabase `estoque-pss`, ref `kuttfnmjvzgzebjpjvvy`): versão **2.41.0** (temperatura da massa, 08/12/2026).
 - **Último backup completo:** `backup_artas_v2.40.1_2026-12-05.zip` (código `ad12ad2`), testado: arquivos idênticos,
   restauração 53 × OK, **segurança igual à de produção item por item**, reconstrução do zero com 10 telas iguais ao site.
 - **Fase atual:** TESTES e demonstrações. O comprador já faz cadastros REAIS (usuário protegido; ver item 4).
@@ -38,8 +38,8 @@ Continuar o Projeto Artas. Leia o CONTEXTO_PROJETO.md, o CLAUDE.md, o ANDAMENTO.
 
 ## 4. Combinados com o dono (todos já gravados no CLAUDE.md / ANDAMENTO.md)
 
-- **⏰ Lembrete ativo:** a cada tarefa, lembrar que falta a marcação da TEMPERATURA da massa na finalização da
-  batelada (aguardando a Qualidade; perguntas no ANDAMENTO).
+- **Temperatura da massa:** FEITO em 08/12 (v2.41: faixa por PI, temperatura digitada ao finalizar, só registro).
+  Futuro: relatório para a Qualidade.
 - **"Rodar backup do Artas"** = backup de restauração completo: varrer novidades primeiro, gerar, testar (arquivos,
   restauração, SEGURANÇA igual, reconstrução do zero × site oficial), entregar o zip e registrar no ANDAMENTO.
 - **"Volta como estava antes" / "zerar a base de testes"** = `ferramentas/zerar_demonstracao.sql` (volta ao ponto de
@@ -59,7 +59,7 @@ Continuar o Projeto Artas. Leia o CONTEXTO_PROJETO.md, o CLAUDE.md, o ANDAMENTO.
   o modo de fluxos de trabalho (Workflow). Para rodar: ligar `enableWorkflows: true` no `.claude/settings.json` do
   repositório (commit) ou em /config › "Dynamic workflows", abrir sessão NOVA e pedir de novo. O plugin já está
   instalado na conta.
-- ⏰ Temperatura da massa (aguardando a Qualidade).
+- Relatório de temperatura das massas para a Qualidade (futuro).
 - Tablet: falta desligar o reinício automático e ligar "permanecer ativo" (atualização automática desligada, bateria
   80% e tela fixada: feitos).
 - Dono: guardar no Drive ("Backups sistema estoque") os backups de 24/11, 30/11 e 05/12 (ainda não guardados);

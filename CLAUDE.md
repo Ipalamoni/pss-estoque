@@ -27,12 +27,6 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   LINHA/BLOCO SEPARADO para copiar e colar (nome, validade, projeto, permissões). Nunca em bloco único.
   O token só é colado no formulário seguro, nunca no chat.
 
-- ⏰ LEMBRETE ATIVO (pedido do dono, 02/12/2026; vale até ele dizer que resolveu): a CADA tarefa do projeto, lembrar
-  o dono em uma linha: "Lembrete: falta resolver a marcação da TEMPERATURA da massa na finalização da batelada
-  (aguardando o engenheiro dizer o que fazer fora da faixa)". Desenho já decidido (07/12: flag "Controlar temperatura"
-  + faixa mín./máx. no cadastro do PI; temperatura digitada ao finalizar a batelada) no ANDAMENTO.md (pendência
-  "TEMPERATURA DA MASSA"). NÃO implementar antes da resposta do dono.
-  Quando resolvido, tirar este item daqui.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.
 - O CHAT do Claude (claude.ai) lê `CLAUDE.md`, `ANDAMENTO.md` e `CHANGELOG.md` DIRETO deste repositório: manter os três
@@ -269,7 +263,8 @@ unidade_compra, fator_compra, estoque_minimo, prazo_entrega_dias, fornecedor_pad
 controla_estoque, baixa_producao, baixa_requisicao, usado_na, local_padrao_id, unidade2, peso_embalagem_g, ficha_id,
 pre_cadastro…) · `fornecedores` (nome, razao_social, cnpj, tipo_pessoa, contato, telefone, whatsapp, email, endereço,
 condicao_pagamento, prazo_entrega_dias, pre_cadastro…) · `fichas_tecnicas` (codigo, nome, nome_base, rendimento_qtd,
-rendimento_unidade, tempo_batelada_min, tolerancia_batelada_min, linha_id, celula_id, ativo) · `ficha_itens` (ficha_id,
+rendimento_unidade, tempo_batelada_min, tolerancia_batelada_min, linha_id, celula_id, ativo, controla_temperatura,
+temperatura_min, temperatura_max) · `ficha_itens` (ficha_id,
 produto_id, quantidade) · `fichas_historico` · `produtos_comerciais` (codigo, nome, ficha_id, peso_pacote_g) ·
 `unidades` · `locais` (unidade_id, nome, tipo: almoxarifado/deposito/maceiras/pcp/pesagem, papeis) · `celulas` (area,
 local_id) · `linhas_producao` · `maceiras` (capacidade_kg, linhas, operadores, tempo_min) · `operadores` (nome, pin_sal,
@@ -285,7 +280,7 @@ nota_fiscal, divergencia, divergencia_detalhe, ciente_por/ciente_em/ciente_obs).
 **Produção**: `programacoes` (data, ficha_id, quantidade, itens_alterados, situacao, maceira_id, operador_id,
 prioridade, prioridade_pesagem, produto_comercial_id, finalizada_em/por/obs) · `producoes` (pesagem: ficha_id,
 multiplicador, programacao_id, operador_id, local_id) · `bateladas` (programacao, ficha, maceira, operador, situacao,
-itens, rendimento_padrao, quantidade_produzida, fora_da_ordem) · `batelada_custos` · `correcoes_producao` ·
+itens, rendimento_padrao, quantidade_produzida, fora_da_ordem, temperatura_final) · `batelada_custos` · `correcoes_producao` ·
 `avisos_producao` (setor, tipo, texto, liberado_em, ciente_em/operador).
 **Faturamento e ERP**: `erp_pedidos_itens` (espelho dos pedidos de venda: pedido, cliente, produto, quantidade,
 valores, removido_em) · `erp_sincronizacoes` (cada envio) · `faturamento_ordens` (ordem da simulação, com histórico).
@@ -312,6 +307,8 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
 - **Produção em cascata**: ficha = PI; a BASE (pós) é pesada na balança (`registrar_producao` baixa do local Pesagem e
   gera 1 base por receita, enviada à Produção Masseiras); a MASSA na masseira (`iniciar_batelada` baixa 1 base + farinha
   e fermento confirmados/trocados pelo padeiro, do local padrão de cada produto); ao finalizar baixam as embalagens.
+  Temperatura (v2.41): PI com "Controlar temperatura" (faixa mín./máx. na ficha) pede a temperatura da massa ao
+  finalizar a batelada (`bateladas.temperatura_final`); fora da faixa só registra, sem aviso nem trava.
   Programar não baixa nada. Cancelar batelada em produção devolve o consumo.
 - **Programação**: cada dia é individual. Pesagem e masseiras só lançam no dia de hoje (dia que passou, passou; v2.38).
   No dia seguinte o engenheiro "finaliza o dia" (`finalizar_dia`: guarda programado × feito, quem e quando; batelada
@@ -346,7 +343,7 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
   arquivo em `banco/` e bloco de CONFERÊNCIA; versões registradas em `versao_banco`.
 
 ## Pendências (lista viva no ANDAMENTO.md › "PENDÊNCIAS EM ABERTO")
-- ⏰ Temperatura da massa: desenho decidido (07/12); aguardando o engenheiro sobre a ação fora da faixa (lembrete ativo acima).
+- Relatório de temperatura das massas para a Qualidade (futuro; o registro funciona desde v2.41).
 - Tablet: desligar o reinício automático e ligar "permanecer ativo" (atualização automática e bateria 80% já
   feitos); cadastrar operadores reais; usuário do tablet da balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).
 - Propostas aguardando OK: coluna "O que falta" no tablet (Faturar hoje), padeiro criar a própria senha, programação em pacotes, troca de farinha da masseira pela regra do grupo.

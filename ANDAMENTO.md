@@ -103,31 +103,26 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
 
-## ⏰ PENDÊNCIA ATIVA · TEMPERATURA DA MASSA NA FINALIZAÇÃO DA BATELADA (dono, 02/12/2026) · LEMBRAR A CADA TAREFA
-- Hoje o padeiro anota num PAPEL a temperatura da massa quando finaliza a batelada. Fora do padrão, o pão pode crescer
-  demais ou de menos. Objetivo: campo para anotar a temperatura ao FINALIZAR a batelada (tablet da masseira) e
-  RELATÓRIOS para a Qualidade.
-- Situação: desenho definido pelo dono em 07/12 (abaixo); falta só a resposta do engenheiro sobre a ação fora da faixa. NÃO implementar antes.
-- Perguntas para a Qualidade: (1) temperatura ideal e faixa aceitável (mín./máx., em °C), é uma só ou muda por massa?
-  (2) em que momento mede (ao sair da masseira?) e com qual termômetro; (3) o que fazer quando sai da faixa (só
-  registrar, avisar alguém, corrigir algo?); (4) é obrigatório em toda batelada?; (5) que relatório a Qualidade quer
-  (por dia, por massa, por masseira, por padeiro; % fora da faixa); (6) anotar também temperatura da água/ambiente?
-- Ideia para quando for fazer (respeitando as regras das telas da produção): na finalização, teclado numérico GRANDE
-  para a temperatura (é a única digitação além da senha); faixa por ficha técnica (engenharia preenche); fora da
-  faixa = aviso laranja/vermelho com ícone + texto, SEM travar a produção; fica registrado padeiro, hora e tablet;
-  relatório "Temperatura das massas" para a Qualidade (filtros, Excel/PDF).
-- **DESENHO DECIDIDO PELO DONO (07/12/2026) · NÃO IMPLEMENTAR AINDA:**
-  1. O controle fica no CADASTRO DO PI (ficha técnica), não preso ao nível "massa": opção **"Controlar temperatura"**
-     (sim/não). Motivo: há produtos com mais de uma etapa que precisam de medição, ex.: PANETONE = 1ª massa
-     ("esponja", o miolo) + 2ª massa (esponja batida com o resto da massa) → 2 medições, uma em cada PI.
-  2. Marcando SIM, aparecem os campos **mínimo e máximo (°C)**: uma faixa POR PI (cada massa a sua).
-  3. No processo já desenhado, ao **FINALIZAR A BATELADA** de um PI com o controle ligado, o operador vê o botão
-     **"Temperatura da massa"** e digita a temperatura final (ex.: 22). Fica registrado com a batelada (quem, quando,
-     tablet). PI sem o controle: finalização como hoje.
-  4. **EM ABERTO (dono confirmando com o engenheiro de produção):** o que fazer quando a temperatura sai da faixa.
-     - Se for SÓ PARA ANOTAR: registra os graus e a massa segue o processo normalmente, sem aviso nem ação.
-     - Se o engenheiro pedir AÇÃO (aviso, descartar, reprocessar...): entender a regra com o dono e programar também.
-  Aguardando a resposta do dono para começar. Depois de feito: relatório de temperaturas e tirar o lembrete do CLAUDE.md.
+## ✅ 08/12/2026 · v2.41.0 TEMPERATURA DA MASSA · banco APLICADO em produção (6 × OK) e site publicado
+- Decisão do dono (07/12, confirmada com o engenheiro de produção): o controle fica no CADASTRO DO PI (ficha técnica),
+  não preso ao nível massa (ex.: panetone = esponja + massa final → 2 medições, uma em cada PI).
+- Fichas técnicas: "Controlar temperatura" (sim/não) + temperatura MÍNIMA e MÁXIMA (°C), uma faixa por PI; coluna
+  "Temperatura" na lista; alteração vai para o histórico da ficha. Banco valida (0 a 60 °C, mín. ≤ máx., faixa
+  obrigatória com o controle ligado; tela antiga sem o campo não apaga o que está gravado).
+- Tablet da masseira: PI com o controle → depois do "SIM, TERMINOU", teclado GRANDE para a temperatura (até 2 dígitos
+  e 1 casa depois da vírgula; botão só libera com número válido); várias bateladas = uma temperatura por batelada.
+  Gravada em `bateladas.temperatura_final` (quem, quando e tablet já registrados; auditoria pelo gatilho).
+  FORA DA FAIXA SÓ REGISTRA: nenhum aviso, nenhuma trava (decisão do dono). PI sem o controle: como antes.
+- Finalizar bateladas (engenheiro): coluna "Temp. (°C)" opcional nas esquecidas; temperatura nas finalizadas e no
+  Excel. Histórico da produção: "temperatura da massa X °C" na finalização.
+- Testes: PGlite (18 casos: faixa recusada sem valor/mín.>máx./99 °C/texto; padeiro sem temperatura → pede; 250 →
+  recusa; senha errada; 31,5 fora da faixa → grava; PI sem controle; engenheiro sem temperatura; sem login, padeiro
+  na ficha e função interna recusados); demonstração no navegador (engenheiro salva a faixa; tablet 800 e celular 390,
+  claro e escuro: 2 bateladas finalizadas com 31,5 e 22 °C gravadas; sem erros). Produção: as 4 funções trocadas
+  conferidas idênticas antes de aplicar.
+- FUTURO (dono): RELATÓRIO de temperaturas para a Qualidade; como fazer será decidido na hora.
+- Token do Supabase renovado em 08/12 ("claude-artas-3", 30 dias; segredo de rede do ambiente pss-estoque). O
+  formulário seguro do chat fechou sozinho de novo; funcionou pelo "Adicionar segredo" do ambiente.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
 Depende do dono:
@@ -145,7 +140,7 @@ Depende do dono:
   faltam os de 24/11 e 30/11 (se ainda existirem); backup do VENDAS pendente (e dizer onde roda o programa que gera os dados do vendas).
 - Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS". Comprar os tablets.
 Propostas esperando OK do dono:
-- ⏰ TEMPERATURA DA MASSA na finalização da batelada: desenho decidido em 07/12 (flag + faixa mín./máx. no PI, temperatura ao finalizar); aguardando o engenheiro dizer o que fazer fora da faixa (ver pendência ativa acima).
+- Relatório de TEMPERATURA DAS MASSAS para a Qualidade (futuro; registro já funcionando desde v2.41.0).
 - Faturar hoje: redesenhar a coluna "O que falta" (no tablet pede rolagem lateral).
 - Padeiro criar a própria senha no 1º acesso.
 - Rendimento em pacotes: estimativa da programação em pacotes; campo "peso do pacote" para outras gramaturas.
