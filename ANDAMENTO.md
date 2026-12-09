@@ -23,6 +23,16 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - `ad12ad2` é o ponto de partida da varredura do próximo backup. GUARDADO pelo dono (07/12/2026) no OneDrive, pasta
   `ARTAS\Artas Industria\BKP`; conferido pelo código SHA-256 (A56D4540…62ECC4C): idêntico ao gerado e testado.
 
+## 🔶 09/12/2026 · v2.42.0 DECISÕES DA HOMOLOGAÇÃO (questionário do dono) · EM REVISÃO, NÃO PUBLICADO
+- Branch `claude/decisoes-homologacao-v2.42`. Publicar (merge na `main`) e aplicar o banco v2.42 SÓ com o OK do dono,
+  depois do backup. Itens: R1, R2, R3, R5, R9, R10, R11, R12, R13, R15, R20 e X1 (detalhes no CHANGELOG).
+- Testado no banco de demonstração: 33 regras pelo banco (todas OK, 2ª aplicação também) e as telas pelo navegador
+  (pedido, cópia, bonificação, recebimento sem nota, inventário com OK do comprador no computador e no celular,
+  tablet da pesagem acima do programado, requisição só de embalagem, R$ escondidos do almoxarifado, Masseira).
+- FALTA: R16 (estoque de bases prontas/PI na pesagem): desenho esperando a escolha do dono.
+- Pendentes com o dono: R4 (saldo negativo, rever no uso), R8 (conferência cega), limite de data futura do R12
+  (feito: data do pedido até hoje), R14 (tolerância de peso), R17 (sobra de bases do dia: decidir com o engenheiro).
+
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
 - 02/12/2026 · alinhamento com o chat: (1) "recarregar sozinho quando o CSS não carregar" já existia (v2.27.1/v2.28.0,
   `conferirVisual` em js/app.js): TESTADO hoje (falha curta → busca de novo sem recarregar; falha longa → recarrega 1

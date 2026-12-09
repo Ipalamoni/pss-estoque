@@ -393,6 +393,14 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
 
 // Pesagem: dar baixa de N receitas de uma programação
 // operador (v2.28): no tablet da balança, a operadora que pesou (senha de 6 números)
+// v2.42 (R15): pesar ACIMA do programado: aviso laranja + motivo obrigatório (devolve o motivo ou false)
+function motivoAcima(programado, pesado, agora) {
+  return confirmar({ titulo: 'Acima do programado', ok: 'Pesar a mais', cancelar: 'Voltar', grande: true,
+    mensagem: html`<div class="alerta"><b>⚠ Atenção: vai pesar MAIS que o programado.</b><br />
+      Programado <b>${rec(programado)}</b> · já pesado <b>${rec(pesado)}</b> · agora <b>${rec(agora)}</b>.</div>`,
+    texto: { rotulo: 'Motivo (quem pediu e por quê)', minimo: 5, erro: 'Escreva o motivo: quem pediu e por quê.', dica: 'Ex.: o gestor pediu mais 2 para adiantar amanhã' } });
+}
+
 export function ModalBaixa({ pg, feito, aoFechar, operador }) {
   const { dados, recarregar, api } = useApp();
   const mp = dados.mapa.produto;
@@ -416,10 +424,15 @@ export function ModalBaixa({ pg, feito, aoFechar, operador }) {
   async function confirmarBaixa() {
     if (!(m > 0)) return avisar('Informe quantas receitas foram pesadas.', 'erro');
     if (alterar && !itensAlt.length) return avisar('A receita precisa de pelo menos 1 ingrediente.', 'erro');
-    if (m > pend + 0.0005 && !(await confirmar({ titulo: 'Mais que o programado', ok: 'Dar baixa mesmo assim', mensagem: `Faltavam ${rec(pend)} e você vai dar baixa de ${rec(m)}. Confirma?` }))) return;
+    // v2.42 (R15): acima do programado avisa e pede o motivo (o banco também exige)
+    let acima;
+    if (m > pend + 0.0005) {
+      acima = await motivoAcima(Number(pg.quantidade), feito, m);
+      if (!acima) return;
+    }
     const texto = alterar ? `Alterada na pesagem: ${resumoAlt || 'mesmos ingredientes'}.` : pg.itens_alterados ? `Receita alterada (programação): ${textoAlteracao(pg, dados)}.` : '';
     const r = await executar(() => api.rpc('registrar_producao', { p: { programacao_id: pg.id, ficha_id: pg.ficha_id, multiplicador: m,
-      alterada: alterar, itens: alterar ? itensAlt : undefined, observacao: [texto, obs].filter(Boolean).join(' '), enviar,
+      alterada: alterar, itens: alterar ? itensAlt : undefined, observacao: [texto, obs].filter(Boolean).join(' '), enviar, motivo_acima: acima,
       ...(operador ? { operador_id: operador.id, pin: operador.pin } : {}) } }),
       `Pesado: ${rec(m)} de ${f.nome}${enviar ? ' — base enviada para as masseiras' : ' — base ficou na pesagem'}.`);
     if (r) { await recarregar(); aoFechar(); }
@@ -554,13 +567,17 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
   const its = ingredientes(pg, dados);
   async function confirmarBaixa() {
     if (!(m > 0)) return avisar('Informe quantas bases foram pesadas.', 'erro');
-    if (m > total + 0.0005 && !(await confirmar({ titulo: 'Mais que o programado', ok: 'Pesar mesmo assim', mensagem: `Faltavam ${rec(total)} e você vai pesar ${rec(m)}. Confirma?` }))) return;
+    let acima;   // v2.42 (R15)
+    if (m > total + 0.0005) {
+      acima = await motivoAcima(linhas.reduce((t, x) => t + Number(x.quantidade), 0), linhas.reduce((t, x) => t + feito(x), 0), m);
+      if (!acima) return;
+    }
     let resto = m; const partes = [];   // distribui pelos lançamentos, na ordem da pesagem
     linhas.forEach((x, i) => { if (resto <= 0.00001) return; const q = i === linhas.length - 1 ? resto : Math.min(resto, faltaDe(x)); if (q > 0.00001) { partes.push([x, q]); resto -= q; } });
     let ok = true;
     for (const [x, q] of partes) {
       const r = await executar(() => api.rpc('registrar_producao', { p: { programacao_id: x.id, ficha_id: x.ficha_id, multiplicador: Math.round(q * 10000) / 10000,
-        alterada: false, observacao: obs || undefined, enviar, operador_id: operador.id, pin: operador.pin } }));
+        alterada: false, observacao: obs || undefined, enviar, motivo_acima: acima, operador_id: operador.id, pin: operador.pin } }));
       if (r === null) { ok = false; break; }
     }
     await recarregar();

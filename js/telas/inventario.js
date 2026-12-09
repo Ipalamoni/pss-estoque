@@ -5,11 +5,75 @@ import { Exportar } from '../exportar.js';
 import { SeletorLocal, useLocalInicial } from '../producao-util.js';
 
 export function TelaInventario() {
-  const [aba, setAba] = useState('contagem');
+  const { dados, podeFazer, estadoRota, setEstadoRota } = useApp();
+  const conta = podeFazer('inventario');
+  const aprova = podeFazer('aprovar_ajuste');   // v2.42 (R5): comprador dá o OK no ajuste acima do limite
+  const esperando = (dados.ajustesAguardando || []).length;
+  const [aba, setAba] = useState(estadoRota?.aba || (conta ? 'contagem' : aprova ? 'aprovar' : 'historico'));
+  useEffect(() => { if (estadoRota) setEstadoRota(null); }, []);
+  const abas = [conta && { id: 'contagem', titulo: 'Nova contagem' },
+    aprova && { id: 'aprovar', titulo: esperando ? `Aguardando seu OK (${esperando})` : 'Aguardando seu OK' },
+    { id: 'historico', titulo: 'Contagens anteriores' }].filter(Boolean);
   return html`
     <${Cabecalho} titulo="Inventário" sub="Conte o que existe fisicamente; o sistema calcula a diferença e registra o ajuste" />
-    <${Abas} abas=${[{ id: 'contagem', titulo: 'Nova contagem' }, { id: 'historico', titulo: 'Contagens anteriores' }]} ativa=${aba} aoMudar=${setAba} />
-    ${aba === 'contagem' ? html`<${Contagem} aoConcluir=${() => setAba('historico')} />` : html`<${Historico} />`}`;
+    <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />
+    ${aba === 'contagem' && conta ? html`<${Contagem} aoConcluir=${() => setAba('historico')} />` : aba === 'aprovar' && aprova ? html`<${Aprovar} />` : html`<${Historico} />`}`;
+}
+
+// v2.42 (R5): ajustes acima do limite esperando o OK do comprador. O estoque só muda depois do OK.
+const SITUACAO_AJUSTE = { aguardando: ['laranja', 'aguardando OK do comprador'], aprovado: ['verde', 'aprovado pelo comprador'], recusado: ['vermelho', 'recusado pelo comprador'] };
+function Aprovar() {
+  const { dados, api } = useApp();
+  const [lista, setLista] = useState(null);
+  const [aberto, setAberto] = useState(null);
+  useEffect(() => {
+    api.listar('inventario_itens', { eq: { situacao: 'aguardando' } }).then(async (its) => {
+      const invs = its.length ? await api.listar('inventarios', { em: { id: [...new Set(its.map((i) => i.inventario_id))] } }) : [];
+      const inv = new Map(invs.map((x) => [x.id, x]));
+      setLista(its.map((i) => ({ ...i, inv: inv.get(i.inventario_id) })).sort((a, b) => a.id - b.id));
+    }).catch((e) => { avisar(mensagemErro(e), 'erro'); setLista([]); });
+  }, [dados.carregadoEm]);
+  if (!lista) return html`<${Carregando} />`;
+  const prod = (i) => dados.mapa.produto.get(i.produto_id);
+  return html`
+    <p class="nota">Ajustes de inventário acima de <b>${moeda(Number(dados.params.inventario_limite_aprovacao || 5000))}</b> esperam o seu OK. O estoque só muda depois de aprovar. Toque no ajuste para decidir.</p>
+    <${Tabela} linhas=${lista} aoClicar=${setAberto} vazio="Nenhum ajuste esperando o seu OK." colunas=${[
+      { chave: 'p', titulo: 'Produto', valor: (i) => prod(i)?.descricao, render: (i) => html`<b>${prod(i)?.descricao}</b><br /><small>${dados.mapa.local.get(i.local_id)?.nome || ''}</small>` },
+      { chave: 'diferenca', titulo: 'Diferença', num: true, render: (i) => html`<b class=${i.diferenca < 0 ? 'texto-vermelho' : 'texto-verde'}>${i.diferenca > 0 ? '+' : ''}${qu(i.diferenca, prod(i)?.unidade_estoque)}</b>` },
+      { chave: 'valor_ajuste', titulo: 'Valor', num: true, render: (i) => html`<b>${moeda(i.valor_ajuste)}</b>` },
+      { chave: 'u', titulo: 'Contado por', valor: (i) => nomeUsuario(dados.mapa.perfil.get(i.inv?.usuario_id)), render: (i) => html`${nomeUsuario(dados.mapa.perfil.get(i.inv?.usuario_id))}<br /><small>nº ${i.inventario_id} · ${i.inv ? dataHora(i.inv.data_hora) : ''}</small>` },
+      { chave: 'motivo', titulo: 'Motivo e observação', render: (i) => html`${MOTIVOS_INVENTARIO[i.motivo] || ''}${i.observacao ? html`<br /><small>${i.observacao}</small>` : ''}` },
+      { chave: 'a', titulo: '', render: () => html`<span class="btn btn-sec btn-peq">Decidir</span>` },
+    ]} />
+    ${aberto && html`<${DecidirAjuste} i=${aberto} aoFechar=${() => setAberto(null)} />`}`;
+}
+
+function DecidirAjuste({ i, aoFechar }) {
+  const { dados, api, recarregar } = useApp();
+  const [obs, setObs] = useState('');
+  const [ocupado, executar] = useAcao();
+  const p = dados.mapa.produto.get(i.produto_id);
+  async function decidir(aprovar) {
+    if (!aprovar && obs.trim().length < 3) return avisar('Para recusar, escreva o motivo.', 'erro');
+    if (await executar(() => api.rpc('aprovar_ajuste_inventario', { p: { id: i.id, aprovar, observacao: obs.trim() || null } }),
+      aprovar ? 'Ajuste aprovado. Estoque atualizado.' : 'Ajuste recusado. O estoque não mudou.')) { await recarregar(); aoFechar(); }
+  }
+  return html`<${Modal} titulo=${`Ajuste de inventário · ${p?.descricao || ''}`} aoFechar=${aoFechar}
+    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button><span class="espaco"></span>
+      <button class="btn btn-perigo-sec" disabled=${ocupado} onClick=${() => decidir(false)}>Recusar ajuste</button>
+      <button class="btn btn-pri" disabled=${ocupado} onClick=${() => decidir(true)}>Aprovar e ajustar o estoque</button>`}>
+    <div class="info-grade">
+      <div><small>Local</small><b>${dados.mapa.local.get(i.local_id)?.nome || '–'}</b></div>
+      <div><small>No sistema</small><b>${qu(i.saldo_sistema, p?.unidade_estoque)}</b></div>
+      <div><small>Contado</small><b>${qu(i.contado, p?.unidade_estoque)}</b></div>
+      <div><small>Diferença</small><b class=${i.diferenca < 0 ? 'texto-vermelho' : 'texto-verde'}>${i.diferenca > 0 ? '+' : ''}${qu(i.diferenca, p?.unidade_estoque)}</b></div>
+      <div><small>Valor</small><b>${moeda(i.valor_ajuste)}</b></div>
+      <div><small>Contado por</small><b>${nomeUsuario(dados.mapa.perfil.get(i.inv?.usuario_id))}</b></div>
+    </div>
+    <p><b>${MOTIVOS_INVENTARIO[i.motivo] || 'Motivo'}:</b> ${i.observacao || '–'}</p>
+    <${Campo} rotulo="Comentário (obrigatório para recusar)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} placeholder="ex.: conferido com o almoxarifado / contar de novo a câmara" /></${Campo}>
+    <p class="nota">Aprovar ajusta o estoque agora, com o seu OK registrado. Recusar não mexe no estoque; se a contagem estava errada, peça uma contagem nova.</p>
+  </${Modal}>`;
 }
 
 function Contagem({ aoConcluir }) {
@@ -37,18 +101,23 @@ function Contagem({ aoConcluir }) {
   const valorDif = comDif.reduce((s, [id]) => { const p = mp.get(Number(id)); return s + dif(p) * p.custo_medio; }, 0);
 
   async function finalizar() {
-    const faltaMotivo = comDif.find(([id, c]) => !c.motivo || (c.motivo === 'outros' && !(c.obs || '').trim()));
-    if (faltaMotivo) return avisar(`Informe o motivo da diferença de ${mp.get(Number(faltaMotivo[0])).descricao}${faltaMotivo[1].motivo === 'outros' ? ' (em “outros”, escreva a observação)' : ''}.`, 'erro');
+    // v2.42 (R5): todo ajuste registra o motivo E uma observação (o que aconteceu)
+    const faltaMotivo = comDif.find(([, c]) => !c.motivo || (c.obs || '').trim().length < 3);
+    if (faltaMotivo) return avisar(`Informe o motivo e a observação da diferença de ${mp.get(Number(faltaMotivo[0])).descricao}.`, 'erro');
     const ok = await confirmar({ titulo: 'Finalizar contagem', ok: 'Registrar inventário', mensagem: html`
       <p><b>${pl(contados.length, 'item contado', 'itens contados')}</b>, <b>${comDif.length}</b> com diferença.</p>
       ${comDif.length > 0 && html`<ul class="lista-simples">${comDif.map(([id, c]) => { const p = mp.get(Number(id)); const d = dif(p);
         return html`<li>${p.descricao}: <b class=${d < 0 ? 'texto-vermelho' : 'texto-verde'}>${d > 0 ? '+' : ''}${qu(d, p.unidade_estoque)}</b> (${MOTIVOS_INVENTARIO[c.motivo]})</li>`; })}</ul>
         <p>Valor das diferenças: <b>${moeda(valorDif)}</b></p>`}
-      <p class="nota">As diferenças viram lançamentos de “Ajuste de inventário”, com seu usuário, data e hora.</p>` });
+      <p class="nota">As diferenças viram lançamentos de “Ajuste de inventário”, com seu usuário, data e hora.
+        Ajuste acima de ${moeda(Number(dados.params.inventario_limite_aprovacao || 5000))} espera o OK do comprador antes de mexer no estoque.</p>` });
     if (!ok) return;
-    const r = await executar(() => api.rpc('registrar_inventario', { p: { observacao: obsGeral, local_id: loc, itens: contados.map(([id, c]) => ({ produto_id: Number(id), contado: n(c.q), unidade: c.un, motivo: c.motivo || null, observacao: c.obs || null })) } }),
-      'Inventário registrado e estoque ajustado.');
-    if (r) { limparCont(); limparObs(); setCont({}); setObsGeral(''); await recarregar(); aoConcluir(); }
+    const r = await executar(() => api.rpc('registrar_inventario', { p: { observacao: obsGeral, local_id: loc, itens: contados.map(([id, c]) => ({ produto_id: Number(id), contado: n(c.q), unidade: c.un, motivo: c.motivo || null, observacao: c.obs || null })) } }));
+    if (r) {
+      const esperam = await api.listar('inventario_itens', { eq: { inventario_id: r, situacao: 'aguardando' } }).catch(() => []);
+      avisar(esperam.length ? `Inventário registrado. ${pl(esperam.length, 'ajuste grande espera', 'ajustes grandes esperam')} o OK do comprador; o resto já foi ajustado.` : 'Inventário registrado e estoque ajustado.', esperam.length ? 'aviso' : 'ok');
+      limparCont(); limparObs(); setCont({}); setObsGeral(''); await recarregar(); aoConcluir();
+    }
   }
 
   return html`
@@ -78,7 +147,7 @@ function Contagem({ aoConcluir }) {
                 <option value="">Motivo da diferença…</option>
                 ${Object.entries(MOTIVOS_INVENTARIO).map(([k, v]) => html`<option value=${k}>${v}</option>`)}
               </select>
-              <input class="entrada" placeholder=${c.motivo === 'outros' ? 'Observação (obrigatória)' : 'Observação'} value=${c.obs || ''} onInput=${(e) => mudar(p.id, { obs: e.target.value })} />
+              <input class="entrada" aria-label="Observação do ajuste (obrigatória)" placeholder="Observação (obrigatória): o que aconteceu" value=${c.obs || ''} onInput=${(e) => mudar(p.id, { obs: e.target.value })} />
             </div>`)}
         </div>`; })}
     </div>
@@ -134,6 +203,7 @@ function Historico() {
         { chave: 'diferenca', titulo: 'Diferença', num: true, render: (i) => html`<b class=${i.diferenca < 0 ? 'texto-vermelho' : i.diferenca > 0 ? 'texto-verde' : ''}>${i.diferenca > 0 ? '+' : ''}${qtd(i.diferenca)}</b>` },
         { chave: 'motivo', titulo: 'Motivo', render: (i) => (i.motivo ? html`<${Etiqueta} cor="laranja">${MOTIVOS_INVENTARIO[i.motivo]}</${Etiqueta}>` : '') },
         { chave: 'observacao', titulo: 'Observação' },
+        { chave: 'situacao', titulo: 'Ajuste', render: (i) => { const s = SITUACAO_AJUSTE[i.situacao]; return s ? html`<${Etiqueta} cor=${s[0]}>${s[1]}</${Etiqueta}>${i.aprovado_por ? html`<br /><small>${nomeUsuario(dados.mapa.perfil.get(i.aprovado_por))}${i.aprovado_obs ? `: ${i.aprovado_obs}` : ''}</small>` : ''}` : ''; } },
       ]} />
     </${Modal}>`}`;
 }

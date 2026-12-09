@@ -110,6 +110,8 @@ function InicioOperacao() {
   const agora = [
     ...atalhos.filter((a) => a.n > 0),
     verPed && atrasados.length > 0 && { t: 'Pedidos de compra atrasados', i: 'pedidos', n: atrasados.length, f: () => ir('pedidos', { filtro: 'atrasados' }) },
+    // v2.42 (R5): ajuste de inventário acima do limite esperando o OK do comprador
+    podeFazer('aprovar_ajuste') && (dados.ajustesAguardando || []).length > 0 && { t: 'Ajustes de estoque esperando seu OK', i: 'inventario', n: dados.ajustesAguardando.length, f: () => ir('inventario', { aba: 'aprovar' }) },
     podeFazer('pedido') && conta('zerado') + conta('critico') > 0 && { id: 'alerta', t: 'Itens zerados ou críticos', i: 'estoque', n: conta('zerado') + conta('critico'), f: () => ir('estoque', { status: 'alerta' }) },
   ].filter(Boolean);
   // o que já está em "Para fazer agora" não se repete nos cartões

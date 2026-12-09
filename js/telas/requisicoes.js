@@ -81,7 +81,9 @@ function NovaRequisicao({ aoFechar }) {
   const [linhas, setLinhas] = useState([{ k: 1, produto_id: null, q: '', q2: '' }]);
   const [obs, setObs] = useState('');
   const [ocupado, executar] = useAcao();
-  const prods = dados.produtos.filter((p) => p.ativo && p.controla_estoque && p.baixa_requisicao);
+  // v2.42 (R20): por enquanto a requisição é só de embalagem (parâmetro requisicao_categorias; o banco também confere)
+  const cats = String(dados.params.requisicao_categorias || 'embalagem').split(',').map((x) => x.trim()).filter(Boolean);
+  const prods = dados.produtos.filter((p) => p.ativo && p.controla_estoque && p.baixa_requisicao && cats.includes(p.categoria));
   const mudar = (k, ch) => setLinhas((l) => l.map((x) => (x.k === k ? { ...x, ...ch } : x)));
   async function salvar() {
     const itens = linhas.filter((l) => l.produto_id && n(l.q) > 0).map((l) => ({ produto_id: l.produto_id, quantidade: n(l.q), qtd2: l.q2 === '' ? null : n(l.q2) }));
@@ -94,7 +96,8 @@ function NovaRequisicao({ aoFechar }) {
       <${Campo} rotulo="Quem atende"><select class="entrada" value=${org} onChange=${(e) => setOrg(Number(e.target.value))}>${dados.locais.filter((l) => l.ativo).map((l) => html`<option value=${l.id}>${nomeLocal(dados, l.id)}</option>`)}</select></${Campo}>
       <${Campo} rotulo="Entregar em"><select class="entrada" value=${dst} onChange=${(e) => setDst(Number(e.target.value))}>${dados.locais.filter((l) => l.ativo && l.id !== org).map((l) => html`<option value=${l.id}>${nomeLocal(dados, l.id)}</option>`)}</select></${Campo}>
     </div>
-    ${!prods.length && html`<p class="aviso-amarelo">Nenhum produto está marcado como “baixa por requisição”. Ajuste no cadastro do produto (ex.: as embalagens).</p>`}
+    ${!prods.length && html`<p class="aviso-amarelo">Nenhuma embalagem está marcada como “baixa por requisição”. Ajuste no cadastro do produto.</p>`}
+    <p class="nota">A requisição é só de <b>embalagem</b>. Matéria-prima não é requisitada.</p>
     <div class="linhas-itens">${linhas.map((l) => { const p = dados.mapa.produto.get(l.produto_id); const s = p ? saldoLocal(dados, p.id, org) : null;
       return html`<div class="linha-item linha-transf" key=${l.k}>
         <${Escolher} itens=${prods} valor=${l.produto_id} aoMudar=${(id) => mudar(l.k, { produto_id: id })} rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`}

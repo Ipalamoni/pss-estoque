@@ -49,12 +49,18 @@ export function confirmar(opcoes) {
 export function HostConfirmacao() {
   const [c, setC] = useState(null);
   useEffect(() => { abrirConfirmacao = setC; return () => { abrirConfirmacao = null; }; }, []);
+  const [txt, setTxt] = useState('');
+  useEffect(() => { setTxt(''); }, [c]);
   if (!c) return null;
   const fechar = (v) => { c.resolve(v); setC(null); };
+  // v2.42: c.texto = { rotulo, minimo, dica } pede um texto (ex.: motivo) e devolve o texto no lugar de true
+  const okTexto = () => { const t = txt.trim(); if (t.length < (c.texto.minimo || 1)) return avisar(c.texto.erro || 'Escreva o motivo.', 'erro'); fechar(t); };
   return html`<${Modal} semProtecao titulo=${c.titulo || 'Confirmar'} aoFechar=${() => fechar(false)}
-    rodape=${html`<button class="btn btn-sec" onClick=${() => fechar(false)}>${c.cancelar || 'Voltar'}</button>
-      <button class=${'btn ' + (c.perigo ? 'btn-perigo' : 'btn-pri')} onClick=${() => fechar(true)}>${c.ok || 'Confirmar'}</button>`}>
+    rodape=${html`<button class=${'btn btn-sec' + (c.grande ? ' btn-grande' : '')} onClick=${() => fechar(false)}>${c.cancelar || 'Voltar'}</button>
+      <button class=${'btn ' + (c.perigo ? 'btn-perigo' : 'btn-pri') + (c.grande ? ' btn-grande' : '')} onClick=${() => (c.texto ? okTexto() : fechar(true))}>${c.ok || 'Confirmar'}</button>`}>
     ${typeof c.mensagem === 'string' ? html`<p>${c.mensagem}</p>` : c.mensagem}
+    ${c.texto && html`<${Campo} rotulo=${c.texto.rotulo || 'Motivo'} obrigatorio><textarea class="entrada" rows="3" maxlength="500" value=${txt}
+      onInput=${(e) => setTxt(e.target.value)} placeholder=${c.texto.dica || ''} /></${Campo}>`}
   </${Modal}>`;
 }
 

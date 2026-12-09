@@ -128,7 +128,8 @@ export const PERMISSOES = {
   produto_comercial_ver: ['admin', 'engenharia', 'gestor_producao'],   // v2.27: ver a lista e o aviso   // v2.25: só o administrador enquanto o módulo Previsão é construído
   integracao_erp: ['admin', 'integracao'],
   faturamento: ['admin', 'diretoria', 'gestor_producao', 'engenharia', 'faturamento'],         // v2.33: módulo Faturamento
-  faturamento_ordem: ['admin', 'diretoria', 'gestor_producao', 'engenharia', 'faturamento'],   // v2.33: salvar a ordem da simulação
+  faturamento_ordem: ['admin', 'gestor_producao', 'engenharia', 'faturamento'],   // v2.33: salvar a ordem da simulação · v2.42 (R9): diretoria só consulta
+  aprovar_ajuste: ['admin', 'comprador'],   // v2.42 (R5): OK do comprador no ajuste de inventário acima do limite
 };
 // o usuário opera este local? (administrador opera todos)
 // Quem RECEBE no local (aba "A receber" e sininho). Pesagem e masseiras são setores da produção:
@@ -158,9 +159,11 @@ export function num(v, casas = 2, min = 0) {
   return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: casas });
 }
 export const qtd = (v) => num(v, 3, 0);
-// Quem tem SÓ os papéis da produção (pesagem e/ou padeiro) não vê custo nem valor em R$ (decisão do dono).
+// Quem tem SÓ papéis da OPERAÇÃO (pesagem, padeiro, almoxarifado, recebimento) não vê custo nem valor em R$
+// (decisão do dono: v2.27 pesagem/padeiro; v2.42 (R13) também almoxarifado e recebimento).
 // veValores: usar nas telas para esconder colunas/cartões. A rede de segurança abaixo troca qualquer R$ por "—".
-export const veValores = (papeis) => (papeis || []).some((p) => !['pesagem', 'padeiro'].includes(p));
+export const PAPEIS_SEM_VALORES = ['pesagem', 'padeiro', 'almoxarifado', 'recebimento'];
+export const veValores = (papeis) => (papeis || []).some((p) => !PAPEIS_SEM_VALORES.includes(p));
 let _ocultarValores = false;
 export const definirOcultarValores = (v) => { _ocultarValores = !!v; };
 export const moeda = (v) =>

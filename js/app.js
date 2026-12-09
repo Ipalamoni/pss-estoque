@@ -114,7 +114,7 @@ const MENU = [
   { id: 'requisicoes', titulo: 'Requisições e consumo', papeis: ['admin', 'engenharia', 'almoxarifado', 'recebimento', 'diretoria', 'gestor_producao'], tela: TelaRequisicoes, aoVivo: true },
   { id: 'receber', titulo: 'Receber mercadoria', papeis: ['admin', 'almoxarifado', 'recebimento'], tela: TelaReceber },
   { id: 'saidas', titulo: 'Saídas', papeis: ['admin', 'pesagem', 'almoxarifado', 'recebimento'], tela: TelaSaidas },
-  { id: 'inventario', titulo: 'Inventário', papeis: ['admin', 'almoxarifado', 'recebimento'], tela: TelaInventario },
+  { id: 'inventario', titulo: 'Inventário', papeis: ['admin', 'almoxarifado', 'recebimento', 'comprador'], tela: TelaInventario },   // v2.42: comprador dá o OK nos ajustes grandes
   { id: 'contagem', titulo: 'Contagem inicial', papeis: ['admin', 'almoxarifado'], tela: TelaContagemInicial },
   { grupo: 'Compras' },
   { id: 'painel-comprador', titulo: 'Painel do comprador', papeis: ['admin', 'comprador', 'diretoria'], tela: TelaPainelComprador },   // v2.32: mesa de trabalho do comprador
@@ -209,6 +209,8 @@ async function carregarDados(anterior, opcoes = {}) {
     seguro(api.listar('sininho_vistos', { campoData: 'visto_em', desde: new Date(Date.now() - 30 * 864e5).toISOString() })),
     // manutenção de veículos: quantas notas esperam apontamento e placas a resolver (nulo para quem não tem a frota)
     b.frota ? api.rpc('frota_pendencias').catch(() => null) : Promise.resolve(null),
+    // v2.42 (R5): ajustes de inventário esperando o OK do comprador (sininho e aba do Inventário)
+    b.compras ? seguro(api.listar('inventario_itens', { eq: { situacao: 'aguardando' } })) : vazio(),
   ]);
   // DESEMPENHO: a parte da operação começa junto com o resto (antes esperava tudo terminar);
   // a carga completa vai em 2 rodadas paralelas (antes eram 4 em sequência)
@@ -237,7 +239,7 @@ async function carregarDados(anterior, opcoes = {}) {
     base = { parametros, params, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, stats, unidades, locais, linhas, maceiras, operadores, celulas,
       statsEm: statsVelhas ? anterior.statsEm : Date.now(), completoEm: Date.now() };
   }
-  const [produtos, estoqueLocal, transferencias, requisicoes, programacoes, avisos, bateladasAbertas, vistos, frotaPend] = await opP;
+  const [produtos, estoqueLocal, transferencias, requisicoes, programacoes, avisos, bateladasAbertas, vistos, frotaPend, ajustesAguardando] = await opP;
   const [transfItens, reqItens] = await Promise.all([
     transferencias.length ? porIds('transferencia_itens', 'transferencia_id', transferencias.map((t) => t.id), seguro) : [],
     requisicoes.length ? porIds('requisicao_itens', 'requisicao_id', requisicoes.map((t) => t.id), seguro) : [],
@@ -253,7 +255,7 @@ async function carregarDados(anterior, opcoes = {}) {
     statsEm: base.statsEm, completoEm: base.completoEm,
     produtos, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, programacoes, parametros, params, stats, ind,
     celulas: [...celulas].sort((a, b) => a.ordem - b.ordem || a.id - b.id), unidades, locais: [...locais].sort((a, b) => a.ordem - b.ordem || a.id - b.id), estoqueLocal, linhas, maceiras: [...maceiras].sort((a, b) => a.ordem - b.ordem || a.id - b.id), operadores,
-    transferencias, transfItens, requisicoes, reqItens, avisos: avisos || [], bateladasAbertas: bateladasAbertas || [], vistos: vistos || [], frotaPend: frotaPend || null, historicoDesde: desde,
+    transferencias, transfItens, requisicoes, reqItens, avisos: avisos || [], bateladasAbertas: bateladasAbertas || [], vistos: vistos || [], frotaPend: frotaPend || null, ajustesAguardando: ajustesAguardando || [], historicoDesde: desde,
     mapa: { produto: porId(produtos), fornecedor: porId(fornecedores), ficha: porId(fichas), perfil: porId(perfis), ind: porId(ind),
       celula: porId(celulas), local: porId(locais), unidade: porId(unidades), maceira: porId(maceiras), operador: porId(operadores), linha: porId(linhas),
       itensPedido, recPedido, saldoLocal },
@@ -312,6 +314,11 @@ export function pendencias(dados, papeis, eu, agora = Date.now()) {
       add({ tipo: 'rec', icone: 'aviso', id: x.id, rota: 'pedidos', texto: x.pedido_id ? `Dar ciência: ${numeroPedido(x.pedido_id)} chegou diferente` : 'Dar ciência: recebido sem pedido',
         sub: `${forn(x.fornecedor_id)}${x.nota_fiscal ? ` · NF ${x.nota_fiscal}` : ''}`, quando: x.data_hora });
     });
+    // v2.42 (R5): ajuste de inventário acima do limite esperando o OK do comprador
+    const ajustes = dados.ajustesAguardando || [];
+    if (ajustes.length) add({ tipo: 'ajuste', icone: 'inventario', id: 'ajustes', rota: 'inventario', estado: { aba: 'aprovar' },
+      texto: `${ajustes.length === 1 ? '1 ajuste de estoque espera' : `${ajustes.length} ajustes de estoque esperam`} o seu OK`,
+      sub: ajustes.slice(0, 2).map((i) => dados.mapa.produto.get(i.produto_id)?.descricao).filter(Boolean).join(' · '), quando: null });
     dados.produtos.filter((x) => x.pre_cadastro).forEach((x) => add({ tipo: 'pre', icone: 'produtos', id: x.id, rota: 'produtos', estado: { abrirId: x.id },
       texto: `Completar cadastro: ${x.descricao}`, sub: 'Produto pré-cadastrado no recebimento', quando: x.pre_cadastro_em }));
     dados.fornecedores.filter((x) => x.pre_cadastro).forEach((x) => add({ tipo: 'pre', icone: 'fornecedores', id: x.id, rota: 'fornecedores', estado: { abrirId: x.id },

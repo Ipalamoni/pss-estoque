@@ -7,6 +7,23 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 09/12/2026 · v2.42.0 (app + banco) · decisões da homologação (questionário do dono)
+- **Pedido de compra**: preço do item travado depois do recebimento (R1); data do pedido travada depois de emitido e
+  motivo obrigatório ao mudar a previsão de entrega, com histórico no pedido (R2); data de pagamento já lançada pelo
+  financeiro só muda pelo financeiro ou administrador (R3); data do pedido não pode ser depois de hoje e preço zero só
+  em item marcado como **bonificação** (R12); botão **Copiar pedido** (pedido novo com o mesmo fornecedor e itens; o
+  cancelado continua sem reabrir) (R11).
+- **Recebimento**: nota fiscal obrigatória; "veio sem nota fiscal" só com o motivo (R10).
+- **Inventário**: todo ajuste com motivo e observação; ajuste acima de R$ 5.000,00 (parâmetro
+  `inventario_limite_aprovacao`) espera o OK do comprador e só mexe no estoque depois do OK; aba "Aguardando seu OK",
+  aviso no Início e no sininho do comprador (R5).
+- **Valores em R$** escondidos também do almoxarifado e do recebimento (antes só pesagem e padeiro) (R13).
+- **Diretoria só consulta**: não muda mais a ordem da simulação do faturamento (R9).
+- **Pesagem acima do programado**: aviso e motivo obrigatório, gravado na pesagem (R15).
+- **Requisição só de embalagem** por enquanto (parâmetro `requisicao_categorias`) (R20).
+- **Grafia "Masseira"** nos nomes (local, masseiras, usuário do tablet) e nas mensagens do banco (X1).
+- Banco v2.42 (`banco/atualizar-banco-v2.42.sql`).
+
 ## 08/12/2026 · v2.41.0 (app + banco)
 - Pendências novas com lembrete ativo (CLAUDE.md/ANDAMENTO): roteiro de testes (compras, transferências, produção) e
   divisão do sistema em módulos, ambos junto com o dono; dono testar o apontamento da temperatura.
