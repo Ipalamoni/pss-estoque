@@ -1,8 +1,8 @@
 // =====================================================================
-// PESAGEM (tablet da balança) · v2.42 (decisão 001 do chat, 13/12/2026)
+// PESAGEM (tablet da balança) · v2.43 (decisão 001 do chat, 13/12/2026)
 // O tablet fica com um usuário só (papel "pesagem") e mostra SÓ esta tela, sem menu.
 // Olhar é livre. Cada AÇÃO pede o nome e a senha de 6 números da operadora; depois da ação ela sai sozinha.
-// v2.42: três abas · A pesar (por data de produção) · Na pesagem (devoluções, baldes por data, "Sem programação")
+// v2.43: três abas · A pesar (por data de produção) · Na pesagem (devoluções, baldes por data, "Sem programação")
 //        · Feito hoje (tudo o que foi pesado hoje e onde está agora). Pesou = fica na pesagem; o envio é um botão
 //        (data de hoje = vai na hora; data futura = agendado, os padeiros só veem a partir das 00:00 do dia).
 // O mesmo painel aparece na tela "Programação e pesagem" (aba Pesagem), sem pedir a senha (quem entrou é quem fez).
@@ -252,7 +252,7 @@ function FeitoHoje({ prods, nomeBase }) {
 }
 
 // PESAGEM AVULSA (fora da programação): não é o normal; o motivo é obrigatório (quem pediu e por quê).
-// v2.42: escolhe a DATA DE PRODUÇÃO (padrão hoje). A base fica na pesagem e é enviada pelo botão Enviar.
+// v2.43: escolhe a DATA DE PRODUÇÃO (padrão hoje). A base fica na pesagem e é enviada pelo botão Enviar.
 function BaseAvulsa({ operador, aoFechar }) {
   const { dados, api, recarregar } = useApp();
   const h = hojeISO();

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Artas · atualização do banco v2.42 (decisão 001 do chat, 13/12/2026)
+-- Artas · atualização do banco v2.43 (decisão 001 do chat, 13/12/2026)
 -- PESAGEM E MASSEIRAS: data de produção, lotes de mistura ("baldes"), envio agendado, reaproveitamento,
 -- remarcar/antecipar, devolução das masseiras, descarte do balde, perda da massa e DIÁRIO DA PRODUÇÃO.
 --
@@ -333,7 +333,7 @@ begin
     if not v_alt and v_prog.itens_alterados is not null then v_alt := true; v_itens := v_prog.itens_alterados; end if;
     v_data := v_prog.data;
   else
-    -- v2.42: pesagem avulsa: data de produção escolhida (padrão hoje; nunca um dia que passou)
+    -- v2.43: pesagem avulsa: data de produção escolhida (padrão hoje; nunca um dia que passou)
     v_data := coalesce(nullif(p->>'data_producao', '')::date, public._hoje());
     if v_data < public._hoje() then raise exception 'A data de produção não pode ser um dia que já passou.'; end if;
     if v_data > public._hoje() + 30 then raise exception 'Data de produção muito longe (máximo 30 dias).'; end if;
@@ -378,7 +378,7 @@ begin
     jsonb_build_object('producao_id', v_prod, 'local_id', v_pes, 'programacao_id', v_progid,
                        'observacao', 'Mistura pesada'));
 
-  -- v2.42: PESOU = FICA NA PESAGEM (o envio é feito depois, pelo botão Enviar). O parâmetro "enviar" é ignorado.
+  -- v2.43: PESOU = FICA NA PESAGEM (o envio é feito depois, pelo botão Enviar). O parâmetro "enviar" é ignorado.
   insert into public.misturas_lotes (ficha_id, produto_id, quantidade, situacao, programacao_id, data_producao, producao_id,
                                      origem, troca_ingrediente, custo_unitario, motivo_texto)
   values (v_ficha, v_mis, v_mult, 'pesagem', v_progid, v_data, v_prod, 'pesada', v_alt,
@@ -547,7 +547,7 @@ begin
   if v_oper is not null and not public._operador_ok(v_oper, p->>'pin') then raise exception 'Senha do padeiro incorreta.'; end if;
   if v_oper is not null then perform set_config('artas.operador', v_oper::text, true); end if;
   if t.situacao <> 'enviada' then raise exception 'Esta transferência está % (só dá para receber o que foi enviado).', t.situacao; end if;
-  -- v2.42: envio agendado só pode ser recebido a partir das 00:00 (Brasília) da data de produção
+  -- v2.43: envio agendado só pode ser recebido a partir das 00:00 (Brasília) da data de produção
   if t.liberar_em is not null and t.liberar_em > public._hoje() then
     raise exception 'Este envio é para a produção de % (%): só pode ser recebido a partir das 00:00 desse dia.',
       to_char(t.liberar_em, 'DD/MM'), (array['domingo','segunda','terça','quarta','quinta','sexta','sábado'])[extract(dow from t.liberar_em)::int + 1];
@@ -592,7 +592,7 @@ begin
          recebido_obs = public._texto(p,'observacao'), operador_id = coalesce(v_oper, operador_id)
    where id = t.id;
 
-  -- v2.42: os LOTES de mistura acompanham o recebimento (o que não chegou fica em "divergência")
+  -- v2.43: os LOTES de mistura acompanham o recebimento (o que não chegou fica em "divergência")
   if v_mist or v_devol then
     v_falta := v_env_tot - v_recebido_tot;
     for l in select * from public.misturas_lotes where transferencia_id = t.id and situacao in ('agendado','enviado','devolvendo')
@@ -805,7 +805,7 @@ begin
      where id = v_id;
     v_resto := v_resto - v_x;
   end loop;
-  if v_resto > 0.00005 then   -- baldes de antes da v2.42 (sem lote): cria o lote com o custo médio da mistura
+  if v_resto > 0.00005 then   -- baldes de antes da v2.43 (sem lote): cria o lote com o custo médio da mistura
     select custo_medio into v_custo from public.produtos where id = v_mis;
     insert into public.misturas_lotes (ficha_id, produto_id, quantidade, situacao, origem, devolvido_de_prog, devolvido_em, com_problema,
                                        motivo_codigo, motivo_texto, transferencia_id, custo_unitario, pesado_em)
@@ -907,7 +907,7 @@ begin
     atualizado_em = now(), atualizado_por = auth.uid()
   where id = p_id and situacao = 'ativa' and finalizada_em is null;
   if not found then raise exception 'Programação não encontrada, já cancelada ou já finalizada.'; end if;
-  -- v2.42: envios agendados ou a caminho (não recebidos) são cancelados e os baldes voltam para a Pesagem
+  -- v2.43: envios agendados ou a caminho (não recebidos) são cancelados e os baldes voltam para a Pesagem
   for v_t in select distinct transferencia_id from public.misturas_lotes
               where programacao_id = p_id and situacao in ('agendado','enviado') and transferencia_id is not null loop
     perform public._cancelar_envio(v_t, 'Programação cancelada: ' || btrim(p_motivo));
@@ -973,7 +973,7 @@ begin
   if not found then raise exception 'Programação não encontrada.'; end if;
   if v_old.situacao <> 'ativa' then raise exception 'Esta programação foi cancelada.'; end if;
   if v_old.finalizada_em is not null then raise exception 'Esta programação já foi finalizada.'; end if;
-  v_feito := public._pesado_prog(v_id);   -- v2.42: baldes pesados ou usados do estoque (pelos lotes)
+  v_feito := public._pesado_prog(v_id);   -- v2.43: baldes pesados ou usados do estoque (pelos lotes)
   if v_feito > 0 and (v_data <> v_old.data or v_ficha <> v_old.ficha_id) then
     raise exception 'Já houve pesagem nesta programação: o dia e a receita não podem mudar. Programe o restante em outro dia.';
   end if;
@@ -1027,7 +1027,7 @@ begin
       'feito', greatest(public._pesado_prog(g.id),
                         coalesce((select count(*) from public.bateladas where programacao_id = g.id and situacao = 'finalizada'), 0)),
       'batendo', (select count(*) from public.bateladas where programacao_id = g.id and situacao = 'em_producao'),
-      'sobra', public._sobra_prog(g.id))   -- v2.42: baldes recebidos na masseira e não batidos nem devolvidos
+      'sobra', public._sobra_prog(g.id))   -- v2.43: baldes recebidos na masseira e não batidos nem devolvidos
       order by f.nome, g.id)
     from public.programacoes g join public.fichas_tecnicas f on f.id = g.ficha_id
    where g.data = p_data and g.situacao = 'ativa' and g.finalizada_em is null), '[]'::jsonb);
@@ -1079,7 +1079,7 @@ begin
   return query
   select pg.data, f.id, f.codigo, f.nome, f.produto_final,
          sum(pg.quantidade)::numeric,
-         coalesce(sum(public._pesado_prog(pg.id)), 0)::numeric,   -- v2.42: pelos lotes (pesados + do estoque)
+         coalesce(sum(public._pesado_prog(pg.id)), 0)::numeric,   -- v2.43: pelos lotes (pesados + do estoque)
          f.rendimento_qtd, f.rendimento_unidade,
          case when f.rendimento_qtd is null then null else round(sum(pg.quantidade) * f.rendimento_qtd, 3) end,
          bool_and(pg.finalizada_em is not null),
@@ -1182,7 +1182,7 @@ begin
   if coalesce((p->>'receber')::boolean, false) then
     for t in select distinct tr.id from public.transferencias tr join public.transferencia_itens ti on ti.transferencia_id = tr.id
               where tr.situacao = 'enviada' and tr.destino_id = v_mac and ti.produto_id = v_mis
-                and (tr.liberar_em is null or tr.liberar_em <= public._hoje()) loop   -- v2.42: agendado só na data
+                and (tr.liberar_em is null or tr.liberar_em <= public._hoje()) loop   -- v2.43: agendado só na data
       perform public.receber_transferencia(jsonb_build_object('id', t.id, 'operador_id', v_oper, 'pin', p->>'pin'));
     end loop;
   end if;
@@ -1310,7 +1310,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 17. CARGA INICIAL DOS LOTES (só na primeira vez): o que já foi pesado antes da v2.42
+-- 17. CARGA INICIAL DOS LOTES (só na primeira vez): o que já foi pesado antes da v2.43
 --     Saldo da mistura que está na Pesagem = lotes "na pesagem" (das pesagens mais recentes); o resto já seguiu.
 -- ---------------------------------------------------------------------
 do $$
@@ -1347,7 +1347,7 @@ begin
 end $$;
 
 insert into public.versao_banco (versao, descricao)
-values ('2.42.0', 'Pesagem e masseiras: lotes de mistura, envio agendado, usar/remarcar/devolver/descartar, perda da massa e Diário da produção')
+values ('2.43.0', 'Pesagem e masseiras: lotes de mistura, envio agendado, usar/remarcar/devolver/descartar, perda da massa e Diário da produção')
 on conflict (versao) do nothing;
 
 -- ---------------------------------------------------------------------
@@ -1399,4 +1399,4 @@ select 'Funções que alguém SEM LOGIN pode executar',
  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 union all
-select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.42.0') then 'OK (2.42.0)' else 'ATENÇÃO' end;
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.43.0') then 'OK (2.43.0)' else 'ATENÇÃO' end;

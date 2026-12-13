@@ -8,7 +8,7 @@
 //    (gerado por ferramentas-dev/montar_demo.py a partir da pasta sql/).
 // =====================================================================
 
-const NOME_BANCO = 'idb://pss-estoque-demo-v4';   // v4: banco novo com a v2.42 (lotes de mistura, diário da produção)
+const NOME_BANCO = 'idb://pss-estoque-demo-v4';   // v4: banco novo com a v2.43 (lotes de mistura, diário da produção)
 const CHAVE_SESSAO = 'pss-estoque-demo-v2-sessao';
 let db = null;            // PGlite
 let preparando = null;    // promessa da carga inicial

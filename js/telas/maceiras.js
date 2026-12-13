@@ -40,8 +40,8 @@ export function TelaMaceiras() {
   const [finalizar, setFinalizar] = useState(null);   // { b, depois? }
   const [receber, setReceber] = useState(false);
   const [avulsa, setAvulsa] = useState(false);
-  const [devolver, setDevolver] = useState(null);   // v2.42: { programacaoId, nome, data, sobra }
-  const [perder, setPerder] = useState(null);       // v2.42: batelada que está batendo
+  const [devolver, setDevolver] = useState(null);   // v2.43: { programacaoId, nome, data, sobra }
+  const [perder, setPerder] = useState(null);       // v2.43: batelada que está batendo
   const [ciente, setCiente] = useState(false);   // "Entendi" do aviso: escolher nome + senha
   const sobras = useSobras();
   const avisos = avisosPendentes(dados, 'masseira');
@@ -51,7 +51,7 @@ export function TelaMaceiras() {
   if (!mac) return html`<${Vazio} texto="Cadastre o local Produção Masseiras em Configurações." />`;
   if (!fluxo) return html`<${Carregando} texto="Carregando a produção de hoje…" />`;
 
-  // v2.42: envio AGENDADO só aparece a partir das 00:00 do dia da produção (o banco também só deixa receber nesse dia)
+  // v2.43: envio AGENDADO só aparece a partir das 00:00 do dia da produção (o banco também só deixa receber nesse dia)
   const chegando = dados.transferencias.filter((t) => t.situacao === 'enviada' && t.destino_id === mac.id && (!t.liberar_em || t.liberar_em <= hojeISO()));
   const qChegando = dados.transfItens.filter((i) => chegando.some((t) => t.id === i.transferencia_id)).reduce((s, i) => s + Number(i.quantidade), 0);
   const hoje = fluxo.fluxo.filter((l) => l.data === hojeISO());
@@ -157,7 +157,7 @@ export function TelaMaceiras() {
       aoEntrar=${async (o) => { const r = await confirmarAvisos({ api, recarregar }, o, avisos); if (r !== null) setCiente(false); }} />`}
   </div>`;
 }
-// v2.42: o que a masseira recebeu e não bateu nem devolveu, de dia que passou (ou de programação cancelada)
+// v2.43: o que a masseira recebeu e não bateu nem devolveu, de dia que passou (ou de programação cancelada)
 function useSobras() {
   const { api, dados } = useApp();
   const [l, setL] = useState([]);

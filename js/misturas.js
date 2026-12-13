@@ -1,11 +1,11 @@
 // =====================================================================
-// misturas.js — v2.42 (decisão 001 do chat, 13/12/2026)
+// misturas.js — v2.43 (decisão 001 do chat, 13/12/2026)
 // Baldes de mistura ("lotes"): faixas de data, cards, passo − / + e os POP-UPS de confirmação
 // (usar do estoque, enviar, remarcar, cancelar envio, receber devolução, devolver da masseira, descartar o balde,
 // perder a massa) e os ALERTAS da produção para a engenharia.
 // Paleta (cada cor um só significado): AMARELO = olhe aqui · AZUL = toque aqui · VERMELHO = cuidado ·
 // VERDE = hoje / concluído · CINZA = secundário. Exceção: "Sim, devolver N baldes" é amarelo.
-// Quem protege é o banco (funções v2.42); a tela só mostra e pergunta.
+// Quem protege é o banco (funções v2.43); a tela só mostra e pergunta.
 // =====================================================================
 import { html, useState, useEffect, useApp, Modal, useAcao, avisar } from './ui.js';
 import { num, hojeISO, somarDias, mensagemErro } from './util.js';
@@ -431,7 +431,7 @@ export function DiarioProgramacao({ programacaoId }) {
     return () => { vivo = false; };
   }, [programacaoId, dados.carregadoEm]);
   if (!l) return html`<p class="nota">Carregando a linha do tempo…</p>`;
-  if (!l.length) return html`<p class="nota">Sem registros no Diário da produção (programação de antes da versão 2.42). Veja as baixas da pesagem abaixo.</p>`;
+  if (!l.length) return html`<p class="nota">Sem registros no Diário da produção (programação de antes da versão 2.43). Veja as baixas da pesagem abaixo.</p>`;
   const quem = (e) => dados.mapa.operador.get(e.operador_id)?.nome || dados.mapa.perfil.get(e.usuario_id)?.nome || '';
   const quando = (ts) => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return html`<ol class="diario">${l.map((e) => html`<li key=${e.id} class=${'dr-' + (COR_EVENTO[e.evento] || 'azul')}>

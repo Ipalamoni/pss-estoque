@@ -111,7 +111,7 @@ export function TelaProgramacao() {
       : html`<${ProgramacaoPeriodo} aoAbrirDia=${(d) => { setDia(d); setAba('dia'); }} />`}`;
 }
 
-// v2.42: "Programar produção para:" [Hoje] [Amanhã] [Escolher data]; data em destaque (com o dia da semana), cor diferente
+// v2.43: "Programar produção para:" [Hoje] [Amanhã] [Escolher data]; data em destaque (com o dia da semana), cor diferente
 // quando não é hoje. As setas ‹ › continuam para consultar outros dias.
 function SeletorDia({ dia, setDia, rotulo = 'Programar produção para:' }) {
   const h = hojeISO();
@@ -147,7 +147,7 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
   const [verCanceladas, setVerCanceladas] = useState(false);
   if (!prods || !fluxo) return html`<${SeletorDia} dia=${dia} setDia=${setDia} /><${Carregando} />`;
 
-  // v2.42: "pesado" = baldes ligados à programação (pesados aqui ou usados do estoque), pelos lotes
+  // v2.43: "pesado" = baldes ligados à programação (pesados aqui ou usados do estoque), pelos lotes
   const feito = (pg) => Number(fx.get(pg.id)?.pesado || 0);
   const ficha = (id) => dados.mapa.ficha.get(id);
   const perfil = (id) => dados.mapa.perfil.get(id);
@@ -279,7 +279,7 @@ function ProgramarRapido({ dia, aoAlterar }) {
   const op = opcoes.find((o) => o.id === escolha);
   const fichaId = op?.ficha_id || null;
   const [chave, setChave] = useState(0);
-  // v2.42: baldes desta massa "Sem programação" na pesagem (a pesagem pode usar em vez de pesar de novo)
+  // v2.43: baldes desta massa "Sem programação" na pesagem (a pesagem pode usar em vez de pesar de novo)
   const semProg = fichaId ? (dados.lotes || []).filter((l) => l.situacao === 'pesagem' && !l.programacao_id && !l.data_producao && !l.com_problema && l.ficha_id === fichaId)
     .reduce((t, l) => t + Number(l.quantidade), 0) : 0;
   async function adicionar() {

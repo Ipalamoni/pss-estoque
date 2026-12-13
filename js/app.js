@@ -209,7 +209,7 @@ async function carregarDados(anterior, opcoes = {}) {
     seguro(api.listar('sininho_vistos', { campoData: 'visto_em', desde: new Date(Date.now() - 30 * 864e5).toISOString() })),
     // manutenção de veículos: quantas notas esperam apontamento e placas a resolver (nulo para quem não tem a frota)
     b.frota ? api.rpc('frota_pendencias').catch(() => null) : Promise.resolve(null),
-    // v2.42: baldes de mistura ainda em aberto (na pesagem, agendados, a caminho, devolvendo, com diferença)
+    // v2.43: baldes de mistura ainda em aberto (na pesagem, agendados, a caminho, devolvendo, com diferença)
     seguro(api.listar('misturas_lotes', { em: { situacao: ['pesagem', 'agendado', 'enviado', 'devolvendo', 'divergencia'] } })),
   ]);
   // DESEMPENHO: a parte da operação começa junto com o resto (antes esperava tudo terminar);
