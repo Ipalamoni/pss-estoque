@@ -34,7 +34,10 @@
 - 13/12 · Duas perdas diferentes: BALDE (mistura ainda não batida) = descarte só na PESAGEM (item 8). MASSA (balde já
   batido na masseira com farinha, fermento, água e gelo, virou o próximo PI) = perda NA MASSEIRA, sobre a batelada.
   O "Registrar perda" atual do tablet da masseira (que baixa o balde) sai: balde com problema volta por "Devolver".
-- 13/12 · Envio parcial: explicado ao dono; aguardando a resposta.
+- 13/12 · Envio parcial: opção A aprovada (pop-up de Enviar vem com todos os baldes do card, com − / +; o que não
+  foi enviado fica no card para outro Enviar).
+- 13/12 · Falta: dono confirmar os motivos da perda da massa e dar o OK final. Resumo da conversa:
+  [2026-12-13_001_resumo-da-conversa-com-o-code.md](2026-12-13_001_resumo-da-conversa-com-o-code.md).
 
 ---
 
