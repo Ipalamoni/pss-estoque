@@ -24,6 +24,15 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   `ARTAS\Artas Industria\BKP`; conferido pelo código SHA-256 (A56D4540…62ECC4C): idêntico ao gerado e testado.
 
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
+- 13/12/2026 · VERSÃO FINAL 4 + PALETA (substitui as decisões anteriores do dia sobre pesagem/maceiras): data de
+  produção na programação; Pesagem em abas (A pesar / Na pesagem / Feito hoje) com faixas coloridas por data; fim da
+  transferência automática ao pesar; botão único Enviar (hoje = na hora; data futura = envio agendado, liberado às
+  00:00 da data); cancelar/remarcar/antecipar; reaproveitar mistura "Sem programação" ("Usar X", sem baixar matéria-
+  prima de novo); devolução das maceiras com motivo; descarte só na pesagem (perda com custo + aviso à engenharia);
+  alertas; DIÁRIO DA PRODUÇÃO (tabela só de inclusão, gravada pelo banco) + linha do tempo no detalhe; paleta fixa
+  (amarelo = olhe aqui, azul = toque aqui, vermelho = cuidado, verde = hoje/concluído, cinza = secundário). Fora:
+  etiqueta impressa, "próximo dia útil", telas dos relatórios do Diário. O dono pediu a PROPOSTA TÉCNICA antes de
+  mexer: entregue no chat em 13/12 (resumo abaixo, em "PROPOSTA v2.42"); AGUARDANDO OK.
 - 02/12/2026 · alinhamento com o chat: (1) "recarregar sozinho quando o CSS não carregar" já existia (v2.27.1/v2.28.0,
   `conferirVisual` em js/app.js): TESTADO hoje (falha curta → busca de novo sem recarregar; falha longa → recarrega 1
   vez e abre com o visual) e retirado das pendências. (2) Artas = produto da Palamoni Consultoria Empresarial para
@@ -102,6 +111,21 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   projeto: `ferramentas/testar_restauracao.mjs` e `ferramentas/reconstruir_e_comparar.cjs` (CLAUDE.md › BACKUP).
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
+
+## ⏳ 13/12/2026 · PROPOSTA v2.42 PESAGEM/MASSEIRAS (decisão do chat "versão final 4"): AGUARDANDO OK DO DONO
+- Banco v2.42: tabela `misturas_lotes` (cada grupo de baldes: receita, quantidade, programação ou "Sem programação",
+  data de produção, pesado em, origem pesada/do estoque/devolvida, com problema, troca de ingrediente, custo, situação
+  na pesagem/agendado/enviado/recebido/devolvendo/descartado); `transferencias.liberar_em` (envio agendado sem rotina:
+  o tablet e o `receber_transferencia` filtram pela data); tabela `producao_diario` (só inclusão; gatilho recusa
+  alterar/apagar; escrita só pelas funções). Funções novas: `enviar_mistura`, `usar_mistura`, `remarcar_mistura`,
+  `devolver_mistura`, `receber_devolucao`, `descartar_mistura`; trocadas: `registrar_producao` (sem envio automático,
+  cria lote, data de produção na avulsa), `cancelar_programacao` (lotes → "Sem programação"), `salvar_programacao`,
+  `iniciar_batelada`, `finalizar_dia` (sobras). Alertas calculados na leitura (sem rotina agendada).
+- Telas: Pesagem em 3 abas com faixas coloridas; pop-ups grandes Usar / Devolver / Descartar; Programação com
+  "Programar produção para: Hoje / Amanhã / Escolher data"; masseira com Recebido / Produzido / Sobrando e "Devolver";
+  linha do tempo pelo Diário no detalhe da programação. Cores novas `--amarelo`/`--amarelo-f` nos 2 temas.
+- Perguntas ao dono: ver o resumo da resposta no chat de 13/12 (Atrasados × "dia que passou, passou"; remarcar;
+  perda na masseira; envio parcial).
 
 ## ⏰ LEMBRETE ATIVO (dono, 08/12/2026) · LEMBRAR NO FIM DE CADA RESPOSTA, EM TODA CONVERSA DO PROJETO, ATÉ CONCLUIR
 1. **Roteiro de testes** (fazer JUNTO com o dono): roteiro passo a passo para testar COMPRAS (pedido → recebimento →
