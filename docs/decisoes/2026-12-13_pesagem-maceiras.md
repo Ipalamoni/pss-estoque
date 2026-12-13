@@ -27,6 +27,14 @@
 
 ## Ajustes durante a execução
 (o Code anota aqui o que o dono mudar ao aprovar a proposta)
+- 13/12 · Atrasados (aba A pesar): só informativo, sem botão Pesar ("para recuperar, aumente a programação de
+  hoje"). Mantida a regra v2.38 "dia que passou, passou".
+- 13/12 · Remarcar/antecipar: o balde SAI da programação antiga (senão produz 2 vezes) e entra na programação da mesma
+  receita na nova data; sem programação nessa data, o sistema pede para programar antes.
+- 13/12 · Duas perdas diferentes: BALDE (mistura ainda não batida) = descarte só na PESAGEM (item 8). MASSA (balde já
+  batido na masseira com farinha, fermento, água e gelo, virou o próximo PI) = perda NA MASSEIRA, sobre a batelada.
+  O "Registrar perda" atual do tablet da masseira (que baixa o balde) sai: balde com problema volta por "Devolver".
+- 13/12 · Envio parcial: explicado ao dono; aguardando a resposta.
 
 ---
 
