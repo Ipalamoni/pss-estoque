@@ -124,8 +124,12 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Telas: Pesagem em 3 abas com faixas coloridas; pop-ups grandes Usar / Devolver / Descartar; Programação com
   "Programar produção para: Hoje / Amanhã / Escolher data"; masseira com Recebido / Produzido / Sobrando e "Devolver";
   linha do tempo pelo Diário no detalhe da programação. Cores novas `--amarelo`/`--amarelo-f` nos 2 temas.
-- Perguntas ao dono: ver o resumo da resposta no chat de 13/12 (Atrasados × "dia que passou, passou"; remarcar;
-  perda na masseira; envio parcial).
+- RESPOSTAS DO DONO (13/12): (1) "Atrasados" = só informativo, sem Pesar ("para recuperar, aumente a programação de
+  hoje"); v2.38 mantida. (2) Remarcar/antecipar: o balde SAI da programação antiga (senão produz 2 vezes) e entra na
+  da mesma receita na nova data. (3) DUAS perdas diferentes: BALDE (mistura não batida) = descarte só na PESAGEM;
+  MASSA (balde já batido com farinha/fermento/água/gelo, virou o próximo PI) = perda na MASSEIRA. O "Registrar perda"
+  atual da masseira (que dá baixa no balde) sai; entra "Perda da massa" na batelada (proposta enviada ao dono).
+  (4) Envio parcial: dono pediu explicação (enviada no chat); aguardando resposta e OK final.
 
 ## ⏰ LEMBRETE ATIVO (dono, 08/12/2026) · LEMBRAR NO FIM DE CADA RESPOSTA, EM TODA CONVERSA DO PROJETO, ATÉ CONCLUIR
 1. **Roteiro de testes** (fazer JUNTO com o dono): roteiro passo a passo para testar COMPRAS (pedido → recebimento →
