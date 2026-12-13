@@ -54,6 +54,16 @@
   - A pesagem recebe como "Sem programação" e o reaproveitamento (item 6) oferece "Usar X" na próxima programação
     daquela receita, não importa quando ela foi programada (inclusive a que o engenheiro já tinha feito na véspera).
   - Sobra não devolvida continua gerando o ALERTA IMPORTANTE para a engenharia (item 9).
+- 13/12 (chat, visual APROVADO pelo dono) · AVISO DA SOBRA DE ONTEM:
+  - Tablet da masseira: caixa no TOPO, antes da "Produção de hoje", fundo amarelo claro com borda amarela grossa
+    (2px), ícone de alerta (triângulo) em círculo amarelo, título em amarelo ~19px "Sobra de ontem: devolva para a
+    pesagem" e a frase "Estes baldes eram de ontem e não podem ser batidos hoje."
+  - Dentro, um card por receita: nome + quantidade em destaque amarelo ("Pão de forma · 5 baldes") e "Recebido ontem,
+    domingo 13/12, às 21:40"; à direita botão "Devolver" AMARELO, 56px, ícone de devolver, que abre o pop-up de
+    devolução do item 7.
+  - Não trava a produção de hoje; a caixa só some quando todos os baldes forem devolvidos.
+  - Engenheiro (Início e Programação): aviso COMPACTO vermelho na linha dos outros avisos: "N baldes de ontem na
+    masseira sem devolver [Ver]"; "Ver" abre a lista das sobras.
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 
