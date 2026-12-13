@@ -39,6 +39,12 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
 - O CHAT do Claude (claude.ai) lê `CLAUDE.md`, `ANDAMENTO.md` e `CHANGELOG.md` DIRETO deste repositório: manter os três
   atualizados e PUBLICADOS (push na `main`) a cada entrega. Mensagem que começa com "DECISÃO DO CHAT" vem do chat:
   registrar no ANDAMENTO.md (seção "Decisões do chat", com a data) e aplicar.
+- DECISÕES DO CHAT GRAVADAS NO REPOSITÓRIO (combinado com o dono, 13/12/2026): o chat grava cada decisão em
+  `docs/decisoes/` (painel `LISTA_DE_DECISOES.md` + um arquivo por decisão, com o texto completo). Quando o dono
+  disser "execute as decisões pendentes" (ou citar o número): ler a lista, pegar as 🟡 PENDENTE (ou a citada), ler o
+  arquivo inteiro (inclusive "Ajustes durante a execução") e mostrar a proposta técnica antes de alterar. Ao começar:
+  🔵 EM ANDAMENTO; ao publicar: 🟢 IMPLEMENTADO (versão), junto com CHANGELOG e ANDAMENTO. O que o dono mudar durante a
+  execução vai para "Ajustes durante a execução" do arquivo. Nunca apagar linha da lista (desistência = ⚫ CANCELADO).
 
 ## BACKUP · quando o dono disser "rodar backup do Artas", "backup do sistema Artas", "executar backup da versão atual" ou "faça um backup"
 É SEMPRE o BACKUP DE RESTAURAÇÃO COMPLETO (decisão do dono, 30/11/2026): uma pasta zipada com tudo para recriar o Artas

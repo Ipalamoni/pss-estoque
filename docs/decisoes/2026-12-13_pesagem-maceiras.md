@@ -39,6 +39,23 @@
 - 13/12 · Motivos da perda da massa APROVADOS: "Passou do ponto / fermentou demais" · "Temperatura errada" ·
   "Máquina deu problema" · "Caiu ou contaminou" · "Outro motivo (escrever)". Falta só o OK final (dono vê com o chat). Resumo da conversa:
   [2026-12-13_001_resumo-da-conversa-com-o-code.md](2026-12-13_001_resumo-da-conversa-com-o-code.md).
+- 13/12 (chat, aprovado pelo dono) · AJUSTE A · Remarcar/antecipar sem produzir 2 vezes: ao tirar baldes de uma
+  programação, a quantidade dessa programação antiga DIMINUI automaticamente na mesma quantidade (senão ela volta a
+  mostrar "falta pesar" e a pesagem pesa de novo). Chegou a zero: situação "Cancelada por remarcação". Registrar no
+  Diário (alterou qtd por remarcação, de → para). O AVISO É SÓ PARA A ENGENHARIA: o operador (pesagem/padeiro) não é
+  incomodado com pergunta nem aviso; só vê o card já atualizado.
+- 13/12 (chat, aprovado pelo dono) · SOBRA NA MASSEIRA = SEMPRE DEVOLVER. O engenheiro programa na véspera e não tem
+  como saber o que vai sobrar; por isso NÃO haverá "usar a sobra na programação de hoje" na masseira. Regra:
+  - O dia termina às 00:00 (horário de Brasília); a turma da meia-noite já trabalha no dia seguinte.
+  - O que a masseira recebeu e não bateu até o fim do dia VOLTA para a pesagem pelo "Devolver" (item 7).
+  - Tablet da masseira: grupo "Sobra de ontem: devolver para a pesagem" (faixa amarela, botão Devolver à vista),
+    para o turno da meia-noite devolver se o turno anterior não devolveu. Devolver sobra de dia anterior é PERMITIDO
+    (a trava v2.38 vale só para pesar e iniciar batelada; conferido no banco pelo chat).
+  - A pesagem recebe como "Sem programação" e o reaproveitamento (item 6) oferece "Usar X" na próxima programação
+    daquela receita, não importa quando ela foi programada (inclusive a que o engenheiro já tinha feito na véspera).
+  - Sobra não devolvida continua gerando o ALERTA IMPORTANTE para a engenharia (item 9).
+- 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
+  UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 
 ---
 
