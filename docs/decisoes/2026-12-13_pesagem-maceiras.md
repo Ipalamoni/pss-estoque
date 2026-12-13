@@ -1,0 +1,158 @@
+# Decisões 001 e 002 · 13/12/2026 · Pesagem, masseiras e Diário da produção
+
+> **001: 🔵 EM ANDAMENTO.** O dono colou o Bloco 1 no Code em 13/12; a proposta técnica v2.42 foi entregue
+> (ver ANDAMENTO.md › "PROPOSTA v2.42") e está aguardando revisão no chat e OK do dono.
+> **002: ⚪ AGUARDANDO.** Bloco 2 só depois de a 001 estar publicada (esforço médio, só proposta).
+
+## Contexto (por que foi decidido)
+- A operadora da pesagem não via o que tinha feito no dia (pesagens avulsas e da programação): faltava histórico.
+- Ao pesar, a mistura ia automaticamente para as masseiras. Problema: algumas massas são pesadas na véspera (em geral
+  pão de forma e hambúrguer, mas não é regra fixa) e outras no mesmo dia (bisnaguinha, hot dog, pão de alho). A fábrica
+  roda 24 h e um turno de padeiros começa à meia-noite: o que é para amanhã não pode aparecer hoje para o padeiro.
+- A programação muda muito: massa já pesada pode ser cancelada, remarcada ou antecipada, e precisa continuar no
+  estoque da pesagem para ser reaproveitada.
+- Na masseira pode sobrar base (máquina quebrou, faltou tempo): o padeiro devolve e presta contas.
+- O público das telas da produção tem pouca familiaridade com informática: destaque visual forte e padronizado.
+- Diário da produção: base para relatórios que mostrem o que foi programado, alterado, cancelado, pesado, devolvido e
+  descartado, por quem e quando (inclusive alterações da programação depois que a pesagem começou).
+
+## Decisões de detalhe tomadas com o dono
+- Layout: abas no topo (A pesar / Na pesagem / Feito hoje); botões de pesagem avulsa sempre no topo.
+- Data de produção escolhida na programação: Hoje / Amanhã / Escolher data (sábado sem trabalho e feriados).
+- "Usar do estoque" exige o clique da operadora (ela confere os baldes); escolhe quantos estão bons.
+- Mistura com troca de ingrediente pode ser reaproveitada em qualquer programação da mesma receita, com aviso.
+- Devolução volta como "Sem programação" (não fica presa à programação de origem).
+- Descarte só na pesagem, sem aprovação prévia, com aviso à engenharia.
+- Paleta de destaque: cada cor com um só significado.
+
+## Ajustes durante a execução
+(o Code anota aqui o que o dono mudar ao aprovar a proposta)
+
+---
+
+## Bloco 1 · Decisão 001 (texto enviado ao Code)
+
+```
+DECISÃO DO CHAT — VERSÃO FINAL 4 + PALETA (13/12/2026): Data de produção, Pesagem em abas, envio agendado, reaproveitamento, devolução, descarte e Diário da produção
+(substitui TODAS as decisões anteriores do dia sobre pesagem/maceiras)
+
+ANTES DE MEXER: me mostre a proposta técnica (banco e telas) e espere meu OK. Não apagar cadastros nem movimentações reais. Testar em modo demonstração com prints (tablet e celular) antes de publicar; atualizar CHANGELOG e ANDAMENTO.
+
+0) PADRÃO VISUAL (público: operários com pouca familiaridade com informática; uso em tablet, celular e PC)
+- Fonte maior: títulos de card 16px, informação 14px; botões com no mínimo 44px de altura (botões de pop-up 52px).
+- Agrupar por data de produção com FAIXA COLORIDA de cabeçalho: verde "Produção de hoje · domingo 13/12", amarelo "Produção de amanhã · segunda 14/12" (outras datas: amarelo com a data), azul "Devoluções das maceiras para receber", cinza "Sem programação". A data aparece só na faixa (não repetir no card); o card tem barra lateral grossa na cor do grupo.
+- Ação principal à direita do card, em azul, com texto que diz o que acontece ("Enviar p/ segunda", "Receber", "Usar 50"). Ação secundária com contorno. Ações raras/perigosas (Descartar, Remarcar) ficam em "Mais ações" no card.
+- Contadores das abas em selo colorido: A pesar = amarelo; Na pesagem = azul; Feito hoje = cinza.
+- Celular: botão vai para baixo do card, largura total.
+- Pop-ups de confirmação: grandes, quantidade com botões − / + grandes, motivos em botões grandes (escolher um), botão de confirmar repete a quantidade ("Sim, devolver 5 baldes").
+- Termo padrão em todo o sistema: "Sem programação" (mistura sem programação vinculada).
+
+0.1) PALETA DE DESTAQUE — cada cor tem UM significado, sempre o mesmo. Usar as variáveis de cor do tema (funcionar no tema claro e no escuro, com bom contraste).
+- AMARELO = "olhe aqui": títulos de pop-up de confirmação, perguntas do pop-up ("Quantos baldes...?", "E os outros N baldes?"), números digitados/selecionados (grandes, 28px), faixa de data futura.
+- AZUL = "toque aqui": botão da ação principal normal (Pesar, Usar, Enviar, Receber, Produzir); caixas de dica e de resultado de conta.
+- VERMELHO = "cuidado": perda/irreversível (título, ícone, pergunta e número do pop-up de descarte; botão "Sim, descartar"), ícone de alerta (triângulo) dos pop-ups de confirmação, alertas importantes, erros.
+- VERDE = "hoje / concluído": faixa da produção de hoje, recebido, tudo certo.
+- CINZA = secundário: histórico, "Não, voltar", "Cancelar", grupo "Sem programação".
+- Exceção: botão "Sim, devolver N baldes" em amarelo (muda o plano, não é perda).
+
+1) PROGRAMAÇÃO (engenharia) — DATA DE PRODUÇÃO
+- Topo: "Programar produção para:" [Hoje] [Amanhã] [Escolher data]. Padrão Hoje; ao reabrir a tela, volta para Hoje.
+- Data fixa para todos os lançamentos até trocar; destaque com dia da semana, cor diferente quando não for hoje.
+- Amanhã = dia seguinte do calendário; "Escolher data" cobre sábado e feriados.
+- Lista da programação filtra/agrupa por data.
+- Ao programar receita com mistura "Sem programação" na pesagem: aviso "Há X baldes desta massa sem programação na pesagem".
+- Regra atual mantida: após a 1ª baixa, o dia da programação não muda.
+
+2) TELA DE PESAGEM — ABAS
+- Botões de pesagem avulsa sempre no topo.
+- Abas: "A pesar (n)" | "Na pesagem (n)" | "Feito hoje (n)". Abre em "A pesar".
+- A pesar: grupos Atrasados / Produção de hoje / Produção de amanhã / outras datas. Card: Programado / Pesado (ou Do estoque) / Falta pesar + Pesar.
+- Na pesagem: ordem dos grupos: Devoluções para receber → por data de produção → Sem programação. Card: qtd de baldes, "Pesado em DD/MM (há N dias)", origem (pesada / do estoque / devolvida) e botão único Enviar. Mistura devolvida com problema: marca vermelha "Devolvida com problema" e botão Descartar à vista.
+- Feito hoje: histórico do dia de TODAS as pesagens (programação e avulsas): hora, receita, qtd, quem pesou, situação (Na pesagem / Enviado HH:MM / Agendado p/ DD/MM / Recebido / Sem programação / Devolvido / Descartado).
+
+3) FIM DA TRANSFERÊNCIA AUTOMÁTICA
+- Hoje, ao pesar, a mistura vai sozinha para Produção Maceiras. Localizar e remover. Pesou = fica na Pesagem.
+
+4) DATA DE PRODUÇÃO E ENVIO
+- Mistura herda a data de produção da programação; pesagem avulsa: padrão hoje, pode escolher outra.
+- Cada lote guarda data/hora da pesagem.
+- Botão único Enviar: data = hoje → transferência Pesagem → Produção Maceiras na hora; data futura → envio agendado, só aparece no tablet/fila dos padeiros e para recebimento a partir de 00:00 da data de produção. Confirmar mostrando o que vai acontecer.
+- Recebimento nas maceiras igual ao atual (login do local).
+- Preferir solução sem rotina agendada (filtro por data de liberação).
+
+5) CANCELAMENTO, REMARCAR E ANTECIPAR
+- Programação cancelada com mistura pesada: baldes na pesagem → "Sem programação" (continuam no estoque da Pesagem); agendados e não recebidos → agendamento cancelado, voltam como "Sem programação"; já recebidos → fluxo de devolução (item 7).
+- Mistura na pesagem ou agendada e não recebida pode ser remarcada ou antecipada para hoje (pesagem ou engenharia), com motivo obrigatório.
+
+6) REAPROVEITAMENTO DE MISTURA SEM PROGRAMAÇÃO
+- Card da programação com mistura "Sem programação" da mesma receita: aviso "Você já tem X baldes desta massa parados aqui. Use antes de pesar" + botão "Usar X".
+- Pop-up "Usar massa já pesada?": título em amarelo; texto "Há X baldes de [receita] sem programação, pesados em DD/MM. Confira os baldes antes de confirmar."; pergunta "Quantos baldes estão bons para usar?" em amarelo, com − / + e número em amarelo 28px (padrão e máximo = mínimo entre disponível e falta pesar); resultado ao vivo em caixa azul com números maiores: "Programado 80 · Do estoque 40 · Falta pesar 40".
+- Se usar menos que o máximo possível, pergunta em amarelo "E os outros N baldes?": "Estão bons, continuam sem programação" | "Estão com problema, quero descartar" (abre o pop-up de descarte já com a quantidade).
+- Botões: "Cancelar" (cinza) e "Usar N baldes" (azul).
+- Exige o clique da operadora da pesagem (ela confere os baldes fisicamente); NÃO é automático.
+- NÃO baixa matéria-prima de novo: só vincula os baldes à nova programação ("Do estoque"), assumem a nova data e vão para "Na pesagem" prontos para Enviar. Custo continua o da pesagem original.
+- Lotes mais antigos primeiro. O que não foi usado continua "Falta pesar".
+- Mistura pesada com troca de ingrediente pode ser usada em qualquer programação da mesma receita, com aviso "pesada com troca de ingrediente".
+
+7) DEVOLUÇÃO DAS MACEIRAS → PESAGEM
+- Card do padeiro mostra Recebido / Produzido / Sobrando. Com sobra: botão "Devolver" (com contorno, separado de "Produzir").
+- POP-UP GRANDE de confirmação:
+  - Ícone de alerta (triângulo) em VERMELHO.
+  - Título em AMARELO: "Devolver massa para a pesagem?"
+  - Texto: "Esta massa de [receita] estava programada para [hoje, domingo 13/12]. Se você devolver, ela sai da sua lista e volta para a pesagem." (receita e data em destaque)
+  - "Quantos baldes você está devolvendo?" em AMARELO, com − / + grandes e o número em AMARELO 28px (padrão e máximo = sobrando).
+  - "Por que não foi produzido? (escolha um)": "Não houve tempo para produzir hoje" · "Máquina parada ou com defeito" · "Faltou pessoal na produção" · "Massa com problema (contaminada, caiu)" · "Outro motivo (escrever)". Motivo obrigatório; "Outro motivo" abre texto obrigatório. Sem motivo, mostrar aviso e não confirmar.
+  - Botões: "Não, voltar" (cinza, lado seguro) e "Sim, devolver N baldes" (amarelo, repete a quantidade).
+- Gera transferência Maceiras → Pesagem em trânsito, com login de quem devolveu e o motivo.
+- Pesagem recebe no grupo "Devoluções para receber", confirmando a qtd. Diferença fica pendente como divergência + alerta para a engenharia.
+- Recebida, volta ao estoque da Pesagem como "Sem programação", com origem "devolvido da maceira em DD/MM"; a programação original registra "X devolvidos". Se o motivo foi "Massa com problema", entra marcada "Devolvida com problema" e com botão Descartar.
+
+8) DESCARTE DE MISTURA (só na pesagem)
+- Disponível em mistura no local Pesagem (via "Mais ações", pelo pop-up de usar estoque ou direto em "Devolvida com problema").
+- POP-UP: ícone de lixeira e título em VERMELHO "Descartar massa?"; texto "A massa descartada sai do estoque e conta como perda. Isso não pode ser desfeito. A engenharia será avisada."; "Quantos baldes você vai descartar?" em vermelho com − / + e número grande em vermelho; motivo obrigatório (um): "Contaminação" · "Caiu ou derramou" · "Sujeira ou corpo estranho" · "Passou do tempo de uso" · "Outro motivo (escrever)".
+- Botões: "Não, voltar" (cinza) e "Sim, descartar N baldes" (vermelho).
+- Registra perda de mistura com qtd, motivo, usuário e custo (custo da pesagem original); sem aprovação prévia, mas com AVISO para a engenharia.
+
+9) ALERTAS
+- Fim do dia: mistura em "Na pesagem" sem envio → alerta para pesagem e engenharia.
+- Transferência liberada e não recebida → continua pendente + ALERTA IMPORTANTE para a engenharia.
+- Fim do dia de produção: balde recebido nas maceiras que não foi produzido nem devolvido → ALERTA IMPORTANTE para a engenharia (prestação de contas).
+- Todo descarte → aviso para a engenharia.
+- Mistura parada há muitos dias: só informativo em relatório.
+
+10) DIÁRIO DA PRODUÇÃO (estrutura para relatórios futuros)
+- Tabela própria de eventos da produção, só inclusão (nunca editar/apagar), gravada pelo banco (RPC/trigger), não pela tela.
+- Campos mínimos: data/hora, evento, usuário (e papel), programação, receita, lote/mistura, quantidade, valor de → para (ex.: data ou qtd alterada), local origem/destino, motivo (código + texto), custo quando houver (descarte).
+- Eventos: programou, alterou qtd, alterou data, cancelou, pesou, usou do estoque, enviou, agendou, recebeu, iniciou batelada, produziu, devolveu, recebeu devolução, divergência, descartou, remarcou, antecipou, finalizou.
+- Nesta versão: só a estrutura + uma linha do tempo simples no detalhe da programação. Relatórios (Mapa do dia, Linha do tempo, Mexidas na programação após início da pesagem, motivos de devolução, perdas/descartes) serão desenhados depois com o dono.
+
+11) CONSISTÊNCIA
+- Painel de Produção, visão do faturamento e lembrete de "produções de dias anteriores pendentes de finalização" usam a data de produção.
+
+FORA DESTA VERSÃO: etiqueta impressa "PRODUÇÃO DD/MM"; botão "próximo dia útil" com calendário de feriados; telas dos relatórios do Diário da produção.
+```
+
+## Bloco 2 · Decisão 002 (só depois de a 001 estar publicada; esforço médio; só proposta)
+
+```
+REVISÃO VISUAL GERAL — SÓ PROPOSTA, NÃO ALTERAR NADA (13/12/2026)
+
+Objetivo: o sistema é usado por operários (pesagem, padeiros, almoxarifado) com pouco hábito de leitura e de computador, em tablet e celular. Cada tela precisa deixar óbvio o que olhar e onde tocar.
+
+Fazer: percorrer TODAS as telas e pop-ups em modo demonstração (tablet, celular e PC; tema claro e escuro) e me entregar uma lista priorizada de melhorias, cada uma com print de ANTES e um desenho/print simulado de DEPOIS. Não implementar nada sem meu OK.
+
+Ordem de prioridade das telas: 1) Pesagem; 2) Maceiras/tablet do padeiro; 3) Recebimento e saídas do almoxarifado; 4) Requisição e transferências; 5) Programação (engenharia); 6) demais telas de escritório (compras, cadastros, relatórios).
+
+Checklist por tela:
+- Paleta de destaque (item 0.1 da decisão 001): cores com um só significado; títulos, perguntas e números digitados destacados; nada colorido sem motivo.
+- Uma ação principal por tela/card, em azul, à direita (no celular, embaixo e com largura total); ações perigosas escondidas em "Mais ações" e com confirmação.
+- Tamanhos: texto ≥14px (títulos de card 16px), números importantes grandes, botões ≥44px (telas da produção: ≥56px, regra 2.1 do CLAUDE.md).
+- Textos curtos: no máximo 2 linhas de explicação; botão com verbo e o que acontece ("Enviar p/ segunda", "Sim, devolver 5 baldes").
+- Ícone junto do texto nas ações e avisos.
+- Estados: lista vazia (dizer o que fazer), carregando, erro (dizer o que aconteceu e o que fazer), sucesso (confirmação curta).
+- Confirmação obrigatória em tudo que for irreversível ou mexa em estoque/programação.
+- Responsividade: nada cortado, sem rolagem lateral, tabelas viram cards no celular.
+- Contraste e legibilidade no tema escuro.
+
+Entrega: arquivo docs/REVISAO_VISUAL.md com a lista priorizada (Alta/Média/Baixa) e os prints. Publicar o arquivo para o chat ler.
+```
