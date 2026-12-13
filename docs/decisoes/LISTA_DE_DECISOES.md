@@ -25,3 +25,6 @@ com o texto completo. O Code executa a partir daqui; o chat lê daqui o que já 
 
 ## A decidir no chat (ainda não são decisões)
 - Bug na visualização das masseiras: o dono vai mandar print ao chat. Vira a decisão 003 quando a correção for combinada.
+
+## Melhorias futuras
+Ideias que o dono deixou para depois: [MELHORIAS_FUTURAS.md](MELHORIAS_FUTURAS.md) (não executar sem decisão nova).
