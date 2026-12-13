@@ -144,7 +144,7 @@ const MENU = [
 // OPERACAO: atualização leve (saldos, transferências, requisições, programação)
 // BASE: atualização completa (pedidos, recebimentos, cadastros) — só chegam aqui se a tabela estiver na
 // publicação de tempo real do Supabase; sem isso, a conferência periódica (abaixo) cobre.
-const TABELAS_OPERACAO = ['movimentos', 'estoque_local', 'transferencias', 'requisicoes', 'bateladas', 'programacoes', 'producoes', 'avisos_producao', 'correcoes_producao'];
+const TABELAS_OPERACAO = ['movimentos', 'estoque_local', 'transferencias', 'requisicoes', 'bateladas', 'programacoes', 'producoes', 'avisos_producao', 'correcoes_producao', 'misturas_lotes'];
 const TABELAS_BASE = ['pedidos', 'pedido_itens', 'recebimentos', 'produtos', 'fornecedores', 'fichas_tecnicas', 'ficha_itens', 'parametros',
   'perfis', 'locais', 'unidades', 'maceiras', 'operadores', 'linhas_producao'];
 const TABELAS_AO_VIVO = [...TABELAS_OPERACAO, ...TABELAS_BASE];
@@ -209,6 +209,8 @@ async function carregarDados(anterior, opcoes = {}) {
     seguro(api.listar('sininho_vistos', { campoData: 'visto_em', desde: new Date(Date.now() - 30 * 864e5).toISOString() })),
     // manutenção de veículos: quantas notas esperam apontamento e placas a resolver (nulo para quem não tem a frota)
     b.frota ? api.rpc('frota_pendencias').catch(() => null) : Promise.resolve(null),
+    // v2.42: baldes de mistura ainda em aberto (na pesagem, agendados, a caminho, devolvendo, com diferença)
+    seguro(api.listar('misturas_lotes', { em: { situacao: ['pesagem', 'agendado', 'enviado', 'devolvendo', 'divergencia'] } })),
   ]);
   // DESEMPENHO: a parte da operação começa junto com o resto (antes esperava tudo terminar);
   // a carga completa vai em 2 rodadas paralelas (antes eram 4 em sequência)
@@ -237,7 +239,7 @@ async function carregarDados(anterior, opcoes = {}) {
     base = { parametros, params, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, stats, unidades, locais, linhas, maceiras, operadores, celulas,
       statsEm: statsVelhas ? anterior.statsEm : Date.now(), completoEm: Date.now() };
   }
-  const [produtos, estoqueLocal, transferencias, requisicoes, programacoes, avisos, bateladasAbertas, vistos, frotaPend] = await opP;
+  const [produtos, estoqueLocal, transferencias, requisicoes, programacoes, avisos, bateladasAbertas, vistos, frotaPend, lotes] = await opP;
   const [transfItens, reqItens] = await Promise.all([
     transferencias.length ? porIds('transferencia_itens', 'transferencia_id', transferencias.map((t) => t.id), seguro) : [],
     requisicoes.length ? porIds('requisicao_itens', 'requisicao_id', requisicoes.map((t) => t.id), seguro) : [],
@@ -253,7 +255,7 @@ async function carregarDados(anterior, opcoes = {}) {
     statsEm: base.statsEm, completoEm: base.completoEm,
     produtos, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, programacoes, parametros, params, stats, ind,
     celulas: [...celulas].sort((a, b) => a.ordem - b.ordem || a.id - b.id), unidades, locais: [...locais].sort((a, b) => a.ordem - b.ordem || a.id - b.id), estoqueLocal, linhas, maceiras: [...maceiras].sort((a, b) => a.ordem - b.ordem || a.id - b.id), operadores,
-    transferencias, transfItens, requisicoes, reqItens, avisos: avisos || [], bateladasAbertas: bateladasAbertas || [], vistos: vistos || [], frotaPend: frotaPend || null, historicoDesde: desde,
+    transferencias, transfItens, requisicoes, reqItens, lotes: lotes || [], avisos: avisos || [], bateladasAbertas: bateladasAbertas || [], vistos: vistos || [], frotaPend: frotaPend || null, historicoDesde: desde,
     mapa: { produto: porId(produtos), fornecedor: porId(fornecedores), ficha: porId(fichas), perfil: porId(perfis), ind: porId(ind),
       celula: porId(celulas), local: porId(locais), unidade: porId(unidades), maceira: porId(maceiras), operador: porId(operadores), linha: porId(linhas),
       itensPedido, recPedido, saldoLocal },

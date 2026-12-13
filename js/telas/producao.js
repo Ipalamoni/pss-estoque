@@ -11,10 +11,12 @@ import { Icone } from '../icones.js';
 import { ResumoPrevisao } from './previsao.js';
 import { AvisoFinalizar } from '../resumos.js';
 export { AvisoFinalizar };   // (mudou para resumos.js)
-import { useFluxo, ETAPAS, localTipo, saldoLocal, useEventos, LinhaTempo, misturaDaFicha, fichasProgramaveis } from '../producao-util.js';
+import { useFluxo, ETAPAS, localTipo, saldoLocal, useEventos, LinhaTempo, fichasProgramaveis } from '../producao-util.js';
 import { itensDaPesagem, emCascata } from '../estrutura.js';
 import { QuadroMaceiras } from './quadro-maceiras.js';
 import { OrdemPesagem, AvisoPesagem } from './ordem-pesagem.js';
+import { PainelPesagem } from './pesagem-tablet.js';
+import { AlertasProducao, DiarioProgramacao, diaTexto, baldes } from '../misturas.js';
 
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
 const virg = (v) => String(Math.round(Number(v) * 10000) / 10000).replace('.', ',');
@@ -99,26 +101,35 @@ export function TelaProgramacao() {
   const pesagem = podeFazer('saida_receita');
   return html`
     <${Cabecalho} titulo="Programação e pesagem"
-      sub=${engenharia ? 'Programe as receitas do dia, a masseira e a ordem. A pesagem pesa os pós e manda a base para as masseiras.' : 'O que o PCP programou. Pese os pós de cada receita e envie a base para as masseiras.'} />
+      sub=${engenharia ? 'Programe as receitas por data de produção, a masseira e a ordem. A pesagem pesa os pós e envia os baldes no dia certo.' : 'O que o PCP programou. Pese os pós e envie os baldes na aba Pesagem.'} />
     <${AvisoPesagem} />
-    <${Abas} abas=${[{ id: 'dia', titulo: 'Programação do dia' }, ...(engenharia ? [{ id: 'quadro', titulo: 'Quadro das masseiras' }] : []), { id: 'periodo', titulo: 'Programado × produzido (período)' }]} ativa=${aba} aoMudar=${setAba} />
-    ${aba === 'quadro' ? html`<${QuadroMaceiras} dia=${dia} setDia=${setDia} SeletorDia=${SeletorDia} />` : aba === 'dia' ? html`<${ProgramacaoDia} dia=${dia} setDia=${setDia} engenharia=${engenharia} pesagem=${pesagem} />
+    <${Abas} abas=${[{ id: 'dia', titulo: 'Programação do dia' }, ...(pesagem || engenharia ? [{ id: 'pesagem', titulo: 'Pesagem (baldes)' }] : []),
+      ...(engenharia ? [{ id: 'quadro', titulo: 'Quadro das masseiras' }] : []), { id: 'periodo', titulo: 'Programado × produzido (período)' }]} ativa=${aba} aoMudar=${setAba} />
+    ${aba === 'pesagem' ? html`<${AlertasProducao} engenharia=${engenharia} /><${PainelPesagem} engenharia=${engenharia} />`
+      : aba === 'quadro' ? html`<${QuadroMaceiras} dia=${dia} setDia=${setDia} SeletorDia=${SeletorDia} />` : aba === 'dia' ? html`<${ProgramacaoDia} dia=${dia} setDia=${setDia} engenharia=${engenharia} pesagem=${pesagem} />
       ${podeFazer('previsao_producao') && html`<${ResumoPrevisao} dia=${dia} />`}`
       : html`<${ProgramacaoPeriodo} aoAbrirDia=${(d) => { setDia(d); setAba('dia'); }} />`}`;
 }
 
-function SeletorDia({ dia, setDia }) {
+// v2.42: "Programar produção para:" [Hoje] [Amanhã] [Escolher data]; data em destaque (com o dia da semana), cor diferente
+// quando não é hoje. As setas ‹ › continuam para consultar outros dias.
+function SeletorDia({ dia, setDia, rotulo = 'Programar produção para:' }) {
   const h = hojeISO();
-  return html`<div class="seletor-dia">
-    <button class="btn btn-sec btn-peq" title="Dia anterior" onClick=${() => setDia(somarDias(dia, -1))}>‹</button>
-    <input class="entrada" type="date" aria-label="Dia da programação" value=${dia} onChange=${(e) => e.target.value && setDia(e.target.value)} />
-    <button class="btn btn-sec btn-peq" title="Próximo dia" onClick=${() => setDia(somarDias(dia, 1))}>›</button>
-    <span class="chips">
-      <button class=${'chip' + (dia === somarDias(h, -1) ? ' ativo' : '')} aria-pressed=${!!(dia === somarDias(h, -1))} onClick=${() => setDia(somarDias(h, -1))}>Ontem</button>
-      <button class=${'chip' + (dia === h ? ' ativo' : '')} aria-pressed=${!!(dia === h)} onClick=${() => setDia(h)}>Hoje</button>
-      <button class=${'chip' + (dia === somarDias(h, 1) ? ' ativo' : '')} aria-pressed=${!!(dia === somarDias(h, 1))} onClick=${() => setDia(somarDias(h, 1))}>Amanhã</button>
+  const am = somarDias(h, 1);
+  const [escolher, setEscolher] = useState(dia !== h && dia !== am);
+  const cor = dia === h ? 'verde' : dia < h ? 'cinza' : 'amarelo';
+  return html`<div class="seletor-dia sd-v2">
+    <span class="sd-rotulo">${rotulo}</span>
+    <span class="chips grandes" role="group" aria-label="Data de produção">
+      <button type="button" class=${'chip' + (dia === h && !escolher ? ' ativo' : '')} aria-pressed=${dia === h && !escolher} onClick=${() => { setEscolher(false); setDia(h); }}>Hoje</button>
+      <button type="button" class=${'chip' + (dia === am && !escolher ? ' ativo' : '')} aria-pressed=${dia === am && !escolher} onClick=${() => { setEscolher(false); setDia(am); }}>Amanhã</button>
+      <button type="button" class=${'chip' + (escolher ? ' ativo' : '')} aria-pressed=${escolher} onClick=${() => setEscolher(true)}><${Icone} nome="calendario" tam=${16} /> Escolher data</button>
     </span>
-    <b class="dia-rotulo">${rotuloDia(dia)}</b>
+    ${escolher && html`<span class="sd-data">
+      <button class="btn btn-sec btn-peq" title="Dia anterior" aria-label="Dia anterior" onClick=${() => setDia(somarDias(dia, -1))}>‹</button>
+      <input class="entrada" type="date" aria-label="Data de produção" value=${dia} onChange=${(e) => e.target.value && setDia(e.target.value)} />
+      <button class="btn btn-sec btn-peq" title="Próximo dia" aria-label="Próximo dia" onClick=${() => setDia(somarDias(dia, 1))}>›</button></span>`}
+    <b class=${'dia-rotulo dr-' + cor}>Produção de ${diaTexto(dia)}</b>
   </div>`;
 }
 
@@ -134,10 +145,10 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
   const [abertaDet, setAberta] = useState(null);
   const [finalizar, setFinalizar] = useState(null);
   const [verCanceladas, setVerCanceladas] = useState(false);
-  if (!prods) return html`<${SeletorDia} dia=${dia} setDia=${setDia} /><${Carregando} />`;
+  if (!prods || !fluxo) return html`<${SeletorDia} dia=${dia} setDia=${setDia} /><${Carregando} />`;
 
-  const feitoMap = somaFeito(prods);
-  const feito = (pg) => feitoMap.get(pg.id) || 0;
+  // v2.42: "pesado" = baldes ligados à programação (pesados aqui ou usados do estoque), pelos lotes
+  const feito = (pg) => Number(fx.get(pg.id)?.pesado || 0);
   const ficha = (id) => dados.mapa.ficha.get(id);
   const perfil = (id) => dados.mapa.perfil.get(id);
   const ativas = progs.filter((p) => p.situacao === 'ativa');
@@ -173,6 +184,7 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
   return html`
     <${SeletorDia} dia=${dia} setDia=${setDia} />
     ${atraso.length > 0 && html`<${AvisoFinalizar} progs=${atraso} />`}
+    <${AlertasProducao} engenharia=${engenharia} />
     ${semDestino.length > 0 && html`<div class="avisos-linha" role="status"><div class="aviso-chip">
       <${Icone} nome="produtos-comerciais" tam=${18} /><span>${pl(semDestino.length, 'lançamento sem marca definida', 'lançamentos sem marca definida')} (${rec(semDestino.reduce((s, p) => s + Number(p.quantidade), 0))})</span>
       <button type="button" class="btn btn-destaque btn-peq" onClick=${() => setDestino(semDestino[0])}>Definir</button></div></div>`}
@@ -182,8 +194,8 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
       <${Cartao} titulo="Pendente" valor=${rec(Math.max(tProg - tFeito, 0))} cor=${tProg - tFeito > 0 && dia < hojeISO() ? 'c-vermelho' : tProg - tFeito > 0 ? 'c-laranja' : ''} />
       <${Cartao} titulo="Fora da programação" valor=${rec(fora.reduce((s, p) => s + Number(p.multiplicador), 0))} sub=${pl(fora.length, 'lançamento', 'lançamentos')} />
     </div>
-    ${pesagem && html`<${EnviarMisturas} fluxo=${fluxo?.fluxo || []} />`}
-    ${(pesagem || engenharia) && dia >= hojeISO() && html`<${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${engenharia} pesagem=${pesagem} aoPesar=${setBaixa} />`}
+    ${engenharia && dia >= hojeISO() && html`<${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${engenharia} pesagem=${false} aoPesar=${setBaixa} />`}
+    ${pesagem && !engenharia && html`<p class="nota">Para pesar, enviar e receber devoluções, use a aba <b>Pesagem (baldes)</b>.</p>`}
     ${(pesagem || engenharia) && dia < hojeISO() && html`<p class="nota">Dia que já passou: só consulta. A pesagem e as masseiras não lançam mais neste dia; se faltou produção, aumente a programação de hoje.</p>`}
     ${engenharia && html`<${ProgramarRapido} dia=${dia} aoAlterar=${(f, pa) => setEditar({ data: dia, ficha_id: f || null, produto_comercial_id: pa || null, alterar: true })} />`}
     <div class="titulo-com-acao">
@@ -267,6 +279,9 @@ function ProgramarRapido({ dia, aoAlterar }) {
   const op = opcoes.find((o) => o.id === escolha);
   const fichaId = op?.ficha_id || null;
   const [chave, setChave] = useState(0);
+  // v2.42: baldes desta massa "Sem programação" na pesagem (a pesagem pode usar em vez de pesar de novo)
+  const semProg = fichaId ? (dados.lotes || []).filter((l) => l.situacao === 'pesagem' && !l.programacao_id && !l.data_producao && !l.com_problema && l.ficha_id === fichaId)
+    .reduce((t, l) => t + Number(l.quantidade), 0) : 0;
   async function adicionar() {
     if (!op) return avisar('Escolha a massa ou o produto (digite o código, ex.: R001).', 'erro');
     if (!(n(q) > 0)) return avisar('Informe quantas receitas.', 'erro');
@@ -279,13 +294,14 @@ function ProgramarRapido({ dia, aoAlterar }) {
   }
   return html`<section class="painel programar">
     <div class="programar-linha" onKeyDown=${(e) => { if (e.key === 'Enter' && fichaId && n(q) > 0) adicionar(); }}>
-      <b class="programar-rotulo">Programar para ${data(dia)}</b>
+      <b class="programar-rotulo">Programar para ${diaTexto(dia)}</b>
       <div class="programar-ficha"><${Escolher} key=${chave} itens=${opcoes} valor=${escolha} aoMudar=${setEscolha} placeholder="Código ou nome da massa ou do produto (ex.: R001)"
         rotuloDe=${(o) => o.rot} detalheDe=${(o) => o.det} /></div>
       <div class="programar-qtd"><${Numero} valor=${q} aoMudar=${setQ} placeholder="Receitas" /></div>
       <button class="btn btn-pri" disabled=${ocupado} onClick=${adicionar}><${Icone} nome="mais" tam=${16} /> Programar</button>
       <button class="btn btn-sec" onClick=${() => aoAlterar(fichaId, op?.pa || null)} title="Programar com outra farinha, outro melhorador…">Com alteração da receita…</button>
     </div>
+    ${semProg > 0.0001 && html`<p class="cm-aviso-amarelo" role="status"><${Icone} nome="aviso" tam=${18} /> Há <b>${baldes(semProg)}</b> desta massa sem programação na pesagem. A pesagem pode usá-los antes de pesar de novo.</p>`}
   </section>`;
 }
 
@@ -400,7 +416,6 @@ export function ModalBaixa({ pg, feito, aoFechar, operador }) {
   const [mult, setMult] = useState(pend >= 1 || pend === 0 ? '1' : virg(pend));
   const [obs, setObs] = useState('');
   const [alterar, setAlterar] = useState(false);
-  const [enviar, setEnviar] = useState(true);
   const pesLocal = localTipo(dados, 'pesagem');
   const ehPesagem = (id) => { const x = mp.get(id); return x && x.categoria === 'materia_prima' && (emCascata(dados, pg.ficha_id) || (x.usado_na || 'pesagem') === 'pesagem') && x.baixa_producao !== false && x.controla_estoque !== false; };
   const base = ingredientes(pg, dados);
@@ -419,9 +434,9 @@ export function ModalBaixa({ pg, feito, aoFechar, operador }) {
     if (m > pend + 0.0005 && !(await confirmar({ titulo: 'Mais que o programado', ok: 'Dar baixa mesmo assim', mensagem: `Faltavam ${rec(pend)} e você vai dar baixa de ${rec(m)}. Confirma?` }))) return;
     const texto = alterar ? `Alterada na pesagem: ${resumoAlt || 'mesmos ingredientes'}.` : pg.itens_alterados ? `Receita alterada (programação): ${textoAlteracao(pg, dados)}.` : '';
     const r = await executar(() => api.rpc('registrar_producao', { p: { programacao_id: pg.id, ficha_id: pg.ficha_id, multiplicador: m,
-      alterada: alterar, itens: alterar ? itensAlt : undefined, observacao: [texto, obs].filter(Boolean).join(' '), enviar,
+      alterada: alterar, itens: alterar ? itensAlt : undefined, observacao: [texto, obs].filter(Boolean).join(' '),
       ...(operador ? { operador_id: operador.id, pin: operador.pin } : {}) } }),
-      `Pesado: ${rec(m)} de ${f.nome}${enviar ? ' — base enviada para as masseiras' : ' — base ficou na pesagem'}.`);
+      `Pesado: ${baldes(m)} de ${f.nome_base || f.nome}. Estão na aba "Na pesagem": envie quando for a hora.`);
     if (r) { await recarregar(); aoFechar(); }
   }
   return html`<${Modal} titulo=${`Pesar · ${f.codigo} ${f.nome}${operador ? ` · ${operador.nome}` : ''}`} aoFechar=${aoFechar} largo
@@ -458,8 +473,7 @@ export function ModalBaixa({ pg, feito, aoFechar, operador }) {
           <td class="n" data-rotulo="Total"><b>${qu(total, p?.unidade_estoque)}</b></td>
           <td class=${'n' + (falta ? ' texto-vermelho' : '')} data-rotulo="Na pesagem">${qu(sl, p?.unidade_estoque)}${falta ? ' ⚠' : ''}</td></tr>`; })}</tbody></table></div>
     ${its.some((e) => !ehPesagem(e.produto_id)) && html`<p class="nota">Ficam para a masseira (não pesa aqui): ${its.filter((e) => !ehPesagem(e.produto_id)).map((e) => `${mp.get(e.produto_id)?.descricao} ${qu(e.base * m, mp.get(e.produto_id)?.unidade_estoque)}`).join(' · ')}.</p>`}
-    <label class="check destaque"><input type="checkbox" checked=${enviar} onChange=${(e) => setEnviar(e.target.checked)} />
-      Enviar já a base para a <b>Produção Masseiras</b> (o padeiro recebe no tablet). Desmarque se a base vai ficar na pesagem por enquanto.</label>
+    <p class="nota"><${Icone} nome="balde" tam=${16} /> Depois de pesar, os baldes ficam na pesagem (produção de <b>${diaTexto(pg.data)}</b>). O envio é pelo botão <b>Enviar</b>.</p>
     <${Campo} rotulo="Observação (opcional)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
   </${Modal}>`;
 }
@@ -505,7 +519,7 @@ function DetalheProgramacao({ pg, prods, feito, engenharia, pesagem, aoFechar, a
       ${pesagem && aberta(pg) && pg.data >= hojeISO() && html`<button class="btn btn-pri" onClick=${aoBaixa}>Pesar</button>`}`}>
     <div class="info-grade">
       <div><small>Programado</small><b>${rec(Number(pg.quantidade))}</b></div>
-      <div><small>Produzido</small><b>${rec(feito)}</b></div>
+      <div><small>Pesado</small><b>${rec(feito)}</b></div>
       <div><small>Pendente</small><b>${rec(pend)}</b></div>
       <div><small>Situação</small><span><${Etiqueta} cor=${sit.cor}>${sit.rotulo}</${Etiqueta}></span></div>
       <div><small>Programado por</small><b>${nomeUsuario(perfil(pg.criado_por))}</b></div>
@@ -514,6 +528,8 @@ function DetalheProgramacao({ pg, prods, feito, engenharia, pesagem, aoFechar, a
     ${pg.finalizada_em && html`<div class="alerta alerta-ok">Finalizada por <b>${nomeUsuario(perfil(pg.finalizada_por))}</b> em ${dataHora(pg.finalizada_em)}${pg.finalizada_obs ? ` · ${pg.finalizada_obs}` : ''}.</div>`}
     ${pg.itens_alterados && html`<div class="alerta"><b>Receita alterada só nesta programação:</b> ${textoAlteracao(pg, dados)}.</div>`}
     ${pg.observacao && html`<p class="nota">${pg.observacao}</p>`}
+    <h3>Linha do tempo</h3>
+    <${DiarioProgramacao} programacaoId=${pg.id} />
     <h3>Ingredientes</h3>
     <${Tabela} linhas=${its.map((e, i) => ({ ...e, id: i }))} colunas=${[
       { chave: 'p', titulo: 'Ingrediente', render: (e) => dados.mapa.produto.get(e.produto_id)?.descricao },
@@ -546,7 +562,6 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
   const total = linhas.reduce((t, x) => t + faltaDe(x), 0);
   const [mult, setMult] = useState('1');
   const [obs, setObs] = useState('');
-  const [enviar, setEnviar] = useState(true);
   const [ocupado, executar] = useAcao();
   const m = n(mult) || 0;
   const pesLocal = localTipo(dados, 'pesagem');
@@ -560,13 +575,13 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
     let ok = true;
     for (const [x, q] of partes) {
       const r = await executar(() => api.rpc('registrar_producao', { p: { programacao_id: x.id, ficha_id: x.ficha_id, multiplicador: Math.round(q * 10000) / 10000,
-        alterada: false, observacao: obs || undefined, enviar, operador_id: operador.id, pin: operador.pin } }));
+        alterada: false, observacao: obs || undefined, ...(operador ? { operador_id: operador.id, pin: operador.pin } : {}) } }));
       if (r === null) { ok = false; break; }
     }
     await recarregar();
-    if (ok) { avisar(`Pesado: ${rec(m)} de ${f.nome_base || f.nome}${enviar ? ' — base enviada para as masseiras' : ''}.`); aoFechar(); }
+    if (ok) { avisar(`Pesado: ${baldes(m)} de ${f.nome_base || f.nome}. Estão na aba "Na pesagem": envie quando for a hora.`); aoFechar(); }
   }
-  return html`<${Modal} titulo=${`Pesar · ${f.nome_base || f.nome} · ${operador.nome}`} aoFechar=${aoFechar} largo
+  return html`<${Modal} titulo=${`Pesar · ${f.nome_base || f.nome}${operador ? ` · ${operador.nome}` : ''}`} aoFechar=${aoFechar} largo
     rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button>
       <button class="btn btn-pri" disabled=${ocupado || !(m > 0)} onClick=${confirmarBaixa}>${ocupado ? 'Registrando…' : `Pesar ${rec(m)}`}</button>`}>
     <p>Falta pesar <b>${rec(total)}</b> desta base.</p>
@@ -586,31 +601,10 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
         return html`<tr><td data-rotulo="Ingrediente"><b>${p?.descricao}</b></td><td class="n" data-rotulo="Por base">${qu(e.base, p?.unidade_estoque)}</td>
           <td class="n" data-rotulo="Total"><b>${qu(t, p?.unidade_estoque)}</b></td>
           <td class=${'n' + (falta ? ' texto-vermelho' : '')} data-rotulo="Na pesagem">${qu(sl, p?.unidade_estoque)}${falta ? ' ⚠' : ''}</td></tr>`; })}</tbody></table></div>
-    <label class="check destaque"><input type="checkbox" checked=${enviar} onChange=${(e) => setEnviar(e.target.checked)} />
-      Enviar já a base para a <b>Produção Masseiras</b>.</label>
+    <p class="nota"><${Icone} nome="balde" tam=${16} /> Os baldes ficam na pesagem (produção de <b>${diaTexto(pg.data)}</b>). O envio é pelo botão <b>Enviar</b>.</p>
     <${Campo} rotulo="Observação (opcional)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
     <p class="nota">Precisa trocar um ingrediente? <button class="btn-link" onClick=${aoTrocar}>Pesar com troca de ingrediente</button></p>
   </${Modal}>`;
-}
-
-// comOperador (v2.28): no tablet da balança, pede a operadora antes de enviar
-export function EnviarMisturas({ fluxo, comOperador }) {
-  const { dados, api, recarregar } = useApp();
-  const [ocupado, executar] = useAcao();
-  const pes = localTipo(dados, 'pesagem'); const mac = localTipo(dados, 'maceiras');
-  const pend = fluxo.filter((f) => f.na_pesagem > 0.0001);
-  if (!pes || !mac || !pend.length) return null;
-  const total = pend.reduce((s, f) => s + f.na_pesagem, 0);
-  async function enviar(op) {
-    const itens = pend.map((f) => { const m = misturaDaFicha(dados, f.ficha_id); return m && { produto_id: m.id, quantidade: f.na_pesagem, programacao_id: f.programacao_id }; }).filter(Boolean);
-    const disp = new Map(); itens.forEach((i) => disp.set(i.produto_id, saldoLocal(dados, i.produto_id, pes.id).disponivel));
-    const ok = itens.filter((i) => { const d = disp.get(i.produto_id); const q = Math.min(i.quantidade, d); disp.set(i.produto_id, d - q); i.quantidade = q; return q > 0.0001; });
-    if (!ok.length) return avisar('Não há base disponível na pesagem para enviar.', 'erro');
-    if (await executar(() => api.rpc('criar_transferencia', { p: { origem_id: pes.id, destino_id: mac.id, enviar: true, observacao: 'Bases da pesagem', itens: ok,
-      ...(op ? { operador_id: op.id, pin: op.pin } : {}) } }), 'Bases enviadas para as masseiras.')) await recarregar(true);
-  }
-  return html`<div class="aviso-faixa azul"><span><${Icone} nome="caminhao" tam=${18} /> <b>${rec(total)}</b> pesada(s) e ainda na pesagem: ${pend.map((f) => `${dados.mapa.ficha.get(f.ficha_id)?.codigo} (${num(f.na_pesagem, 1)})`).join(', ')}</span>
-    <button class="btn btn-pri btn-peq" disabled=${ocupado} onClick=${() => (comOperador ? comOperador(enviar) : enviar())}>Enviar para as masseiras</button></div>`;
 }
 
 // Etapas da programação em miniatura (a pesar → finalizado)
@@ -629,7 +623,7 @@ function ProgramacaoPeriodo({ aoAbrirDia }) {
   useHistorico(de);
   const [ate, setAte] = useState(somarDias(h, 1));
   const progs = dados.programacoes.filter((p) => p.data >= de && p.data <= ate && p.situacao === 'ativa');
-  const prods = useProducoes(de, ate, progs.map((p) => p.id));
+  const fluxo = useFluxo(de, ate);
   const filtros = (acoes) => html`<div class="filtros filtros-com-acoes">
     <label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label>
     <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
@@ -639,8 +633,8 @@ function ProgramacaoPeriodo({ aoAbrirDia }) {
       <button class="chip" onClick=${() => { setDe(h.slice(0, 8) + '01'); setAte(h); }}>Este mês</button>
       <button class="chip" onClick=${() => { setDe(h); setAte(somarDias(h, 6)); }}>Próximos 7 dias</button>
     </span>${acoes && html`<div class="filtros-acoes">${acoes}</div>`}</div>`;
-  if (!prods) return html`${filtros()}<${Carregando} />`;
-  const fm = somaFeito(prods);
+  if (!fluxo) return html`${filtros()}<${Carregando} />`;
+  const fm = new Map((fluxo.fluxo || []).map((x) => [x.programacao_id, Number(x.pesado || 0)]));
   const ficha = (id) => dados.mapa.ficha.get(id);
   const linhas = progs.map((p) => ({ ...p, feito: fm.get(p.id) || 0, sit: situacao(p, fm.get(p.id) || 0) })).sort((a, b) => a.data.localeCompare(b.data) || String(ficha(a.ficha_id)?.codigo).localeCompare(String(ficha(b.ficha_id)?.codigo)));
   const pend = (p) => Math.max(Number(p.quantidade) - p.feito, 0);

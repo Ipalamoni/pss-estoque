@@ -6,12 +6,13 @@
 // Olhar a tela (masseiras, fila, o que está batendo) é livre, sem senha.
 // =====================================================================
 import { html, useState, useEffect, useRef, useApp, Cabecalho, Modal, Campo, Numero, Escolher, Etiqueta, Carregando, Vazio, useAcao, confirmar, avisar, n } from '../ui.js';
-import { qtd, num, qu, hojeISO, pl, mensagemErro } from '../util.js';
+import { qtd, num, qu, hojeISO, mensagemErro } from '../util.js';
 import { Icone } from '../icones.js';
 import { EntrarOperador } from '../entrar-operador.js';
 import { itensDaMasseira, emCascata } from '../estrutura.js';
 import { FaixaAviso, useAlertaSonoro, avisosPendentes } from '../aviso-producao.js';
-import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, saldoLocal, localTipo, misturaDaFicha, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
+import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, saldoLocal, localTipo, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
+import { ModalDevolver, ModalPerderMassa, diaTexto, baldes, nq } from '../misturas.js';
 
 const ehFermento = (p) => /ferment/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
 const ehFarinha = (p) => /farinha/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
@@ -39,7 +40,10 @@ export function TelaMaceiras() {
   const [finalizar, setFinalizar] = useState(null);   // { b, depois? }
   const [receber, setReceber] = useState(false);
   const [avulsa, setAvulsa] = useState(false);
+  const [devolver, setDevolver] = useState(null);   // v2.42: { programacaoId, nome, data, sobra }
+  const [perder, setPerder] = useState(null);       // v2.42: batelada que está batendo
   const [ciente, setCiente] = useState(false);   // "Entendi" do aviso: escolher nome + senha
+  const sobras = useSobras();
   const avisos = avisosPendentes(dados, 'masseira');
   useAlertaSonoro(opera ? avisos.length : 0);
   const mac = localTipo(dados, 'maceiras');
@@ -47,7 +51,8 @@ export function TelaMaceiras() {
   if (!mac) return html`<${Vazio} texto="Cadastre o local Produção Masseiras em Configurações." />`;
   if (!fluxo) return html`<${Carregando} texto="Carregando a produção de hoje…" />`;
 
-  const chegando = dados.transferencias.filter((t) => t.situacao === 'enviada' && t.destino_id === mac.id);
+  // v2.42: envio AGENDADO só aparece a partir das 00:00 do dia da produção (o banco também só deixa receber nesse dia)
+  const chegando = dados.transferencias.filter((t) => t.situacao === 'enviada' && t.destino_id === mac.id && (!t.liberar_em || t.liberar_em <= hojeISO()));
   const qChegando = dados.transfItens.filter((i) => chegando.some((t) => t.id === i.transferencia_id)).reduce((s, i) => s + Number(i.quantidade), 0);
   const hoje = fluxo.fluxo.filter((l) => l.data === hojeISO());
   // bateladas batendo agora (as de hoje e as esquecidas de ontem)
@@ -59,6 +64,15 @@ export function TelaMaceiras() {
 
   return html`<${Cabecalho} titulo="Produção Masseiras" semVoltar=${soPadeiro} semTrilha=${soPadeiro} />
   <div class="maceiras-tela">
+    ${sobras.length > 0 && html`<section class="sobra-ontem" aria-labelledby="tit-sobra">
+      <div class="so-cab"><span class="so-ico" aria-hidden="true"><${Icone} nome="aviso" tam=${26} /></span>
+        <div><h2 id="tit-sobra">Sobra de ontem: devolva para a pesagem</h2><p>Estes baldes eram de ontem e não podem ser batidos hoje.</p></div></div>
+      <div class="so-lista">${sobras.map((x) => { const nome = dados.mapa.ficha.get(x.ficha_id)?.nome || 'Massa'; return html`<div class="so-item" key=${x.programacao_id}>
+        <div class="so-info"><b>${nome} · <span class="so-qtd">${baldes(x.sobra)}</span></b>
+          <small>${x.situacao === 'cancelada' ? `Programação cancelada (${diaTexto(x.data)})` : `Produção de ${diaTexto(x.data)}`}${x.recebido_em ? ` · recebido ${diaLocalTexto(x.recebido_em)} às ${hora(x.recebido_em)}` : ''}</small></div>
+        <button type="button" class="btn btn-amarelo so-botao" onClick=${exigir(() => setDevolver({ programacaoId: x.programacao_id, nome, data: x.data, sobra: Number(x.sobra) }))}>
+          <${Icone} nome="devolver" tam=${24} /> Devolver</button></div>`; })}</div>
+    </section>`}
     ${avisos.length > 0 && html`<${FaixaAviso} avisos=${avisos} setor="masseira" podeConfirmar=${opera} esperando="Aguardando o padeiro confirmar no tablet." aoEntendi=${() => setCiente(true)} />`}
     ${chegando.length > 0 && html`<section class="faixa-receber" role="status">
       <div class="fr-texto"><${Icone} nome="caminhao" tam=${40} /><div><b>CHEGOU BASE DA PESAGEM</b>
@@ -73,7 +87,10 @@ export function TelaMaceiras() {
           <div class="ep-info"><b class="ep-mac"><${Icone} nome="masseira" tam=${26} /> ${m?.nome || 'Masseira'}</b><span>${dados.mapa.ficha.get(b.ficha_id)?.nome}</span>
             <small>começou ${hora(b.iniciada_em)}${b.operador_id ? ` · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}` : ''}</small>
             <${SeloTempo} estado=${estadoTempo(min, prazoBatelada(dados, b.ficha_id, m))} min=${min} grande /></div>
-          <button class="ep-botao" disabled=${!opera} onClick=${exigir(() => setFinalizar({ bs: [b] }))}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>
+          <div class="ep-botoes">
+            <button class="ep-botao" disabled=${!opera} onClick=${exigir(() => setFinalizar({ bs: [b] }))}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>
+            <button type="button" class="btn btn-perigo-contorno ep-perdi" disabled=${!opera} onClick=${exigir(() => setPerder(b))}><${Icone} nome="lixeira" tam=${20} /> Perdi esta massa</button>
+          </div>
         </div>`;
       })}</div>
     </section>`}
@@ -130,12 +147,33 @@ export function TelaMaceiras() {
       aoFechar=${(ok) => { setIniciar(null); sair(); if (ok) setAberta(null); }} />`}
     ${receber && html`<${ReceberMisturas} chegando=${chegando} operador=${operador} aoFechar=${() => { setReceber(false); sair(); }} />`}
     ${avulsa && html`<${SaidaAvulsaPadeiro} operador=${operador} aoFechar=${() => { setAvulsa(false); sair(); }} />`}
+    ${devolver && html`<${ModalDevolver} ...${devolver} operador=${operador} aoFechar=${() => { setDevolver(null); sair(); }} />`}
+    ${perder && html`<${ModalPerderMassa} batelada=${perder} nome=${dados.mapa.ficha.get(perder.ficha_id)?.nome} masseira=${dados.mapa.maceira.get(perder.maceira_id)?.nome || 'masseira'}
+      operador=${operador} aoFechar=${() => { setPerder(null); sair(); }} />`}
     ${/* telas de nome + senha por ÚLTIMO: abrem por cima de qualquer janela */''}
     ${trocar && html`<${EntrarOperador} aoFechar=${() => { pendente.current = null; setTrocar(false); }}
       aoEntrar=${(o) => { setOperador(o); setTrocar(false); ultimo.current = Date.now(); const f = pendente.current; pendente.current = null; if (f) setTimeout(f, 0); }} />`}
     ${ciente && html`<${EntrarOperador} titulo="Quem viu o aviso?" aoFechar=${() => setCiente(false)}
       aoEntrar=${async (o) => { const r = await confirmarAvisos({ api, recarregar }, o, avisos); if (r !== null) setCiente(false); }} />`}
   </div>`;
+}
+// v2.42: o que a masseira recebeu e não bateu nem devolveu, de dia que passou (ou de programação cancelada)
+function useSobras() {
+  const { api, dados } = useApp();
+  const [l, setL] = useState([]);
+  useEffect(() => {
+    let vivo = true;
+    api.rpc('sobras_masseira').then((r) => { if (vivo) setL((r || []).filter((x) => x.data < hojeISO() || x.situacao === 'cancelada')); }).catch(() => { if (vivo) setL([]); });
+    return () => { vivo = false; };
+  }, [dados.carregadoEm]);
+  return l;
+}
+const DIAS_S = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+function diaLocalTexto(ts) {
+  const d = diaDe(ts); const h = hojeISO();
+  const dt = new Date(d + 'T12:00:00');
+  const dm = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  return d === h ? 'hoje' : `${diaTexto(d).startsWith('ontem') ? 'ontem, ' : ''}${DIAS_S[dt.getDay()]} ${dm}`;
 }
 async function confirmarAvisos({ api, recarregar }, o, avisos) {
   try {
@@ -201,12 +239,14 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
           <div class="fila-info">${agora && html`<span class="fila-agora"><${Icone} nome="play" tam=${16} /> FAZER AGORA</span>`}<b>${f?.nome}</b>
             ${passaNaFrente && html`<span class="fila-prioridade"><${Icone} nome="aviso" tam=${16} /> PRIORIDADE: quando a base chegar, faça antes</span>`}
             <div class="fila-nums">
-              <span>Programado <b>${num(l.programado, 0)}</b></span>
-              <span class="n-pronto">Pronto p/ iniciar <b>${num(l.pronto, 0)}</b></span>
-              <span>A caminho <b>${num(l.a_caminho, 0)}</b></span>
-              <span>Na pesagem <b>${num(l.a_pesar + l.na_pesagem, 0)}</b></span>
-              <span class="n-fin">Finalizadas <b>${num(l.finalizado, 0)}</b></span>
-              ${l.devolvido + l.perdido > 0 && html`<span class="n-perda">Devolv./perdas <b>${num(l.devolvido + l.perdido, 0)}</b></span>`}
+              <span>Programado <b>${nq(l.programado)}</b></span>
+              <span>Recebido <b>${nq(l.recebido)}</b></span>
+              <span>Produzido <b>${nq(l.iniciado)}</b></span>
+              <span class="n-pronto">Sobrando <b>${nq(l.pronto)}</b></span>
+              ${l.a_caminho > 0 && html`<span>A caminho <b>${nq(l.a_caminho)}</b></span>`}
+              ${l.a_pesar + l.na_pesagem > 0 && html`<span>Na pesagem <b>${nq(l.a_pesar + l.na_pesagem)}</b></span>`}
+              ${l.devolvido > 0 && html`<span class="n-perda">Devolvidos <b>${nq(l.devolvido)}</b></span>`}
+              ${Number(l.perdidas || 0) > 0 && html`<span class="n-perda">Massas perdidas <b>${nq(l.perdidas)}</b></span>`}
             </div>
             ${(ultIni || ultFin) && html`<div class="fila-ult">
               ${ultIni && html`<span>Últ. iniciada <b>${hora(ultIni.iniciada_em)}</b> · ${nomeOp(ultIni.operador_id)}</span>`}
@@ -221,7 +261,7 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
             ${(batendoAqui.length > 0 || (opera && l.pronto > 0)) && html`<div class="fila-acoes2">
               ${batendoAqui.length > 0 && html`<button class="btn-afinalizar" disabled=${!opera} onClick=${() => aoFinalizar(batendoAqui)}
                 title="Bateladas desta receita que começaram e ainda não foram finalizadas"><${Icone} nome="aviso" tam=${15} /> ${batendoAqui.length} a finalizar</button>`}
-              ${opera && l.pronto > 0 && html`<button class="btn-link" onClick=${exigirAcao(() => setAcao(comPronto))}>devolver / perda</button>`}
+              ${opera && l.pronto > 0 && html`<button type="button" class="btn btn-contorno btn-devolver" onClick=${exigirAcao(() => setAcao(comPronto))}><${Icone} nome="devolver" tam=${18} /> Devolver</button>`}
             </div>`}
           </div>
         </div>`;
@@ -230,7 +270,8 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
     ${batidas.length ? html`<div class="batidas">${batidas.slice(0, 12).map((b, i) => html`<span class=${'batida ' + b.situacao}>
       <b>${batidas.length - i}ª</b> · ${dados.mapa.ficha.get(b.ficha_id)?.nome} · ${hora(b.iniciada_em)}${b.finalizada_em ? ` → ${hora(b.finalizada_em)}` : ' → batendo'} · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}
       <${SeloTempo} estado=${estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, m))} min=${duracaoBatelada(b, agora)} /></span>`)}</div>` : html`<p class="nota">Nenhuma batelada iniciada hoje.</p>`}
-    ${acao && operador && html`<${DevolverPerda} l=${acao} operador=${operador} aoFechar=${() => { setAcao(null); aoTerminarAcao(); }} />`}
+    ${acao && operador && html`<${ModalDevolver} programacaoId=${acao.programacao_id} nome=${dados.mapa.ficha.get(acao.ficha_id)?.nome} data=${acao.data} sobra=${Number(acao.pronto)}
+      operador=${operador} aoFechar=${() => { setAcao(null); aoTerminarAcao(); }} />`}
     ${foraOrdem && html`<${Modal} semProtecao titulo="Atenção: esta não é a 1ª da fila" aoFechar=${() => setForaOrdem(null)}>
       <div class="fora-ordem">
         <p>A 1ª da fila agora é <b>${dados.mapa.ficha.get(primeira?.ficha_id)?.nome}</b>.</p>
@@ -404,43 +445,6 @@ function ReceberMisturas({ chegando, operador, aoFechar }) {
       <div><b>Transferência nº ${t.id}</b><small>enviado ${t.enviado_em ? `há ${tempoTexto(minutos(t.enviado_em))}` : ''}</small>
         <ul>${dados.transfItens.filter((i) => i.transferencia_id === t.id).map((i) => html`<li><b>${num(i.quantidade, 0)}</b> × ${dados.mapa.produto.get(i.produto_id)?.descricao}</li>`)}</ul></div>
       <button class="btn btn-pri btn-grande" disabled=${ocupado} onClick=${() => receber(t)}>Receber</button></div>`)}</div>`}
-  </${Modal}>`;
-}
-
-// ------------------------- devolver base à pesagem / perda -------------------------
-// motivo da perda: o padeiro TOCA num botão (nada de digitar)
-const MOTIVOS_PERDA = ['Caiu / contaminou', 'Base errada', 'Passou do tempo', 'Masseira deu problema', 'Outro motivo'];
-function DevolverPerda({ l, operador, aoFechar }) {
-  const { dados, api, recarregar } = useApp();
-  const [q, setQ] = useState('1');
-  const [motivo, setMotivo] = useState('');
-  const [semMotivo, setSemMotivo] = useState(false);
-  const [ocupado, executar] = useAcao();
-  const mis = misturaDaFicha(dados, l.ficha_id);
-  const mac = localTipo(dados, 'maceiras'); const pes = localTipo(dados, 'pesagem');
-  async function devolver() {
-    if (!(n(q) > 0) || n(q) > l.pronto) return avisar(`Informe de 1 a ${num(l.pronto, 0)}.`, 'erro');
-    const r = await executar(() => api.rpc('criar_transferencia', { p: { origem_id: mac.id, destino_id: pes.id, enviar: true, operador_id: operador.id, pin: operador.pin,
-      observacao: motivo || 'Devolvido pela masseira', itens: [{ produto_id: mis.id, quantidade: n(q), programacao_id: l.programacao_id }] } }), 'Devolvido para a pesagem.');
-    if (r) { await recarregar(true); aoFechar(); }
-  }
-  async function perda() {
-    if (!motivo.trim()) { setSemMotivo(true); return; }
-    if (!(n(q) > 0)) return avisar('Informe a quantidade.', 'erro');
-    const r = await executar(() => api.rpc('registrar_perda', { p: { local_id: mac.id, produto_id: mis.id, quantidade: n(q), motivo, programacao_id: l.programacao_id,
-      operador_id: operador.id, pin: operador.pin } }), 'Perda registrada.');
-    if (r) { await recarregar(true); aoFechar(); }
-  }
-  return html`<${Modal} titulo=${`Base de ${dados.mapa.ficha.get(l.ficha_id)?.nome}`} aoFechar=${aoFechar}
-    rodape=${html`<button class="btn btn-perigo-sec" disabled=${ocupado} onClick=${perda}>Registrar perda</button><span class="espaco"></span>
-      <button class="btn btn-pri" disabled=${ocupado} onClick=${devolver}>Devolver à pesagem</button>`}>
-    <p>Prontas aqui: <b>${num(l.pronto, 0)}</b>. Mudou a prioridade? Devolva à pesagem ou deixe aqui pendente. A base não volta a ser matéria-prima: ou é produzida ou vira perda.</p>
-    <div class="grade"><${Campo} rotulo="Quantas"><${Numero} valor=${q} aoMudar=${setQ} /></${Campo}></div>
-    <fieldset class="motivos-perda"><legend>Se for perda, toque no motivo:</legend>
-      <div class="chips grandes">${MOTIVOS_PERDA.map((m) => html`<button type="button" class=${'chip' + (motivo === m ? ' ativo' : '')} aria-pressed=${motivo === m}
-        onClick=${() => { setMotivo(m); setSemMotivo(false); }}>${m}</button>`)}</div>
-      ${semMotivo && html`<p class="erro-campo" role="alert"><${Icone} nome="aviso" tam=${16} /> Toque no motivo da perda antes de registrar.</p>`}
-    </fieldset>
   </${Modal}>`;
 }
 

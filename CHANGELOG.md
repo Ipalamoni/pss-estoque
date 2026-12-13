@@ -7,6 +7,19 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 13/12/2026 · v2.42.0 (app + banco) · PRONTA NA BRANCH DE TRABALHO, aguardando o OK do dono (não publicada)
+- Decisão 001 do chat (pesagem e masseiras). **Banco v2.42**: cada pesagem vira um lote de baldes com data de produção;
+  pesar NÃO envia mais sozinho; um botão "Enviar" (hoje = vai agora; data futura = os padeiros só veem a partir das
+  00:00 de Brasília); cancelar envio agendado, remarcar e antecipar (a programação antiga diminui; em zero, "Cancelada
+  por remarcação"); baldes "Sem programação" reaproveitados com "Usar X" (sem nova baixa de matéria-prima); devolução
+  da masseira com motivo; descarte só na pesagem (perda pelo custo original); "Perdi esta massa" na batelada;
+  sobra de ontem na masseira; avisos para a engenharia; Diário da produção (só inclusão) com a linha do tempo de cada
+  programação.
+- **Telas**: Pesagem em abas A pesar / Na pesagem / Feito hoje, com faixas por data e pop-ups grandes; Programação
+  por data (Hoje / Amanhã / Escolher data) e aba "Pesagem (baldes)"; tablet da masseira com a caixa "Sobra de ontem",
+  Devolver e Perdi esta massa; paleta fixa (amarelo = olhe aqui, azul = toque aqui, vermelho = cuidado).
+- Correção geral: a área dos avisos rápidos vazia tampava uma faixa de toque no celular.
+
 ## 08/12/2026 · v2.41.0 (app + banco)
 - Pendências novas com lembrete ativo (CLAUDE.md/ANDAMENTO): roteiro de testes (compras, transferências, produção) e
   divisão do sistema em módulos, ambos junto com o dono; dono testar o apontamento da temperatura.

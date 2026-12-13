@@ -1,13 +1,13 @@
 // Service worker: deixa o app instalável e abre rápido.
 // A CADA MUDANÇA DE TELA, AUMENTE O NÚMERO DA VERSÃO ABAIXO (ex.: v0.1.1).
-const VERSAO = 'estoque-pss-v2.41.0';
+const VERSAO = 'estoque-pss-v2.42.0';
 // DESEMPENHO (v2.36): na instalação de cada versão, cada aparelho guarda SÓ O NÚCLEO (o que abre o login e o
 // Início). Antes baixava tudo (~700 KB por versão, inclusive PDF/Excel no tablet do padeiro). As telas e as
 // bibliotecas de PDF/Excel são guardadas quando a pessoa usa, ou adiantadas pelo app no tempo ocioso, e só as
 // telas que ela pode abrir (precarregar, em app.js).
 const ARQUIVOS = ['./', 'index.html', 'versao.js', 'config.js', 'manifest.json', 'css/app.css', 'js/tema.js',
   'js/app.js', 'js/api.js', 'js/calc.js', 'js/icones.js', 'js/marca.js', 'js/preferencias.js', 'js/producao-util.js', 'js/resumos.js',
-  'js/telas/inicio.js', 'js/ui.js', 'js/util.js', 'js/vendor/preact-htm.js', 'js/vendor/supabase.js',
+  'js/telas/inicio.js', 'js/misturas.js', 'js/ui.js', 'js/util.js', 'js/vendor/preact-htm.js', 'js/vendor/supabase.js',
   'icons/icon-192.png', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/logo-pss.png', 'icons/logo-palamoni.png', 'icons/logo-palamoni-vertical.png', 'icons/marca-pss.png'];
 // O modo demonstração (banco no navegador, ~16 MB) não fica no cache do app: só baixa se alguém abrir a demonstração.
 const FORA_DO_CACHE = ['/js/vendor/pglite/', '/js/demo/'];

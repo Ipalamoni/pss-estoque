@@ -112,7 +112,21 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
 
-## ⏳ 13/12/2026 · PROPOSTA v2.42 PESAGEM/MASSEIRAS (decisão do chat "versão final 4"): AGUARDANDO OK DO DONO
+## ⏳ 13/12/2026 · v2.42 PESAGEM/MASSEIRAS IMPLEMENTADA (branch de trabalho): AGUARDANDO OK DO DONO NOS PRINTS
+- O dono deu o OK final da decisão 001 e pediu: "me mostre os prints dos testes antes de aplicar em produção".
+- FEITO (na branch `claude/eloquent-brown-kzf55x`, NÃO publicado na `main`, banco de produção NÃO alterado):
+  - Banco `banco/atualizar-banco-v2.42.sql` (+ fim do `js/demo/banco-demo.sql`): lotes de baldes, Diário da produção
+    (só inclusão), envio agendado (00:00 de Brasília), usar/remarcar/antecipar/cancelar envio/devolver/receber
+    devolução/descartar/perder a massa, sobras da masseira, alertas da engenharia. Testes: 50 × OK (fluxos + ataques
+    sem login, conta sem perfil, comprador e padeiro tentando ações da pesagem; rodar 2 vezes = idempotente).
+  - Telas: Pesagem em 3 abas (A pesar / Na pesagem / Feito hoje), pop-ups grandes, Programação "para Hoje / Amanhã /
+    Escolher data" + aba "Pesagem (baldes)" + linha do tempo no detalhe; masseira com "Sobra de ontem", Devolver e
+    "Perdi esta massa"; avisos compactos da engenharia no Início e na Programação; paleta amarelo/azul/vermelho.
+  - Prints no modo demonstração: tablet 800, celular 390, computador 1280, temas claro e escuro; sem erro no console.
+- FALTA (depende do dono): OK nos prints → aplicar o banco v2.42 em produção (Management API, CONFERÊNCIA) → só então
+  publicar o site na `main` (a tela nova precisa do banco novo). Depois: decisão 001 vira 🟢 e começa a 002.
+
+### Registro da proposta (13/12/2026)
 - Banco v2.42: tabela `misturas_lotes` (cada grupo de baldes: receita, quantidade, programação ou "Sem programação",
   data de produção, pesado em, origem pesada/do estoque/devolvida, com problema, troca de ingrediente, custo, situação
   na pesagem/agendado/enviado/recebido/devolvendo/descartado); `transferencias.liberar_em` (envio agendado sem rotina:
@@ -130,7 +144,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   MASSA (balde já batido com farinha/fermento/água/gelo, virou o próximo PI) = perda na MASSEIRA. O "Registrar perda"
   atual da masseira (que dá baixa no balde) sai; entra "Perda da massa" na batelada (proposta enviada ao dono).
   (4) Envio parcial: opção A aprovada (vem com todos, com − / +). Motivos da perda da massa APROVADOS. FALTA
-  só o OK final (dono vê com o chat). NADA implementado ainda. Resumo: docs/decisoes/2026-12-13_001_resumo-da-conversa-com-o-code.md
+  só o OK final (dono vê com o chat). [OK final dado depois; ver acima.] Resumo: docs/decisoes/2026-12-13_001_resumo-da-conversa-com-o-code.md
 
 ## ⏰ LEMBRETE ATIVO (dono, 08/12/2026) · LEMBRAR NO FIM DE CADA RESPOSTA, EM TODA CONVERSA DO PROJETO, ATÉ CONCLUIR
 1. **Roteiro de testes** (fazer JUNTO com o dono): roteiro passo a passo para testar COMPRAS (pedido → recebimento →

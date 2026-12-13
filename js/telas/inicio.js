@@ -4,6 +4,7 @@ import { STATUS_ESTOQUE } from '../calc.js';
 import { veValores, moeda, num, qtdDupla, numeroPedido, data, hojeISO, diasEntre, somarDias, pl, qu, acessoAmplo, pode, operaLocal, ehGestao } from '../util.js';
 import { linhasFinanceiro, AvisoFinalizar } from '../resumos.js';
 import { Icone } from '../icones.js';
+import { AlertasProducao } from '../misturas.js';
 
 // DESEMPENHO (v2.26.1): o resumo da previsão (e o código da tela de previsão) só é baixado para quem tem esse cartão
 let ResumoCarregado = null; let resumoPromessa = null;
@@ -130,6 +131,7 @@ function InicioOperacao() {
   return html`
     <${Cabecalho} titulo=${`${saudacao}, ${usuario.nome.split(' ')[0]}!`} sub=${`O que você precisa fazer agora? · atualizado às ${hora}`} />
     ${podeFazer('programacao') && pendFinal.length > 0 && html`<${AvisoFinalizar} progs=${pendFinal} />`}
+    <${AlertasProducao} engenharia=${podeFazer('programacao')} />
     ${agora.length > 0 && html`<section class="agora" aria-label="Para fazer agora">
       <h2 class="titulo-bloco">Para fazer agora</h2>
       <div class="agora-lista">${agora.map((a) => html`<button class="tarefa" onClick=${a.f}>

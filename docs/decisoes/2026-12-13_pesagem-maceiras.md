@@ -66,6 +66,15 @@
     masseira sem devolver [Ver]"; "Ver" abre a lista das sobras.
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
+- 13/12 (Code, durante a implementação; OK final do dono dado no Code) · Detalhes técnicos que surgiram nos testes:
+  - Cancelar um envio AGENDADO (a programação foi cancelada, ou a pesagem desistiu) virou função própria
+    `cancelar_envio_mistura` (pesagem ou engenharia; motivo obrigatório): os baldes voltam para "Na pesagem".
+  - Envio e devolução dos baldes usam uma transferência interna (`_transf_mistura`) que não exige que o engenheiro
+    "opere" o local Pesagem (antes o engenheiro não conseguia cancelar uma programação com envio agendado).
+  - Remarcar/antecipar registra no Diário das DUAS programações: a antiga ("Antecipou/Remarcou baldes") e a nova
+    ("Recebeu baldes antecipados/remarcados"), para a linha do tempo de cada uma ficar completa.
+  - Textos dos avisos com singular/plural certo ("1 balde", "Antecipado 1 balde").
+  - A faixa dos avisos rápidos (canto da tela) vazia tampava 8 px de toque no celular: corrigido para TODAS as telas.
 
 ---
 

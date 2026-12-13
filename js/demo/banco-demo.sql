@@ -10465,8 +10465,14 @@ begin
     jsonb_build_object('programacao_id', v_orig.id, 'ficha_id', v_orig.ficha_id, 'quantidade', v_q,
       'de', to_char(v_orig.data, 'DD/MM/YYYY'), 'para', to_char(v_dest.data, 'DD/MM/YYYY'), 'motivo', v_motivo,
       'detalhe', jsonb_build_object('destino_programacao_id', v_dest.id)));
-  perform public._avisar_engenharia('remarcacao', format('%s %s baldes de %s: de %s para %s. A programação de %s passou de %s para %s. Motivo: %s',
-    case when v_dest.data < v_orig.data then 'Antecipados' else 'Remarcados' end, public._fmt(v_q),
+  -- a programação de destino também registra que recebeu os baldes (linha do tempo dela)
+  perform public._diario(case when v_dest.data < v_orig.data then 'antecipou' else 'remarcou' end,
+    jsonb_build_object('programacao_id', v_dest.id, 'ficha_id', v_dest.ficha_id, 'quantidade', v_q,
+      'de', to_char(v_orig.data, 'DD/MM/YYYY'), 'para', to_char(v_dest.data, 'DD/MM/YYYY'), 'motivo', v_motivo,
+      'detalhe', jsonb_build_object('origem_programacao_id', v_orig.id)));
+  perform public._avisar_engenharia('remarcacao', format('%s %s %s de %s: de %s para %s. A programação de %s passou de %s para %s. Motivo: %s',
+    case when v_dest.data < v_orig.data then 'Antecipado' else 'Remarcado' end || case when v_q = 1 then '' else 's' end,
+    public._fmt(v_q), case when v_q = 1 then 'balde' else 'baldes' end,
     (select nome from public.fichas_tecnicas where id = v_orig.ficha_id), to_char(v_orig.data, 'DD/MM'), to_char(v_dest.data, 'DD/MM'),
     to_char(v_orig.data, 'DD/MM'), public._fmt(v_orig.quantidade), public._fmt(greatest(v_orig.quantidade - v_q, 0)), v_motivo), v_orig.id);
   return v_q;
@@ -10577,8 +10583,8 @@ begin
       'operador_id', v_oper));
     v_resto := v_resto - v_x;
   end loop;
-  perform public._avisar_engenharia('descarte', format('Descartados %s baldes de %s na pesagem. Motivo: %s',
-    public._fmt(v_q), (select nome from public.fichas_tecnicas where id = v_ficha), v_txt), v_prog);
+  perform public._avisar_engenharia('descarte', format('%s %s %s de %s na pesagem. Motivo: %s',
+    case when v_q = 1 then 'Descartado' else 'Descartados' end, public._fmt(v_q), case when v_q = 1 then 'balde' else 'baldes' end, (select nome from public.fichas_tecnicas where id = v_ficha), v_txt), v_prog);
   return v_q;
 end $$;
 

@@ -67,6 +67,10 @@ const P = {
   'frota-tipos': 'M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13',
   'produtos-comerciais': 'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10',
   'pedidos-erp': 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4',
+  lixeira: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6',
+  devolver: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  balde: 'M5 7h14l-1.5 13h-11zM4 7h16M8 7a4 4 0 0 1 8 0',
+  calendario: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
   anexo: 'M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5',
 };
 
