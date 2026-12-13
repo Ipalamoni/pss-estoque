@@ -11256,6 +11256,13 @@ begin
   select coalesce(sum(quantidade), 0) into v_disp from public.misturas_lotes
    where situacao = 'pesagem' and programacao_id is null and data_producao is null and not com_problema and ficha_id = v_prog.ficha_id;
   v_falta := greatest(v_prog.quantidade - public._pesado_prog(v_prog.id), 0);
+  -- segurança alimentar (revisão dos prints): balde que voltou COM PROBLEMA nunca é reaproveitado
+  if p ? 'lotes' and exists (select 1 from public.misturas_lotes where id in (select (jsonb_array_elements_text(p->'lotes'))::bigint) and com_problema) then
+    raise exception 'Balde devolvido com problema não pode ser usado: descarte.';
+  end if;
+  if v_disp <= 0.00005 and exists (select 1 from public.misturas_lotes where situacao = 'pesagem' and programacao_id is null and com_problema and ficha_id = v_prog.ficha_id) then
+    raise exception 'Os baldes desta massa voltaram com problema e não podem ser usados: descarte.';
+  end if;
   if v_q > v_disp + 0.00005 then raise exception 'Só há % baldes desta massa sem programação.', public._fmt(v_disp); end if;
   if v_q > v_falta + 0.00005 then raise exception 'Esta programação só precisa de mais % baldes.', public._fmt(v_falta); end if;
   v_resto := v_q;
@@ -11963,6 +11970,10 @@ insert into public.versao_banco (versao, descricao)
 values ('2.43.0', 'Pesagem e masseiras: lotes de mistura, envio agendado, usar/remarcar/devolver/descartar, perda da massa e Diário da produção')
 on conflict (versao) do nothing;
 
+-- grafia "Masseira" também na função (cargo) dos usuários e nas células (complemento do X1 da v2.42; só textos de tela)
+update public.perfis set funcao = replace(replace(funcao, 'Maceira', 'Masseira'), 'maceira', 'masseira') where funcao ilike '%maceira%';
+update public.celulas set nome = replace(replace(nome, 'Maceira', 'Masseira'), 'maceira', 'masseira') where nome ilike '%maceira%';
+
 -- ---------------------------------------------------------------------
 -- CONFERÊNCIA (todas as linhas devem dizer OK)
 -- ---------------------------------------------------------------------
@@ -11989,6 +12000,10 @@ select 'Funções novas protegidas (login + papel)',
                    where n.nspname = 'public' and p.proname in ('enviar_mistura','usar_mistura','remarcar_mistura','devolver_mistura',
                      'descartar_mistura','perder_massa','sobras_masseira','alertas_producao','ciente_avisos_engenharia')
                      and p.prosecdef and not has_function_privilege('anon', p.oid, 'execute')) = 9 then 'OK' else 'ATENÇÃO' end
+union all
+select 'Balde devolvido com problema nunca é reaproveitado',
+       case when pg_get_functiondef('public.usar_mistura(jsonb)'::regprocedure) like '%not com_problema%'
+             and pg_get_functiondef('public.usar_mistura(jsonb)'::regprocedure) like '%com problema não pode ser usado%' then 'OK' else 'ATENÇÃO' end
 union all
 select 'Funções internas fechadas para usuários',
        case when not has_function_privilege('authenticated', 'public._diario(text,jsonb)', 'execute')

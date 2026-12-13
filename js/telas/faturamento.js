@@ -403,7 +403,7 @@ function ListaOrdem({ lista, mover, aoClicar }) {
     ${lista.map((p, i) => {
       const meu = s && i === s.de;
       const estilo = meu ? { transform: `translateY(${s.dy}px)` } : s ? { transform: `translateY(${deslocar(i)}px)` } : null;
-      return html`<div key=${p.chave} role="listitem" class=${'fat-card sit-' + p.situacao + (meu ? ' pego' : '')} style=${estilo}
+      return html`<div key=${p.chave} role="listitem" class=${'fat-card sit-' + p.situacao + (meu ? ' pego' : '') + (mover ? '' : ' so-ver')} style=${estilo}
         onPointerDown=${(e) => comecar(e, i, false)} onPointerMove=${mexer} onPointerUp=${(e) => soltar(e)} onPointerCancel=${(e) => soltar(e, true)}
         onContextMenu=${(e) => { if (st.current) e.preventDefault(); }}
         onClick=${(e) => { if (Date.now() - ultimoArraste.current < 300 || e.target.closest('button')) return; aoClicar(p); }}>

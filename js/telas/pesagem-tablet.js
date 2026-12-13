@@ -97,12 +97,6 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
     <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />
 
     ${aba === 'apesar' && html`
-      ${atrasados.length > 0 && html`<${FaixaGrupo} cor="vermelho" icone="aviso" titulo="Atrasados: dia que já passou" />
-        <p class="nota">Só para saber. Para recuperar, a engenharia aumenta a programação de hoje.</p>
-        <div class="cm-lista">${agrupar(atrasados).map((g) => html`<${CardMistura} key=${g[0].id} cor="vermelho" titulo=${nomeBase(g[0].ficha_id)}>
-          <small class="cm-sub">Era para ${diaTexto(g[0].data)}</small>
-          <${Numeros} itens=${[['Programado', nq(somar(g))], ['Pesado', nq(g.reduce((s, x) => s + pesado(x), 0))], ['Falta pesar', nq(g.reduce((s, x) => s + falta(x), 0)), true]]} />
-        </${CardMistura}>`)}</div>`}
       ${!gruposPesar.length && !atrasados.length && html`<p class="vazio-grande"><${Icone} nome="finalizar" tam=${28} /> Nada para pesar. Tudo que foi programado já foi pesado.</p>`}
       ${gruposPesar.map(([data, gs]) => { const fx2 = faixaDaData(data); return html`<section key=${data}>
         <${FaixaGrupo} cor=${fx2.cor} titulo=${fx2.titulo} />
@@ -122,9 +116,16 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
               <button type="button" class=${'btn btn-acao ' + (disp > 0.0001 ? 'btn-contorno' : 'btn-azul')} onClick=${pesar}><${Icone} nome="saidas" tam=${20} /> Pesar</button>`}>
             ${macs.length > 0 && html`<small class="cm-sub">${macs.join(' · ')}${f?.nome_base && f.nome !== f.nome_base ? ` · massa ${f.nome}` : ''}</small>`}
             <${Numeros} itens=${[['Programado', nq(somar(g))], [est > 0.0001 ? 'Pesado (do estoque)' : 'Pesado', est > 0.0001 ? `${nq(pes2)} (${nq(est)})` : nq(pes2)], ['Falta pesar', nq(tot), true]]} />
-            ${disp > 0.0001 && html`<p class="cm-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Você já tem <b>${baldes(disp)}</b> desta massa parados aqui. Use antes de pesar.</p>`}
+            ${disp > 0.0001 && html`<p class="cm-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Você já tem <b>${baldes(disp)}</b> desta massa ${Number(disp) === 1 ? 'parado' : 'parados'} aqui. Use antes de pesar.</p>`}
           </${CardMistura}>`;
-        })}</div></section>`; })}`}
+        })}</div></section>`; })}
+      ${atrasados.length > 0 && html`<${FaixaGrupo} cor="cinza" icone="relogio" titulo="Atrasados: dia que já passou" />
+        <p class="nota">Só para saber. Para recuperar, a engenharia aumenta a programação de hoje.</p>
+        <div class="cm-lista cm-secundario">${agrupar(atrasados).map((g) => html`<${CardMistura} key=${g[0].id} cor="cinza" titulo=${nomeBase(g[0].ficha_id)}>
+          <small class="cm-sub">Era para ${diaTexto(g[0].data)}</small>
+          <${Numeros} itens=${[['Programado', nq(somar(g))], ['Pesado', nq(g.reduce((s, x) => s + pesado(x), 0))], ['Não pesado', nq(g.reduce((s, x) => s + falta(x), 0))]]} />
+        </${CardMistura}>`)}</div>`}
+`}
 
     ${aba === 'na' && html`
       ${(devolucoes.length > 0 || divergencias.length > 0) && html`<${FaixaGrupo} cor="azul" icone="devolver" titulo="Devoluções das masseiras para receber" />
@@ -137,7 +138,7 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
           const quem = dados.mapa.operador.get(t.operador_id)?.nome;
           return html`<${CardMistura} key=${t.id} cor="azul" titulo=${nome}
             etiquetas=${ls.some((l) => l.com_problema) && html`<${Marca} cor="vermelho" icone="aviso">massa com problema</${Marca}>`}
-            acoes=${pesa && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('receber', { t, itens: its, nome, motivo })}><${Icone} nome="finalizar" tam=${20} /> Receber</button>`}>
+            acoes=${pesa && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('receber', { t, itens: its, nome, motivo, problema: ls.some((l) => l.com_problema) })}><${Icone} nome="finalizar" tam=${20} /> Receber</button>`}>
             <${Numeros} itens=${[['Devolvido', baldes(somar(its)), true]]} />
             <small class="cm-sub">Devolvido ${t.enviado_em ? `${haQuanto(t.enviado_em)} às ${hora(t.enviado_em)}` : ''}${quem ? ` por ${quem}` : ''}${motivo ? ` · motivo: ${motivo}` : ''}</small>
           </${CardMistura}>`;
@@ -206,14 +207,14 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
     ${pop?.tipo === 'enviar' && html`<${ModalEnviar} lotes=${pop.lotes} nome=${pop.nome} data=${pop.data} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
     ${pop?.tipo === 'remarcar' && html`<${ModalRemarcar} lotes=${pop.lotes} nome=${pop.nome} dataAtual=${pop.dataAtual} destinos=${pop.destinos} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
     ${pop?.tipo === 'cancelarEnvio' && html`<${ModalCancelarEnvio} ...${pop} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
-    ${pop?.tipo === 'receber' && html`<${ModalReceberDevolucao} t=${pop.t} itens=${pop.itens} nome=${pop.nome} motivo=${pop.motivo} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
+    ${pop?.tipo === 'receber' && html`<${ModalReceberDevolucao} t=${pop.t} itens=${pop.itens} nome=${pop.nome} motivo=${pop.motivo} problema=${pop.problema} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
     ${pop?.tipo === 'descartar' && html`<${ModalDescartar} lotes=${pop.lotes} nome=${pop.nome} padrao=${pop.padrao} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
   </div>`;
 }
 
 // FEITO HOJE: cada pesagem do dia (da programação e avulsas) e onde os baldes estão agora
 const SITUACAO = { pesagem: 'Na pesagem', agendado: 'Agendado', enviado: 'Enviado', recebido: 'Recebido', devolvendo: 'Devolvido', divergencia: 'Diferença', descartado: 'Descartado' };
-const COR_SIT = { pesagem: 'azul', agendado: 'amarelo', enviado: 'verde', recebido: 'verde', devolvendo: 'azul', divergencia: 'vermelho', descartado: 'vermelho' };
+const COR_SIT = { pesagem: 'azul', agendado: 'amarelo', enviado: 'verde', recebido: 'verde', devolvendo: 'amarelo', divergencia: 'vermelho', descartado: 'vermelho' };
 function FeitoHoje({ prods, nomeBase }) {
   const { dados, api } = useApp();
   const [lotes, setLotes] = useState(null);

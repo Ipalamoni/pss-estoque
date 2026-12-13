@@ -1937,6 +1937,8 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
 .fat-card-num { text-align: right; font-variant-numeric: tabular-nums; }
 .fat-card-num small { color: var(--texto-2); }
 .fat-card-sit .etq { align-self: flex-start; }
+/* v2.42: só consulta (diretoria), sem alça e sem ▲▼: colunas sem os espaços dos botões */
+.fat-card.so-ver { grid-template-columns: 44px minmax(140px, 1.3fr) 110px minmax(180px, 2fr) 80px 110px; }
 @media (max-width: 900px) {
   .fat-card { grid-template-columns: auto 40px 1fr auto; grid-template-areas: 'alca pos ped num' 'alca pos sit sit' 'alca pos data data' 'alca pos ordem ordem'; row-gap: 6px; }
   .fat-alca { grid-area: alca; align-self: stretch; height: auto; min-height: 44px; }
@@ -1944,6 +1946,7 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
   .fat-card-data { grid-area: data; flex-direction: row; align-items: center; gap: 8px; }
   .fat-card-val { grid-area: num; } .fat-card-pac { display: none; }
   .fat-ordem { grid-area: ordem; justify-self: end; }
+  .fat-card.so-ver { grid-template-columns: 40px 1fr auto; grid-template-areas: 'pos ped num' 'pos sit sit' 'pos data data'; }
 }
 
 /* =====================================================================
@@ -1997,6 +2000,7 @@ html[data-tema="escuro"] { --grupo-fundo: #3a3f44; --grupo-hover: #4a5056; --gru
 .temp-visor small { font-size: 1.6rem; font-weight: 700; color: var(--texto-2); }
 .fin-temp { width: 92px; text-align: right; }
 
+/* ===================== VERSÃO 2.43 — PESAGEM E MASSEIRAS (decisão 001 do chat) =====================
    Paleta de destaque (um significado por cor): AMARELO = olhe aqui · AZUL = toque aqui · VERMELHO = cuidado ·
    VERDE = hoje / concluído · CINZA = secundário. Fontes: título de card 16px, informação 14px; botões ≥ 44px
    (pop-ups 52px; tablet da produção 56px). */
@@ -2064,6 +2068,12 @@ html[data-tema="escuro"] {
 .mm-verde { color: var(--verde); background: var(--verde-f); border-color: var(--verde); }
 .mm-vermelho { color: var(--vermelho); background: var(--vermelho-f); border-color: var(--vermelho); }
 .mm-cinza { color: var(--texto-2); background: var(--cinza-f); border-color: var(--borda); }
+/* v2.43 (revisão dos prints): balde devolvido com problema e atrasados em segundo plano */
+.cm-aviso-vermelho { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: var(--vermelho-f); color: var(--texto); border: 1px solid var(--vermelho); font-size: .95rem; font-weight: 600; }
+.cm-aviso-vermelho svg { color: var(--vermelho); flex: 0 0 auto; }
+.cm-secundario .cm { box-shadow: none; }
+.cm-secundario .cm-nums b, .cm-secundario .cm-titulo { color: var(--texto-2); }
 .vazio-grande { display: flex; align-items: center; gap: 10px; padding: 18px; border-radius: 12px; background: var(--verde-f); color: var(--verde); font-weight: 700; font-size: 1rem; }
 .pp-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: 10px 0 8px; }
 .pp-topo .btn { max-width: 100%; white-space: normal; text-align: left; }
@@ -2168,7 +2178,7 @@ html[data-tema="escuro"] {
 .avisos { pointer-events: none; }
 .avisos .aviso { pointer-events: auto; }
 .avisos > div:empty { display: none; }
-=======
+
 /* =====================================================================
    VERSÃO 2.42 — decisões da homologação (bonificação no pedido, aprovação de ajustes)
    ===================================================================== */
@@ -2178,4 +2188,3 @@ html[data-tema="escuro"] {
 .nota-fiscal { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; margin-bottom: 8px; }
 .nota-fiscal .campo { flex: 1 1 260px; max-width: 520px; margin-bottom: 0; }
 .nota-fiscal .check { min-height: 44px; align-items: center; }
-/* ===================== VERSÃO 2.43 — PESAGEM E MASSEIRAS (decisão 001 do chat) ==============

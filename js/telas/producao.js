@@ -31,7 +31,7 @@ const rotuloDia = (iso) => {
 
 // Situação de uma linha da programação
 function situacao(pg, feito) {
-  if (pg.situacao === 'cancelada') return { id: 'cancelada', rotulo: 'Cancelada', cor: 'cinza' };
+  if (pg.situacao === 'cancelada') return { id: 'cancelada', rotulo: /^Cancelada por remarcação/.test(pg.cancelado_motivo || '') ? 'Cancelada por remarcação' : 'Cancelada', cor: 'cinza' };
   const q = Number(pg.quantidade);
   if (pg.finalizada_em) return feito >= q - 0.0005 ? { id: 'finalizada', rotulo: feito > q + 0.0005 ? 'Finalizada (a mais)' : 'Finalizada', cor: 'verde' }
     : { id: 'finalizada', rotulo: `Finalizada (${num(feito, 3)} de ${num(q, 3)})`, cor: 'azul' };

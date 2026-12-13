@@ -15,7 +15,7 @@ const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sáb
 export const diaSem = (iso) => DIAS[new Date(iso + 'T12:00:00').getDay()];
 export const ddmm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '');
 export const nq = (q) => num(q, Number(q) % 1 ? 1 : 0);
-export const baldes = (q) => `${nq(q)} ${Math.abs(Number(q) - 1) < 0.00005 ? 'balde' : 'baldes'}`;
+export const baldes = (q) => `${nq(q)} ${Math.abs(Math.abs(Number(q)) - 1) < 0.00005 ? 'balde' : 'baldes'}`;
 export const hora = (ts) => (ts ? new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 const somar = (l, c = 'quantidade') => l.reduce((s, x) => s + Number(x[c] || 0), 0);
 
@@ -122,7 +122,7 @@ export function ModalUsar({ pg, nome, lotesSem, info, operador, aoFechar, aoDesc
   return html`<${Pop} titulo="Usar massa já pesada?" aoFechar=${aoFechar}
     botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} texto="Cancelar" />
       <button type="button" class="btn btn-pop btn-azul" disabled=${ocupado || !(q > 0)} onClick=${ok}><${Icone} nome="balde" tam=${20} /> Usar ${baldes(q)}</button>`}>
-    <p class="pop-texto">Há <b>${baldes(disp)}</b> de <b>${nome}</b> sem programação, pesados em ${datas.join(', ')}. Confira os baldes antes de confirmar.</p>
+    <p class="pop-texto">Há <b>${baldes(disp)}</b> de <b>${nome}</b> sem programação, ${Number(disp) === 1 ? 'pesado' : 'pesados'} em ${datas.join(', ')}. Confira os baldes antes de confirmar.</p>
     ${troca && html`<p class="pop-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Atenção: há balde pesado com troca de ingrediente.</p>`}
     <p class="pop-pergunta pp-amarelo">Quantos baldes estão bons para usar?</p>
     <${Passo} valor=${q} aoMudar=${setQ} max=${max} rotulo="Baldes para usar" />
@@ -131,10 +131,10 @@ export function ModalUsar({ pg, nome, lotesSem, info, operador, aoFechar, aoDesc
       <span><small>Do estoque</small><b>${nq(Number(info.doEstoque || 0) + q)}</b></span>
       <span><small>Falta pesar</small><b>${nq(Math.max(falta - q, 0))}</b></span>
     </div>
-    ${q < max - 0.00005 && resto > 0.00005 && html`<fieldset class="pop-motivos"><legend class="pop-pergunta pp-amarelo">E os outros ${baldes(resto)}?</legend>
+    ${q < max - 0.00005 && resto > 0.00005 && html`<fieldset class="pop-motivos"><legend class="pop-pergunta pp-amarelo">${Number(resto) === 1 ? 'E o outro balde?' : `E os outros ${baldes(resto)}?`}</legend>
       <div class="pm-grade">
-        <button type="button" class=${'pm-op' + (outros === 'bons' ? ' ativo' : '')} aria-pressed=${outros === 'bons'} onClick=${() => setOutros('bons')}>Estão bons, continuam sem programação</button>
-        <button type="button" class=${'pm-op pm-perigo' + (outros === 'descartar' ? ' ativo' : '')} aria-pressed=${outros === 'descartar'} onClick=${() => setOutros('descartar')}>Estão com problema, quero descartar</button>
+        <button type="button" class=${'pm-op' + (outros === 'bons' ? ' ativo' : '')} aria-pressed=${outros === 'bons'} onClick=${() => setOutros('bons')}>${Number(resto) === 1 ? 'Está bom, continua sem programação' : 'Estão bons, continuam sem programação'}</button>
+        <button type="button" class=${'pm-op pm-perigo' + (outros === 'descartar' ? ' ativo' : '')} aria-pressed=${outros === 'descartar'} onClick=${() => setOutros('descartar')}>${Number(resto) === 1 ? 'Está com problema, quero descartar' : 'Estão com problema, quero descartar'}</button>
       </div></fieldset>`}
   </${Pop}>`;
 }
@@ -226,7 +226,7 @@ export function ModalCancelarEnvio({ transferenciaId, qtd, nome, data, operador,
 }
 
 // ------------------------------ 7) RECEBER A DEVOLUÇÃO (na pesagem) ------------------------------
-export function ModalReceberDevolucao({ t, itens, nome, motivo, operador, aoFechar }) {
+export function ModalReceberDevolucao({ t, itens, nome, motivo, problema, operador, aoFechar }) {
   const { api, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
   const total = somar(itens);
@@ -240,7 +240,8 @@ export function ModalReceberDevolucao({ t, itens, nome, motivo, operador, aoFech
     let resto = q;
     const its = itens.map((i) => { const r = Math.min(Number(i.quantidade), resto); resto -= r; return { item_id: i.id, recebido: Math.round(r * 10000) / 10000 }; });
     const r = await executar(() => api.rpc('receber_transferencia', { p: { id: t.id, itens: its, observacao: obs.trim() || null, ...operadorDe(operador) } }),
-      menos ? `Recebido ${baldes(q)}. A diferença ficou pendente e a engenharia foi avisada.` : `Recebido: ${baldes(q)} de ${nome} voltaram para a pesagem (Sem programação).`);
+      menos ? `Recebido ${baldes(q)}. A diferença ficou pendente e a engenharia foi avisada.`
+        : problema ? `Recebido: ${baldes(q)} de ${nome} com problema. Agora descarte (botão Descartar no card).` : `Recebido: ${baldes(q)} de ${nome} voltaram para a pesagem (Sem programação).`);
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
   return html`<${Pop} titulo="Receber a devolução?" icone="devolver" corIcone="azul" aoFechar=${aoFechar}
@@ -251,7 +252,9 @@ export function ModalReceberDevolucao({ t, itens, nome, motivo, operador, aoFech
     <${Passo} valor=${q} aoMudar=${setQ} max=${total} min=${0} rotulo="Baldes que chegaram" />
     ${menos && html`<label class="campo"><span class="campo-rotulo pop-pergunta pp-vermelho">Chegou menos: o que aconteceu? (obrigatório)</span>
       <input class="entrada entrada-grande" maxlength="300" value=${obs} onInput=${(e) => { setObs(e.target.value); setErro(''); }} /></label>`}
-    <p class="nota">Os baldes voltam como "Sem programação" e podem ser usados na próxima programação desta massa.</p>
+    ${problema
+      ? html`<p class="cm-aviso-vermelho"><${Icone} nome="aviso" tam=${18} /> Volta marcado com problema: depois de receber, descarte.</p>`
+      : html`<p class="nota">Os baldes voltam como "Sem programação" e podem ser usados na próxima programação desta massa.</p>`}
     ${erro && html`<p class="erro-campo" role="alert"><${Icone} nome="aviso" tam=${16} /> ${erro}</p>`}
   </${Pop}>`;
 }
@@ -437,7 +440,7 @@ export function DiarioProgramacao({ programacaoId }) {
   return html`<ol class="diario">${l.map((e) => html`<li key=${e.id} class=${'dr-' + (COR_EVENTO[e.evento] || 'azul')}>
     <span class="dr-quando">${quando(e.data_hora)}</span>
     <span class="dr-o-que"><b>${e.detalhe?.origem_programacao_id ? (e.evento === 'antecipou' ? 'Recebeu baldes antecipados' : 'Recebeu baldes remarcados') : (EVENTO[e.evento] || e.evento)}</b>${e.quantidade !== null && e.quantidade !== undefined ? ` · ${baldes(e.quantidade)}` : ''}
-      ${e.valor_de || e.valor_para ? html` <small>(${e.valor_de || '–'} → ${e.valor_para || '–'})</small>` : ''}
+      ${e.valor_de && e.valor_para ? html` <small>(${e.valor_de} → ${e.valor_para})</small>` : e.valor_para ? html` <small>(para ${e.valor_para})</small>` : e.valor_de ? html` <small>(de ${e.valor_de})</small>` : ''}
       ${e.motivo_texto ? html`<small class="dr-motivo">Motivo: ${e.motivo_texto}</small>` : ''}</span>
     <span class="dr-quem">${quem(e)}</span>
   </li>`)}</ol>`;

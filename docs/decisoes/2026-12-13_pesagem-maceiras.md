@@ -78,6 +78,16 @@
   - PRINTS QUE FALTARAM (mostrar ao dono): sobra de HOJE na masseira (Recebido / Produzido / Sobrando + Devolver);
     resultado do ajuste A (programação antiga diminuindo ao antecipar/remarcar, e "Cancelada por remarcação");
     "Usar" parcial com a pergunta "E os outros N baldes?"; recebimento de devolução com diferença (divergência).
+- 13/12 (Code, execução das correções acima) · Feito e testado na branch (52 regras do banco OK):
+  - Banco v2.43: `usar_mistura` recusa balde com problema ("Balde devolvido com problema não pode ser usado:
+    descarte."), também quando o pedido vem sem dizer quais baldes; nova linha na CONFERÊNCIA.
+  - Pop-up "Receber a devolução" de balde com problema: faixa vermelha "Volta marcado com problema: depois de
+    receber, descarte."; depois de receber, aviso "Agora descarte" e o card mostra Descartar à vista.
+  - Atrasados em CINZA no fim da aba A pesar; "Devolvido" (Feito hoje) em amarelo.
+  - Textos no singular quando é 1 ("E o outro balde?", "-1 balde", "1 balde parado aqui"); linha do tempo com
+    "(para 13/12/2026)" em vez de "(– → …)"; situação "Cancelada por remarcação" na programação.
+  - "Pesado hoje · produção de ontem" era só dado da demonstração: o banco recusa pesar para dia que passou (testado).
+  - Prints que faltaram: tirados (sobra de hoje na masseira, ajuste A, Usar parcial, devolução com divergência).
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 - 13/12 (Code, durante a implementação; OK final do dono dado no Code) · Detalhes técnicos que surgiram nos testes:

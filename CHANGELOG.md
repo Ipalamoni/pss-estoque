@@ -19,8 +19,16 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
   por data (Hoje / Amanhã / Escolher data) e aba "Pesagem (baldes)"; tablet da masseira com a caixa "Sobra de ontem",
   Devolver e Perdi esta massa; paleta fixa (amarelo = olhe aqui, azul = toque aqui, vermelho = cuidado).
 - Correção geral: a área dos avisos rápidos vazia tampava uma faixa de toque no celular.
+- **Correções da revisão dos prints (13/12)**: balde devolvido "com problema" nunca aparece no "Usar" e o banco recusa
+  usá-lo (segurança alimentar); ao receber a devolução com problema, o pop-up diz "Volta marcado com problema: depois
+  de receber, descarte." e o card mostra Descartar à vista; atrasados em cinza e no fim da aba "A pesar" (só
+  informativo); etiqueta "Devolvido" em amarelo no "Feito hoje"; programação toda antecipada aparece como "Cancelada
+  por remarcação"; grafia "Masseira" também no cargo do usuário do tablet; singular/plural nos pop-ups
+  ("E o outro balde?") e na linha do tempo ("-1 balde", "para 14/12").
+- Montada em cima da v2.42 (homologação): a pesagem acima do programado (R15) continua pedindo o motivo, agora
+  contando o que já foi pesado pelos baldes.
 
-## 09/12/2026 · v2.42.0 (app + banco) · decisões da homologação (questionário do dono)
+## 09/12/2026 · v2.42.0 (app + banco) · decisões da homologação (questionário do dono) · PRONTA NA BRANCH, aguardando o OK do dono (não publicada; o banco de produção está na v2.41)
 - **Pedido de compra**: preço do item travado depois do recebimento (R1); data do pedido travada depois de emitido e
   motivo obrigatório ao mudar a previsão de entrega, com histórico no pedido (R2); data de pagamento já lançada pelo
   financeiro só muda pelo financeiro ou administrador (R3); data do pedido não pode ser depois de hoje e preço zero só
@@ -31,7 +39,8 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
   `inventario_limite_aprovacao`) espera o OK do comprador e só mexe no estoque depois do OK; aba "Aguardando seu OK",
   aviso no Início e no sininho do comprador (R5).
 - **Valores em R$** escondidos também do almoxarifado e do recebimento (antes só pesagem e padeiro) (R13).
-- **Diretoria só consulta**: não muda mais a ordem da simulação do faturamento (R9).
+- **Diretoria só consulta**: não muda mais a ordem da simulação do faturamento (R9). Na tela só de consulta, os
+  cartões dos pedidos ficam alinhados sem o espaço dos botões de mover (antes o nome do cliente aparecia cortado).
 - **Pesagem acima do programado**: aviso e motivo obrigatório, gravado na pesagem (R15).
 - **Requisição só de embalagem** por enquanto (parâmetro `requisicao_categorias`) (R20).
 - **Grafia "Masseira"** nos nomes (local, masseiras, usuário do tablet) e nas mensagens do banco (X1).

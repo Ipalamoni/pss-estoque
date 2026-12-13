@@ -23,7 +23,27 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - `ad12ad2` é o ponto de partida da varredura do próximo backup. GUARDADO pelo dono (07/12/2026) no OneDrive, pasta
   `ARTAS\Artas Industria\BKP`; conferido pelo código SHA-256 (A56D4540…62ECC4C): idêntico ao gerado e testado.
 
-## 🔶 09/12/2026 · v2.42.0 DECISÕES DA HOMOLOGAÇÃO (questionário do dono) · EM REVISÃO, NÃO PUBLICADO
+## ⏳ 13/12/2026 · DECISÕES 003 (v2.42) E 001 (v2.43) PRONTAS NA BRANCH: AGUARDANDO O OK DO DONO NOS PRINTS
+- Pedido do dono (13/12): executar a 003 (homologação de 09/12 = v2.42) e depois terminar a 001 (= v2.43) com as
+  correções da revisão dos prints, mostrando os prints das duas ANTES do backup e de aplicar em produção.
+- Produção conferida: o banco de produção está na **v2.41.0** (a homologação nunca foi aplicada).
+- FEITO na branch `claude/eloquent-brown-kzf55x` (NÃO publicado na `main`; banco de produção NÃO alterado):
+  - Branch da homologação (`5bd32c1`) juntada por baixo; a 001 renumerada para v2.43 (`banco/atualizar-banco-v2.43.sql`),
+    mantendo a regra R15 (motivo para pesar acima do programado) dentro do `registrar_producao` novo.
+  - `js/demo/banco-demo.sql` = demonstração da `main` + v2.42 + v2.43.
+  - Testes no banco de demonstração: homologação 53 × OK (R1, R2, R3, R5 com OK do comprador, R9, R10, R12, R15, R20,
+    X1 e ataques: sem login, conta sem perfil, padeiro, pesagem, diretoria, almoxarifado; tabela do inventário
+    protegida); pesagem/masseiras 52 × OK (inclui: balde com problema NUNCA é reaproveitado). CONFERÊNCIA das duas
+    atualizações: tudo OK.
+  - Correções da revisão dos prints (lista no CHANGELOG, v2.43). Prints novos: os que faltaram (sobra de hoje,
+    remarcação diminuindo a programação antiga e "Cancelada por remarcação", "Usar" parcial, devolução com diferença)
+    e os da homologação.
+  - Achado nos prints: Simulação do faturamento só de consulta (diretoria) cortava o nome do cliente; corrigido.
+  - Testado também: o banco recusa pesar para programação de dia que já passou (até para o administrador).
+- PRÓXIMOS PASSOS (só com o OK do dono): BACKUP COMPLETO → aplicar v2.42 e depois v2.43 em produção (Management API,
+  CONFERÊNCIA) → publicar o site na `main` → LISTA: 003 e 001 🟢.
+
+## 🔶 09/12/2026 · v2.42.0 DECISÕES DA HOMOLOGAÇÃO (questionário do dono) · juntada na branch de trabalho em 13/12 (ver acima)
 - Branch `claude/decisoes-homologacao-v2.42`. Publicar (merge na `main`) e aplicar o banco v2.42 SÓ com o OK do dono,
   depois do backup. Itens: R1, R2, R3, R5, R9, R10, R11, R12, R13, R15, R20 e X1 (detalhes no CHANGELOG).
 - Testado no banco de demonstração: 33 regras pelo banco (todas OK, 2ª aplicação também) e as telas pelo navegador
@@ -122,7 +142,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Não dá para ler daqui as configurações de login do Supabase nem a lista de funções (o token é só do banco); o
   prompt traz os valores que o sistema exige.
 
-## ⏳ 13/12/2026 · v2.42 PESAGEM/MASSEIRAS IMPLEMENTADA (branch de trabalho): AGUARDANDO OK DO DONO NOS PRINTS
+## ⏳ 13/12/2026 · PESAGEM/MASSEIRAS (decisão 001, renumerada para **v2.43** em 13/12; os nomes v2.42 abaixo são de antes)
 - O dono deu o OK final da decisão 001 e pediu: "me mostre os prints dos testes antes de aplicar em produção".
 - FEITO (na branch `claude/eloquent-brown-kzf55x`, NÃO publicado na `main`, banco de produção NÃO alterado):
   - Banco `banco/atualizar-banco-v2.42.sql` (+ fim do `js/demo/banco-demo.sql`): lotes de baldes, Diário da produção
