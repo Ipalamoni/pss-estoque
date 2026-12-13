@@ -308,6 +308,7 @@ declare v_prod bigint; v_mult numeric := (p->>'multiplicador')::numeric;
         v_oper bigint := nullif(p->>'operador_id', '')::bigint;   -- v2.28: operadora da balança (tablet compartilhado)
         v_base bigint;   -- v2.30: ficha da BASE (estrutura em cascata); no modelo antigo é a própria ficha
         v_data date; v_lote bigint;
+        v_feito numeric; v_acima text := public._texto(p,'motivo_acima');   -- v2.42 (R15), mantido na v2.43
 begin
   perform public._exigir('saida_receita');
   if coalesce(v_mult, 0) <= 0 then raise exception 'Informe quantas receitas foram pesadas.'; end if;
@@ -331,6 +332,17 @@ begin
     if v_ficha is null then v_ficha := v_prog.ficha_id; end if;
     if v_ficha <> v_prog.ficha_id then raise exception 'A receita não confere com a programação.'; end if;
     if not v_alt and v_prog.itens_alterados is not null then v_alt := true; v_itens := v_prog.itens_alterados; end if;
+    -- v2.42 (R15): pesar ACIMA do programado avisa e pede o motivo (fica registrado na pesagem).
+    -- v2.43: "já pesado" = baldes ligados à programação (pesados aqui ou usados do estoque), pelos lotes
+    v_feito := public._pesado_prog(v_progid);
+    if v_feito + v_mult > v_prog.quantidade + 0.0005 then
+      if coalesce(length(v_acima), 0) < 5 then
+        raise exception 'Acima do programado: programado %, já pesado %, agora %. Escreva o motivo para pesar a mais.',
+          public._fmt(v_prog.quantidade), public._fmt(v_feito), public._fmt(v_mult);
+      end if;
+      p := jsonb_set(p, '{observacao}', to_jsonb(concat_ws(' ', public._texto(p,'observacao'),
+        format('Acima do programado (%s de %s): %s', public._fmt(v_feito + v_mult), public._fmt(v_prog.quantidade), left(v_acima, 300)))));
+    end if;
     v_data := v_prog.data;
   else
     -- v2.43: pesagem avulsa: data de produção escolhida (padrão hoje; nunca um dia que passou)
@@ -1175,7 +1187,7 @@ begin
   select * into f from public.fichas_tecnicas where id = v_ficha;
   if not found then raise exception 'Receita não encontrada.'; end if;
   if (p->>'maceira_id') is null or not exists (select 1 from public.maceiras where id = (p->>'maceira_id')::bigint) then
-    raise exception 'Escolha a maceira.'; end if;
+    raise exception 'Escolha a masseira.'; end if;
   v_mis := public._mistura_da_ficha(v_ficha);
 
   -- "Receber e iniciar": recebe as bases desta receita que estão a caminho
@@ -1205,7 +1217,7 @@ begin
   for itj in select * from jsonb_array_elements(coalesce(p->'itens','[]'::jsonb)) loop
     select * into v_pr from public.produtos where id = (itj->>'produto_id')::bigint;
     if not found then raise exception 'Produto não encontrado.'; end if;
-    if v_pr.categoria <> 'materia_prima' then raise exception 'Na maceira só entra matéria-prima.'; end if;
+    if v_pr.categoria <> 'materia_prima' then raise exception 'Na masseira só entra matéria-prima.'; end if;
     v_q := coalesce((itj->>'quantidade')::numeric, 0) * public._fator(v_pr.id, coalesce(itj->>'unidade', v_pr.unidade_estoque));
     if v_q < 0 then raise exception 'Quantidade não pode ser negativa.'; end if;
     v_itens := v_itens || jsonb_build_array(jsonb_build_object('produto_id', v_pr.id, 'quantidade', v_q,
