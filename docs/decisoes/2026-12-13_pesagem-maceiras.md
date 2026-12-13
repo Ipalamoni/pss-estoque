@@ -88,6 +88,47 @@
     "(para 13/12/2026)" em vez de "(– → …)"; situação "Cancelada por remarcação" na programação.
   - "Pesado hoje · produção de ontem" era só dado da demonstração: o banco recusa pesar para dia que passou (testado).
   - Prints que faltaram: tirados (sobra de hoje na masseira, ajuste A, Usar parcial, devolução com divergência).
+- 13/12 (chat, 2ª revisão dos prints pelo dono, APROVADA) · AJUSTES ANTES DE PUBLICAR (publicar tudo junto, uma vez só):
+  1. ATRASADOS: viram uma ABA "Atrasados (n)" no fim da fila de abas, cinza, só informativa; a aba só aparece quando
+     houver atrasado. Saem da aba "A pesar".
+  2. USAR BASES: o pop-up NÃO força a operadora a explicar nada. Só 3 botões grandes:
+     "Usar as bases" (azul; aí escolhe quantas, como hoje) · "Pesar sem usar" (contorno; abre o Pesar normal) ·
+     "Voltar" (cinza). Sem pergunta de motivo, sem estado "não localizada". As bases não usadas continuam
+     "Sem programação" (ex.: ela não achou as 5 na hora, pesa as 10 e envia; depois acha as 5 e elas ficam para a
+     próxima programação). Tocar em "Pesar" no card NÃO abre pergunta extra: o aviso amarelo no card já basta.
+     Para a engenharia cobrar: todo card "Sem programação" mostra em destaque "parada há N dias" (1 dia = amarelo;
+     2 dias ou mais = vermelho), também visível para a engenharia na Programação › Pesagem (bases).
+  3. NOME: "balde" vira "BASE" em TODO o sistema (telas, pop-ups, botões, avisos, mensagens do banco, Diário):
+     1 base, 2 bases (é balde ou saco plástico).
+  4. ABA NOVA "TRANSFERÊNCIAS" na pesagem. "Na pesagem" mostra SÓ o que está com ela e disponível (estoque).
+     Em "Transferências", grupos com cor + símbolo: "→ Enviado: esperando a masseira receber" (azul) ·
+     "⏰ Agendado: separado aqui, a masseira busca na data" (azul, ícone relógio, com dia da semana e data) ·
+     "← Voltando para você: receber" (amarelo, com botão Receber) · "⚠ Diferença: engenharia confere" (vermelho).
+     Agendado sai da "Na pesagem" (não está mais disponível para ela usar); cancelar agendamento em "Mais ações".
+  5. STATUS NO PRÓPRIO CARD: em qualquer card da receita (A pesar, Na pesagem), à DIREITA, etiquetas grandes com ícone
+     dizendo o que já aconteceu com as bases daquela receita/dia: "→ Transferido N" (azul), "⏰ Agendado N · ter
+     15/12" (azul), "✓ Recebido N" (verde), "← Voltando N" (amarelo). Ela bate o olho e sabe que já pesou e já
+     enviou, sem ir a outra aba.
+  6. DATA DO AGENDAMENTO: o botão e os textos SEMPRE mostram dia da semana + data ("Enviar p/ terça 15/12"), nunca só
+     "amanhã". A data vem da programação; mudar em "Mais ações" › "Mudar o dia". Mostrar print com programação para
+     terça (segunda feriado).
+  7. LEITURA "BATER O OLHO" (público: operários em produção, sem tempo para ler; vale para pesagem, transferências,
+     masseira e pop-ups da produção):
+     - Linha 1 do card = NOME DA RECEITA: 20–22px, NEGRITO, cor de texto principal (preto no claro / branco no escuro),
+       bem maior que o resto. Nenhum outro texto do card compete com ele.
+     - Linha 2 = o que fazer / situação, com ícone e cor da paleta (ex.: "← RECEBER 10 bases"), negrito.
+     - O NÚMERO que importa (falta pesar, bases, sobrando) grande (24–28px) e em negrito; os outros números menores.
+     - Rótulos e detalhes (pesado em, quem, motivo, hora) pequenos e CINZA, numa linha só quando der.
+     - No máximo 3 informações à vista por card; o resto em "Mais ações" ou ao tocar.
+     - Ícone + cor fixa para direção: → indo (azul), ⏰ agendado (azul), ← voltando (amarelo), ✓ recebido (verde),
+       ⚠ problema (vermelho).
+  8. MASSEIRA (tablet): nome da masseira em cima (pequeno, cinza, maiúsculas); NOME DA RECEITA grande e em destaque
+     (regra 7); "começou 15:21 · Maria" maior (16px, cor principal); botão "Perdi esta massa" vira "Perda da massa",
+     PEQUENO, discreto (contorno vermelho fino), longe do "Finalizar batelada".
+  9. Pop-up "Acima do programado" (R15): paleta + motivos em botões (ver decisão 003).
+  PRINTS para o dono antes do backup/produção: abas (A pesar, Na pesagem, Transferências, Feito hoje, Atrasados),
+  cards com etiquetas de status à direita, pop-up Usar novo, agendamento para terça, masseira, tablet e celular, claro e
+  escuro.
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 - 13/12 (Code, durante a implementação; OK final do dono dado no Code) · Detalhes técnicos que surgiram nos testes:
