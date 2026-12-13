@@ -20,7 +20,7 @@ com o texto completo. O Code executa a partir daqui; o chat lê daqui o que já 
 
 | Nº | Data | Assunto | Situação | Arquivo |
 |---|---|---|---|---|
-| 001 | 13/12/2026 | Pesagem em abas, data de produção, envio agendado, reaproveitamento, devolução das masseiras, descarte, paleta de destaque e Diário da produção | 🔵 EM ANDAMENTO: proposta v2.42 discutida (4 pontos decididos); falta confirmar motivos da perda da massa e o OK final ([resumo](2026-12-13_001_resumo-da-conversa-com-o-code.md)) | [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-maceiras.md) |
+| 001 | 13/12/2026 | Pesagem em abas, data de produção, envio agendado, reaproveitamento, devolução das masseiras, descarte, paleta de destaque e Diário da produção | 🔵 EM ANDAMENTO: proposta v2.42 discutida (4 pontos decididos); motivos da perda da massa aprovados; falta só o OK final do dono ([resumo](2026-12-13_001_resumo-da-conversa-com-o-code.md)) | [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-maceiras.md) |
 | 002 | 13/12/2026 | Revisão visual geral de todas as telas (só proposta, sem alterar) | ⚪ AGUARDANDO: começar só depois de a 001 estar publicada | [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-maceiras.md) (Bloco 2) |
 
 ## A decidir no chat (ainda não são decisões)

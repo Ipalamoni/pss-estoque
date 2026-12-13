@@ -36,7 +36,8 @@
   O "Registrar perda" atual do tablet da masseira (que baixa o balde) sai: balde com problema volta por "Devolver".
 - 13/12 · Envio parcial: opção A aprovada (pop-up de Enviar vem com todos os baldes do card, com − / +; o que não
   foi enviado fica no card para outro Enviar).
-- 13/12 · Falta: dono confirmar os motivos da perda da massa e dar o OK final. Resumo da conversa:
+- 13/12 · Motivos da perda da massa APROVADOS: "Passou do ponto / fermentou demais" · "Temperatura errada" ·
+  "Máquina deu problema" · "Caiu ou contaminou" · "Outro motivo (escrever)". Falta só o OK final (dono vê com o chat). Resumo da conversa:
   [2026-12-13_001_resumo-da-conversa-com-o-code.md](2026-12-13_001_resumo-da-conversa-com-o-code.md).
 
 ---

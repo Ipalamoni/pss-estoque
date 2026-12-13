@@ -129,8 +129,8 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   da mesma receita na nova data. (3) DUAS perdas diferentes: BALDE (mistura não batida) = descarte só na PESAGEM;
   MASSA (balde já batido com farinha/fermento/água/gelo, virou o próximo PI) = perda na MASSEIRA. O "Registrar perda"
   atual da masseira (que dá baixa no balde) sai; entra "Perda da massa" na batelada (proposta enviada ao dono).
-  (4) Envio parcial: opção A aprovada (vem com todos, com − / +). FALTA: dono confirmar os motivos da perda
-  da massa e dar o OK final. NADA implementado ainda. Resumo: docs/decisoes/2026-12-13_001_resumo-da-conversa-com-o-code.md
+  (4) Envio parcial: opção A aprovada (vem com todos, com − / +). Motivos da perda da massa APROVADOS. FALTA
+  só o OK final (dono vê com o chat). NADA implementado ainda. Resumo: docs/decisoes/2026-12-13_001_resumo-da-conversa-com-o-code.md
 
 ## ⏰ LEMBRETE ATIVO (dono, 08/12/2026) · LEMBRAR NO FIM DE CADA RESPOSTA, EM TODA CONVERSA DO PROJETO, ATÉ CONCLUIR
 1. **Roteiro de testes** (fazer JUNTO com o dono): roteiro passo a passo para testar COMPRAS (pedido → recebimento →

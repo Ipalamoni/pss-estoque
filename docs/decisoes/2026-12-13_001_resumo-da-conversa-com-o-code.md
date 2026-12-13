@@ -5,8 +5,8 @@ Texto completo da decisão: [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-
 
 ## Situação
 - **Nada foi implementado no sistema ainda.** Só a documentação foi atualizada (ANDAMENTO, arquivo da decisão).
-- Proposta técnica entregue e discutida. **Falta 1 resposta do dono** (motivos da perda da massa, abaixo) e o
-  **OK final** para começar.
+- Proposta técnica entregue e discutida. Motivos da perda da massa **aprovados pelo dono (13/12)**.
+- **Falta só o OK final do dono**, que ele vai dar depois de conversar com o chat.
 
 ## O que o Code encontrou no sistema atual
 - **Transferência automática:** ao pesar, a caixinha "Enviar para as masseiras" vem marcada e a mistura vai sozinha
@@ -93,13 +93,13 @@ Texto completo da decisão: [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-
    operadora mandar menos (ex.: 6 de 10), o card fica com os 4 restantes esperando outro Enviar.
 
 ## O que falta antes de implementar
-- [ ] **Dono confirmar os motivos da perda da massa**, sugeridos pelo Code:
+- [x] **Motivos da perda da massa: APROVADOS pelo dono (13/12)**:
   - "Passou do ponto / fermentou demais"
   - "Temperatura errada"
   - "Máquina deu problema"
   - "Caiu ou contaminou"
-  - "Outro motivo (escrever)"
-- [ ] **OK final do dono para começar.**
+  - "Outro motivo (escrever)", com texto obrigatório
+- [ ] **OK final do dono para começar** (ele vai ver este resumo com o chat antes).
 
 ## O que o Code vai fazer depois do OK (nesta ordem)
 1. Banco v2.42 no banco de demonstração: lotes, Diário, envio agendado, funções novas e trocadas, alertas, ataque de
