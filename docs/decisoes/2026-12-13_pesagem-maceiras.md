@@ -64,6 +64,20 @@
   - Não trava a produção de hoje; a caixa só some quando todos os baldes forem devolvidos.
   - Engenheiro (Início e Programação): aviso COMPACTO vermelho na linha dos outros avisos: "N baldes de ontem na
     masseira sem devolver [Ver]"; "Ver" abre a lista das sobras.
+- 13/12 (chat, revisão dos 35 prints, aprovada pelo dono) · CORREÇÕES ANTES DE PRODUÇÃO:
+  - VERSÃO: esta decisão passa a ser **v2.43**, montada em cima da v2.42 da homologação (decisão 003, executar antes).
+  - SEGURANÇA ALIMENTAR: lote "com problema" (devolvido com "Massa com problema") NUNCA aparece no "Usar X" nem conta
+    como disponível para reaproveitar; o banco também recusa `usar_mistura` em lote com problema. No pop-up "Receber a
+    devolução" de balde com problema, trocar o texto "podem ser usados na próxima programação" por "Volta marcado com
+    problema: depois de receber, descarte." (e, após receber, o card mostra Descartar à vista).
+  - ATRASADOS (aba A pesar): CINZA (secundário) e no FIM da lista, depois das datas futuras; só informativo.
+  - Etiqueta "Devolvido" (Feito hoje) com cor própria, diferente de "Na pesagem" (sugestão: amarelo).
+  - Grafia "Masseira" em todos os cards/nomes (vem da decisão 003, item X1; inclui os dados da demonstração).
+  - Confirmar que o banco recusa pesar para programação de dia que já passou (no Feito hoje da demonstração aparece
+    "pesado hoje 16:51 · produção de ontem"): se for só dado fictício da demonstração, ajustar a semente.
+  - PRINTS QUE FALTARAM (mostrar ao dono): sobra de HOJE na masseira (Recebido / Produzido / Sobrando + Devolver);
+    resultado do ajuste A (programação antiga diminuindo ao antecipar/remarcar, e "Cancelada por remarcação");
+    "Usar" parcial com a pergunta "E os outros N baldes?"; recebimento de devolução com diferença (divergência).
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 - 13/12 (Code, durante a implementação; OK final do dono dado no Code) · Detalhes técnicos que surgiram nos testes:
