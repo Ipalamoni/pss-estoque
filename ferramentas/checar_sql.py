@@ -11,6 +11,8 @@ for arq in sys.argv[1:]:
         cmd = m.group(0)
         if re.search(r'on\s+conflict', s_sem_coment[max(0, m.start() - 40):m.start()], re.I):   # "... do update set" (ON CONFLICT)
             continue
+        if m.group(1).lower() == 'update' and re.search(r'\bfor\s+(no\s+key\s+)?$', s_sem_coment[max(0, m.start() - 20):m.start()], re.I):   # "select ... for update" (trava de linha)
+            continue
         if re.search(r'\bfor\s+each\s+row\b|\bon\s+public\.', cmd, re.I) and re.search(r'\btrigger\b|after\s+insert', s_sem_coment[max(0, m.start() - 80):m.start()], re.I):
             continue
         if not re.search(r'\bwhere\b', cmd, re.I):
