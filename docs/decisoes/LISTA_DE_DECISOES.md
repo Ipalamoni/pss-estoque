@@ -20,8 +20,9 @@ com o texto completo. O Code executa a partir daqui; o chat lê daqui o que já 
 
 | Nº | Data | Assunto | Situação | Arquivo |
 |---|---|---|---|---|
-| 001 | 13/12/2026 | Pesagem em abas, data de produção, envio agendado, reaproveitamento, devolução das masseiras, descarte, paleta de destaque e Diário da produção | 🔵 EM ANDAMENTO: proposta v2.42 discutida (4 pontos decididos); motivos da perda da massa aprovados; ajustes finais do chat registrados no arquivo (remarcar diminui a programação antiga; sobra na masseira sempre volta; horário de Brasília). Implementar quando o dono der o OK no Code ([resumo](2026-12-13_001_resumo-da-conversa-com-o-code.md)) | [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-maceiras.md) |
+| 001 | 13/12/2026 | Pesagem em abas, data de produção, envio agendado, reaproveitamento, devolução das masseiras, descarte, paleta de destaque e Diário da produção | 🔵 EM ANDAMENTO: proposta v2.42 discutida (4 pontos decididos); motivos da perda da massa aprovados; ajustes finais do chat registrados no arquivo (remarcar diminui a programação antiga; sobra na masseira sempre volta; horário de Brasília). Prints revisados pelo chat: correções anotadas no arquivo; passa a ser v2.43, DEPOIS da 003 ([resumo](2026-12-13_001_resumo-da-conversa-com-o-code.md)) | [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-maceiras.md) |
 | 002 | 13/12/2026 | Revisão visual geral de todas as telas (só proposta, sem alterar) | ⚪ AGUARDANDO: começar só depois de a 001 estar publicada | [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-maceiras.md) (Bloco 2) |
+| 003 | 13/12/2026 | Publicar as decisões da homologação de 09/12 (pedido, nota fiscal, inventário com OK do comprador, R$ escondido, diretoria só consulta, pesagem acima do programado, requisição só de embalagem, grafia Masseira) como v2.42 · EXECUTAR ANTES DE TERMINAR A 001 | 🟡 PENDENTE | [2026-12-13_homologacao-09-12.md](2026-12-13_homologacao-09-12.md) |
 
 ## A decidir no chat (ainda não são decisões)
 - Bug na visualização das masseiras: o dono vai mandar print ao chat. Vira a decisão 003 quando a correção for combinada.
