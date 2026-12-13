@@ -117,7 +117,7 @@ export function TelaPedidos() {
       ]}
       totais=${linhas.length > 1 && { rotulo: pl(linhas.length, 'pedido', 'pedidos'), valor: moeda(total) }} />
     ${pedidoAberto && html`<${PedidoDetalhe} pedido=${pedidoAberto} aoFechar=${() => setAberto(null)}
-      aoEditar=${() => { setEditando(pedidoAberto); setAberto(null); }} />`}
+      aoEditar=${() => { setEditando(pedidoAberto); setAberto(null); }} aoCopiar=${() => { setEditando({ copiaDe: pedidoAberto }); setAberto(null); }} />`}
     ${editando && html`<${FormPedido} pedido=${editando} aoFechar=${(id) => { setEditando(null); if (id) setAberto(id); }} />`}
     ${pendencias && html`<${PendenciasCiencia} aoFechar=${() => setPendencias(false)} aoAbrirPedido=${(id) => { setPendencias(false); setAberto(id); }} />`}`;
 }
@@ -147,8 +147,10 @@ export function PendenciasCiencia({ aoFechar, aoAbrirPedido }) {
 }
 
 // --------------------------- DETALHE --------------------------------
-export function PedidoDetalhe({ pedido, aoFechar, aoEditar }) {
-  const { dados, podeFazer, ir, recarregar, api } = useApp();
+export function PedidoDetalhe({ pedido, aoFechar, aoEditar, aoCopiar }) {
+  const { dados, podeFazer, ir, recarregar, api, papeis } = useApp();
+  // v2.42 (R3): depois que o financeiro lançou, só o financeiro (ou o administrador) muda a data de pagamento
+  const mudaPagamento = podeFazer('data_pagamento') && (!pedido.fin_lancado || (papeis || []).some((x) => x === 'financeiro' || x === 'admin'));
   const r = resumoPedido(pedido, dados);
   const [ocupado, executar] = useAcao();
   const [ciencia, setCiencia] = useState(null);
@@ -193,6 +195,7 @@ export function PedidoDetalhe({ pedido, aoFechar, aoEditar }) {
       <button class="btn btn-zap" title="Enviar o PDF do pedido (ex.: para o fornecedor)" onClick=${() => gerar('zap')}><${Icone} nome="whatsapp" tam=${18} /> WhatsApp</button>
       <span class="espaco"></span>
       ${r.pendente && podeFazer('pedido') && html`<button class="btn btn-perigo-sec" disabled=${ocupado} onClick=${cancelar}>Cancelar / encerrar</button>`}
+      ${podeFazer('pedido') && aoCopiar && html`<button class="btn btn-sec" title="Abre um pedido novo com o mesmo fornecedor e os mesmos itens" onClick=${aoCopiar}>Copiar pedido</button>`}
       ${r.pendente && podeFazer('pedido') && aoEditar && html`<button class="btn btn-sec" onClick=${aoEditar}>Editar</button>`}
       ${r.pendente && podeFazer('recebimento') && html`<button class="btn btn-pri" onClick=${() => ir('receber', { pedido: pedido.id })}>Receber</button>`}`}>
     <div class="info-grade">
@@ -204,10 +207,11 @@ export function PedidoDetalhe({ pedido, aoFechar, aoEditar }) {
       <div><small>Recebido</small><b>${num(r.perc, 0)}%</b></div>
       <div><small>Pagamento</small><b>${pedido.condicao_pagamento || '–'}</b></div>
       <div><small>Previsão de pagamento</small><b>${data(pedido.previsao_pagamento)}</b>
-        ${podeFazer('data_pagamento') && pedido.status !== 'cancelado' && html`<button class="btn-link" onClick=${() => setAjustar(true)}>ajustar</button>`}</div>
+        ${mudaPagamento && pedido.status !== 'cancelado' && html`<button class="btn-link" onClick=${() => setAjustar(true)}>ajustar</button>`}</div>
       <div><small>Financeiro</small>${pedido.fin_lancado ? html`<${Etiqueta} cor="verde">lançado no contas a pagar</${Etiqueta}>` : html`<${Etiqueta} cor="laranja">pendente de lançar</${Etiqueta}>`}</div>
     </div>
     ${pedido.fin_obs && html`<p class="nota">Financeiro: ${pedido.fin_obs}</p>`}
+    ${pedido.entrega_obs && html`<p class="nota">Mudanças da previsão de entrega: ${pedido.entrega_obs}</p>`}
     ${ajustar && html`<${AjustarPagamento} pedido=${pedido} aoFechar=${() => setAjustar(false)} aoSalvo=${aoFechar} />`}
     <p class="autoria">Criado por <b>${nomeUsuario(comprador)}</b> em ${dataHora(pedido.criado_em)}${pedido.atualizado_em
       ? html` · última alteração por <b>${nomeUsuario(perfil(pedido.atualizado_por))}</b> em ${dataHora(pedido.atualizado_em)}` : ''}</p>
@@ -218,7 +222,7 @@ export function PedidoDetalhe({ pedido, aoFechar, aoEditar }) {
       { chave: 'p', titulo: 'Produto', valor: (i) => dados.mapa.produto.get(i.produto_id)?.descricao, classe: 'col-desc',
         render: (i) => html`<b>${dados.mapa.produto.get(i.produto_id)?.descricao}</b>` },
       { chave: 'quantidade', titulo: 'Pedido', num: true, render: (i) => qu(i.quantidade, i.unidade) },
-      { chave: 'preco_unitario', titulo: 'Preço unit.', num: true, render: (i) => moeda(i.preco_unitario) },
+      { chave: 'preco_unitario', titulo: 'Preço unit.', num: true, render: (i) => (i.bonificacao ? html`<${Etiqueta} cor="roxo">bonificação</${Etiqueta}>` : moeda(i.preco_unitario)) },
       { chave: 'valor_total', titulo: 'Total', num: true, render: (i) => moeda(i.valor_total) },
       { chave: 'qtd_recebida_base', titulo: 'Recebido', num: true, render: (i) => { const p = dados.mapa.produto.get(i.produto_id); return qu(i.qtd_recebida_base / fator(p, i.unidade), i.unidade); } },
       { chave: 'pend', titulo: 'Falta', num: true, valor: (i) => i.quantidade_base - i.qtd_recebida_base, render: (i) => { const p = dados.mapa.produto.get(i.produto_id); const f = fator(p, i.unidade);
@@ -228,8 +232,9 @@ export function PedidoDetalhe({ pedido, aoFechar, aoEditar }) {
     <h3>Recebimentos</h3>
     ${r.recebimentos.length === 0 ? html`<p class="nota">Nada recebido ainda.</p>`
       : html`<div class="lista-recebimentos">${r.recebimentos.map((rc) => html`<div class=${'recebimento' + (rc.divergencia ? (rc.ciente_por ? ' div-ok' : ' div-pend') : '')}>
-          <div class="rc-topo"><b>${dataHora(rc.data_hora)}</b><span>NF ${rc.nota_fiscal || '–'}</span></div>
+          <div class="rc-topo"><b>${dataHora(rc.data_hora)}</b><span>${rc.nota_fiscal ? `NF ${rc.nota_fiscal}` : 'SEM NOTA'}</span></div>
           <div>Recebido por <b>${nomeUsuario(perfil(rc.usuario_id))}</b></div>
+          ${rc.motivo_sem_nota && html`<div><b>Sem nota fiscal:</b> ${rc.motivo_sem_nota}</div>`}
           ${rc.divergencia && html`
             <div class="rc-div"><b>Recebido com divergência:</b><ul>${String(rc.divergencia_detalhe || '').split('\n').map((l) => html`<li>${l}</li>`)}</ul></div>
             <div><b>Ressalva:</b> ${rc.observacao || '–'}</div>
@@ -271,29 +276,39 @@ function ultimoPreco(dados, produtoId, unidade) {
 }
 const virgula = (v) => (v === null || v === undefined ? '' : String(Math.round(v * 10000) / 10000).replace('.', ','));
 
-function FormPedido({ pedido, aoFechar }) {
-  const { dados, recarregar, api } = useApp();
+function FormPedido({ pedido: pedidoRecebido, aoFechar }) {
+  const { dados, recarregar, api, papeis } = useApp();
   useHistorico(somarDias(hojeISO(), -365));   // último preço de itens comprados há mais tempo
-  const novo = !pedido.id;
   const hoje = hojeISO();
-  const itensAtuais = novo ? [] : (dados.mapa.itensPedido.get(pedido.id) || []);
+  // v2.42 (R11): COPIAR PEDIDO = pedido novo com o mesmo fornecedor, condição, observação e itens (datas de hoje)
+  const copia = pedidoRecebido.copiaDe || null;
+  const fornCopia = copia && dados.mapa.fornecedor.get(copia.fornecedor_id);
+  const pedido = copia ? { fornecedor_id: fornCopia?.ativo ? copia.fornecedor_id : null, condicao_pagamento: copia.condicao_pagamento, observacao: copia.observacao,
+    previsao_entrega: fornCopia?.ativo && fornCopia.prazo_entrega_dias ? somarDias(hoje, fornCopia.prazo_entrega_dias) : '' } : pedidoRecebido;
+  const novo = !pedido.id;
+  const itensAtuais = copia ? (dados.mapa.itensPedido.get(copia.id) || []).filter((i) => dados.mapa.produto.get(i.produto_id)?.ativo)
+    : novo ? [] : (dados.mapa.itensPedido.get(pedido.id) || []);
   // pedido NOVO tem rascunho automático (fechar o app ou a janela sem querer não perde o pedido)
-  const chaveRasc = novo && !pedido.fornecedor_id ? 'pedido-novo' : null;
+  const chaveRasc = novo && !copia && !pedido.fornecedor_id ? 'pedido-novo' : null;
   const [f, setF, limparF] = useRascunho(chaveRasc, () => ({ fornecedor_id: pedido.fornecedor_id || null, data_pedido: pedido.data_pedido || hoje,
     previsao_entrega: pedido.previsao_entrega || '', previsao_pagamento: pedido.previsao_pagamento || '', condicao_pagamento: pedido.condicao_pagamento || '', observacao: pedido.observacao || '' }),
     { aoRecuperar: (t) => avisar(`Pedido recuperado (rascunho de ${dataHora(new Date(t))}). Confira e salve.`, 'aviso') });
   const [prevManual, setPrevManual] = useState(!novo);
   const [historico, setHistorico] = useState(null);
-  const [linhas, setLinhas, limparL] = useRascunho(chaveRasc && 'pedido-novo-itens', () => (itensAtuais.length ? itensAtuais.map((i) => ({ k: i.id, id: i.id, produto_id: i.produto_id,
-    quantidade: virgula(i.quantidade), unidade: i.unidade, preco: virgula(i.preco_unitario), recebido: i.qtd_recebida_base > 0 }))
+  const [motivoEntrega, setMotivoEntrega] = useState('');
+  const [linhas, setLinhas, limparL] = useRascunho(chaveRasc && 'pedido-novo-itens', () => (itensAtuais.length ? itensAtuais.map((i) => ({ k: copia ? Math.random() : i.id, id: copia ? null : i.id, produto_id: i.produto_id,
+    quantidade: virgula(i.quantidade), unidade: i.unidade, preco: i.bonificacao ? '' : virgula(i.preco_unitario), bonificacao: !!i.bonificacao, recebido: !copia && i.qtd_recebida_base > 0 }))
     : [{ k: 1, produto_id: null, quantidade: '', unidade: null, preco: '' }]));
+  // v2.42: o que muda ao EDITAR um pedido já emitido
+  const mudouEntrega = !novo && (f.previsao_entrega || null) !== (pedido.previsao_entrega || null);              // R2: pede o motivo
+  const pagamentoTravado = !novo && pedido.fin_lancado && !(papeis || []).some((x) => x === 'financeiro' || x === 'admin');   // R3
   const descartar = () => { limparF(); limparL(); };
   // "Cancelar" com algo digitado: pergunta e, se confirmar, apaga o rascunho
   const cancelar = () => confirmarDescarte('O pedido ainda não foi salvo. Se cancelar, o que foi digitado será descartado.').then((ok) => { if (ok) { descartar(); aoFechar(null); } });
   const [ocupado, executar] = useAcao();
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const mudar = (k, ch) => setLinhas((l) => l.map((x) => (x.k === k ? { ...x, ...ch } : x)));
-  const total = linhas.reduce((s, l) => s + (n(l.quantidade) || 0) * (n(l.preco) || 0), 0);
+  const total = linhas.reduce((s, l) => s + (l.bonificacao ? 0 : (n(l.quantidade) || 0) * (n(l.preco) || 0)), 0);
   const fornecedor = dados.mapa.fornecedor.get(f.fornecedor_id);
 
   function escolherFornecedor(id, fo) {
@@ -314,9 +329,15 @@ function FormPedido({ pedido, aoFechar }) {
     avisar(`${novas.length === 1 ? '1 item sugerido adicionado' : `${novas.length} itens sugeridos adicionados`}. Confira as quantidades.`);
   }
   async function salvar() {
-    const itens = linhas.filter((l) => l.produto_id).map((l) => ({ id: l.id || null, produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: l.unidade, preco_unitario: n(l.preco) || 0 }));
+    const itens = linhas.filter((l) => l.produto_id).map((l) => ({ id: l.id || null, produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: l.unidade,
+      preco_unitario: l.bonificacao ? 0 : n(l.preco) || 0, bonificacao: !!l.bonificacao }));
     if (!f.previsao_pagamento) return avisar('Informe a previsão de pagamento: o financeiro usa para lançar no contas a pagar.', 'erro');
-    const id = await executar(() => api.rpc('salvar_pedido', { p: { ...f, id: pedido.id || null, previsao_entrega: f.previsao_entrega || null, itens } }),
+    if (f.data_pedido > hoje) return avisar('A data do pedido não pode ser depois de hoje. Use a previsão de entrega para datas futuras.', 'erro');
+    const semPreco = linhas.find((l) => l.produto_id && !l.bonificacao && !(n(l.preco) > 0));
+    if (semPreco) return avisar(`Informe o preço de ${dados.mapa.produto.get(semPreco.produto_id)?.descricao} ou marque como bonificação.`, 'erro');
+    if (mudouEntrega && motivoEntrega.trim().length < 3) return avisar('Informe o motivo da mudança da previsão de entrega.', 'erro');
+    const id = await executar(() => api.rpc('salvar_pedido', { p: { ...f, id: pedido.id || null, previsao_entrega: f.previsao_entrega || null, itens,
+      motivo_entrega: mudouEntrega ? motivoEntrega.trim() : undefined } }),
       novo ? 'Pedido criado.' : 'Pedido alterado.');
     if (id) { descartar(); await recarregar(); aoFechar(pedido.id || id); }
   }
@@ -324,19 +345,22 @@ function FormPedido({ pedido, aoFechar }) {
   // sugestão de pagamento: 1º número da condição (ex.: "28 dias", "28/35/42") contado da entrega (ou do pedido)
   const diasCond = (() => { const m = String(f.condicao_pagamento || '').match(/\d+/); return m ? Number(m[0]) : null; })();
   const sugestaoPgto = diasCond !== null && (f.previsao_entrega || f.data_pedido) ? somarDias(f.previsao_entrega || f.data_pedido, diasCond) : null;
-  return html`<${Modal} titulo=${novo ? 'Novo pedido de compra' : `Editar ${numeroPedido(pedido.id)}`} aoFechar=${() => aoFechar(null)} largo
+  return html`<${Modal} titulo=${copia ? `Novo pedido (cópia de ${numeroPedido(copia.id)})` : novo ? 'Novo pedido de compra' : `Editar ${numeroPedido(pedido.id)}`} aoFechar=${() => aoFechar(null)} largo
     rodape=${html`<button class="btn btn-sec" onClick=${cancelar}>Cancelar</button>
       <button class="btn btn-pri" disabled=${ocupado} onClick=${salvar}>${ocupado ? 'Salvando…' : 'Salvar pedido'}</button>`}>
+    ${copia && html`<p class="nota">Copiado de <b>${numeroPedido(copia.id)}</b>: confira as quantidades, os preços e as datas antes de salvar.${!fornCopia?.ativo ? ' O fornecedor do pedido original está inativo: escolha outro.' : ''}</p>`}
     <div class="grade">
       <${Campo} rotulo="Fornecedor" obrigatorio classe="larga">
         <${Escolher} itens=${dados.fornecedores.filter((x) => x.ativo)} valor=${f.fornecedor_id} aoMudar=${escolherFornecedor} rotuloDe=${(x) => x.nome} /></${Campo}>
-      <${Campo} rotulo="Data do pedido" obrigatorio><input class="entrada" type="date" value=${f.data_pedido} onChange=${set('data_pedido')} /></${Campo}>
+      <${Campo} rotulo="Data do pedido" obrigatorio ajuda=${novo ? '' : 'Não muda depois de emitido.'}><input class="entrada" type="date" value=${f.data_pedido} max=${hoje} disabled=${!novo} onChange=${set('data_pedido')} /></${Campo}>
       <${Campo} rotulo="Previsão de entrega" ajuda=${fornecedor?.prazo_entrega_dias ? `Prazo habitual: ${pl(fornecedor.prazo_entrega_dias, 'dia', 'dias')}` : ''}>
         <input class="entrada" type="date" value=${f.previsao_entrega} onChange=${(e) => { setPrevManual(true); set('previsao_entrega')(e); }} /></${Campo}>
+      ${mudouEntrega && html`<${Campo} rotulo="Motivo da mudança da entrega" obrigatorio ajuda=${`Era ${data(pedido.previsao_entrega)}. Fica registrado no pedido.`}>
+        <input class="entrada" value=${motivoEntrega} onInput=${(e) => setMotivoEntrega(e.target.value)} placeholder="ex.: fornecedor avisou atraso no caminhão" /></${Campo}>`}
       <${Campo} rotulo="Condição de pagamento"><input class="entrada" placeholder="ex.: 28 dias" value=${f.condicao_pagamento} onInput=${set('condicao_pagamento')} /></${Campo}>
-      <${Campo} rotulo="Previsão de pagamento" obrigatorio ajuda=${sugestaoPgto ? `Sugestão pela condição: ${data(sugestaoPgto)}` : 'Data em que o financeiro deve pagar.'}>
-        <div class="linha-campo"><input class="entrada" type="date" value=${f.previsao_pagamento} onChange=${set('previsao_pagamento')} />
-        ${sugestaoPgto && sugestaoPgto !== f.previsao_pagamento && html`<button type="button" class="btn btn-sec btn-peq" onClick=${() => setF((x) => ({ ...x, previsao_pagamento: sugestaoPgto }))}>Usar ${data(sugestaoPgto).slice(0, 5)}</button>`}</div></${Campo}>
+      <${Campo} rotulo="Previsão de pagamento" obrigatorio ajuda=${pagamentoTravado ? 'Já lançada pelo financeiro: só o financeiro muda.' : sugestaoPgto ? `Sugestão pela condição: ${data(sugestaoPgto)}` : 'Data em que o financeiro deve pagar.'}>
+        <div class="linha-campo"><input class="entrada" type="date" value=${f.previsao_pagamento} disabled=${pagamentoTravado} onChange=${set('previsao_pagamento')} />
+        ${!pagamentoTravado && sugestaoPgto && sugestaoPgto !== f.previsao_pagamento && html`<button type="button" class="btn btn-sec btn-peq" onClick=${() => setF((x) => ({ ...x, previsao_pagamento: sugestaoPgto }))}>Usar ${data(sugestaoPgto).slice(0, 5)}</button>`}</div></${Campo}>
       <${Campo} rotulo="Observação" classe="larga"><textarea class="entrada" rows="2" value=${f.observacao} onInput=${set('observacao')}></textarea></${Campo}>
     </div>
     <div class="titulo-com-acao"><h3>Itens</h3><button class="btn btn-sec" onClick=${adicionarSugestoes}>+ Sugestões de compra</button></div>
@@ -351,9 +375,11 @@ function FormPedido({ pedido, aoFechar }) {
           </div>
           <${QtdUnidade} produto=${p} valor=${l.quantidade} unidade=${l.unidade} desabilitado=${!p}
             aoMudar=${(v, u) => mudar(l.k, u !== l.unidade ? { quantidade: v, unidade: u, preco: virgula(ultimoPreco(dados, l.produto_id, u)) } : { quantidade: v })} />
-          <div class="li-preco"><small>Preço por ${l.unidade || 'unidade'}</small><${Numero} valor=${l.preco} aoMudar=${(v) => mudar(l.k, { preco: v })} placeholder="0,00" /></div>
-          <div class="li-total"><small>Total</small><b>${moeda((n(l.quantidade) || 0) * (n(l.preco) || 0))}</b></div>
-          ${!l.recebido ? html`<button class="btn-icone btn-remover" title="Remover" onClick=${() => setLinhas((x) => x.filter((y) => y.k !== l.k))}>✕</button>` : html`<span class="btn-icone" title="Item já recebido">🔒</span>`}
+          <div class="li-preco"><small>Preço por ${l.unidade || 'unidade'}</small>${l.bonificacao ? html`<b class="li-bonif">Bonificação</b>`
+            : html`<${Numero} valor=${l.preco} desabilitado=${l.recebido} aoMudar=${(v) => mudar(l.k, { preco: v })} placeholder="0,00" />`}
+            <label class="check li-bonif-check"><input type="checkbox" checked=${!!l.bonificacao} disabled=${l.recebido} onChange=${(e) => mudar(l.k, { bonificacao: e.target.checked })} /> Bonificação (sem preço)</label></div>
+          <div class="li-total"><small>Total</small><b>${l.bonificacao ? moeda(0) : moeda((n(l.quantidade) || 0) * (n(l.preco) || 0))}</b></div>
+          ${!l.recebido ? html`<button class="btn-icone btn-remover" title="Remover" onClick=${() => setLinhas((x) => x.filter((y) => y.k !== l.k))}>✕</button>` : html`<span class="btn-icone" title="Item já recebido: produto e preço travados">🔒</span>`}
         </div>`; })}
     </div>
     <div class="linha-total">
