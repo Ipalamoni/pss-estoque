@@ -34,6 +34,7 @@ const P = {
   voltar: 'M19 12H5M12 19l-7-7 7-7',
   setaDir: 'M5 12h14M12 5l7 7-7 7',
   check: 'M20 6 9 17l-5-5',
+  caixa: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   recolher: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
   expandir: 'M13 17l5-5-5-5M6 17l5-5-5-5',
   programacao: 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14l2 2 4-4',

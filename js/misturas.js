@@ -37,8 +37,16 @@ export const diaCurto = (iso) => `${diaSem(iso).slice(0, 3)} ${ddmm(iso)}`;
 // dias inteiros entre uma data/hora e hoje (horário de Brasília)
 export function diasDesde(ts) {
   if (!ts) return 0;
-  const d = new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const d = diaBr(ts);
   return Math.max(0, Math.round((new Date(hojeISO() + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5));
+}
+// dia (AAAA-MM-DD) de uma data/hora no horário de Brasília
+export const diaBr = (ts) => (ts ? new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) : '');
+// quando as bases foram pesadas (3ª revisão dos prints: a MESMA data no pop-up Usar e no card):
+// uma data só = "em 11/12"; datas diferentes = a mais antiga, "desde 11/12"
+export function pesadasQuando(lotes) {
+  const dias = [...new Set(lotes.map((l) => diaBr(l.pesado_em)).filter(Boolean))].sort();
+  return dias.length ? `${dias.length > 1 ? 'desde' : 'em'} ${ddmm(dias[0])}` : '';
 }
 // "há 2 dias" a partir de um horário (dia de Brasília; antes usava o dia em UTC e errava depois das 21h)
 export function haQuanto(ts) {
@@ -69,6 +77,7 @@ export const ST = {
   agendado: (q, iso) => ['azul', 'relogio', `Agendado ${nq(q)} · ${diaCurto(iso)}`],
   recebido: (q) => ['verde', 'check', `Recebido ${nq(q)}`],
   voltando: (q) => ['amarelo', 'devolver', `Voltando ${nq(q)}`],
+  aqui: (q) => ['cinza', 'caixa', `Aqui na pesagem ${nq(q)}`],
 };
 export function CardMistura({ cor = 'cinza', titulo, sobre, faz, etiquetas, status, children, acoes, destaque }) {
   const st = (status || []).filter(Boolean);
@@ -135,7 +144,6 @@ export function ModalUsar({ pg, nome, lotesSem, info, operador, aoFechar, aoPesa
   const max = Math.min(disp, falta);
   const [q, setQ] = useState(max);
   const [passo, setPasso] = useState('escolher');
-  const datas = [...new Set(lotesSem.map((l) => ddmm(String(l.pesado_em).slice(0, 10))))];
   const troca = lotesSem.some((l) => l.troca_ingrediente);
   async function ok() {
     const r = await executar(() => api.rpc('usar_mistura', { p: { programacao_id: pg.id, quantidade: q, ...operadorDe(operador) } }),
@@ -147,7 +155,7 @@ export function ModalUsar({ pg, nome, lotesSem, info, operador, aoFechar, aoPesa
   if (passo === 'escolher') {
     return html`<${Pop} titulo="Usar as bases que já estão aqui?" aoFechar=${aoFechar}
       botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} texto="Voltar" />`}>
-      <p class="pop-texto">Há <b>${bases(disp)}</b> de <b>${nome}</b> sem programação, ${concorda(disp, 'pesada', 'pesadas')} em ${datas.join(', ')}.</p>
+      <p class="pop-texto">Há <b>${bases(disp)}</b> de <b>${nome}</b> sem programação, ${concorda(disp, 'pesada', 'pesadas')} ${pesadasQuando(lotesSem)}.</p>
       ${troca && html`<p class="pop-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Atenção: há base pesada com troca de ingrediente.</p>`}
       <div class="pop-escolha">
         <button type="button" class="btn btn-pop btn-azul" onClick=${() => setPasso('quantas')}><${Icone} nome="balde" tam=${22} /> Usar as bases</button>

@@ -151,6 +151,12 @@
      à direita "Aqui na pesagem N" (cinza, ícone de caixa), junto de Transferido/Recebido/Agendado.
   Depois dos 4 acertos: BACKUP COMPLETO → aplicar v2.42 e v2.43 em produção com conferência → publicar → marcar 003 e
   001 como 🟢 IMPLEMENTADO. Mandar ao dono, no resumo final, os prints só destes 4 pontos e o zip do backup.
+- 14/12 (Code, execução da 3ª revisão) · os 4 acertos FEITOS: (1) no celular as abas da pesagem ficam numa grade de
+  3 por linha (nome em cima, número embaixo), todas à vista, sem rolar de lado; (2) o pop-up Usar e o card "Sem
+  programação" usam a MESMA data, a da pesagem no horário de Brasília ("pesadas em 11/12"; datas diferentes =
+  "pesadas desde" a mais antiga) — o pop-up lia a data em UTC; (3) masseira: "Perda da massa" abaixo do Finalizar,
+  afastado; no "Chegou base da pesagem" o nome da receita com maiúscula e negrito ("2 × **Pão de forma
+  tradicional**"); (4) A pesar: etiqueta cinza "Aqui na pesagem N" (ícone de caixa) junto das outras.
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 - 13/12 (Code, durante a implementação; OK final do dono dado no Code) · Detalhes técnicos que surgiram nos testes:

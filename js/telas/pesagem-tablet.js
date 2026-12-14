@@ -15,7 +15,7 @@ import { useFluxo, localTipo } from '../producao-util.js';
 import { AvisoPesagem } from './ordem-pesagem.js';
 import { ModalBaixa, ModalBaixaGrupo, useProducoes } from './producao.js';
 import { FaixaGrupo, CardMistura, Numeros, Selo, Marca, MaisAcoes, ModalUsar, ModalEnviar, ModalRemarcar, ModalCancelarEnvio, ModalReceberDevolucao,
-  ModalDescartar, faixaDaData, diaTexto, diaSem, diaCurto, paraQuando, haQuanto, diasDesde, ddmm, bases, concorda, nq, hora, ST } from '../misturas.js';
+  ModalDescartar, faixaDaData, diaTexto, diaSem, diaCurto, paraQuando, haQuanto, diasDesde, ddmm, diaBr, pesadasQuando, bases, concorda, umSo, nq, hora, ST } from '../misturas.js';
 
 export function TelaPesagemTablet() {
   const [pedindo, setPedindo] = useState(null);     // função que roda depois do nome + senha
@@ -67,11 +67,13 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const semProg = lotes.filter((l) => l.situacao === 'pesagem' && !l.programacao_id && !l.data_producao);
   const semProgBons = (fichaId) => semProg.filter((l) => l.ficha_id === fichaId && !l.com_problema);
   // etiquetas de situação (à direita do card) das programações "ids" de um dia
-  const statusDe = (ids, data) => {
+  // comAqui (aba A pesar; 3ª revisão): também "Aqui na pesagem N" = bases pesadas que ainda não foram enviadas
+  const statusDe = (ids, data, comAqui) => {
     const soma = (c) => ids.reduce((t, id) => t + Number(fx.get(id)?.[c] || 0), 0);
     const volt = somar(lotes.filter((l) => l.situacao === 'devolvendo' && ids.includes(l.devolvido_de_prog)));
+    const aqui = comAqui ? somar(lotes.filter((l) => l.situacao === 'pesagem' && ids.includes(l.programacao_id))) : 0;
     const tr = soma('a_caminho'), ag = soma('agendado'), rc = soma('recebido');
-    return [tr > 0.0001 && ST.transferido(tr), ag > 0.0001 && ST.agendado(ag, data), rc > 0.0001 && ST.recebido(rc), volt > 0.0001 && ST.voltando(volt)];
+    return [aqui > 0.0001 && ST.aqui(aqui), tr > 0.0001 && ST.transferido(tr), ag > 0.0001 && ST.agendado(ag, data), rc > 0.0001 && ST.recebido(rc), volt > 0.0001 && ST.voltando(volt)];
   };
 
   // ----- A PESAR -----
@@ -133,7 +135,7 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
           return html`<${CardMistura} key=${p.id} cor=${fx2.cor} titulo=${html`${data === h ? html`<span class="cm-pos">${i + 1}º</span>` : ''}${nomeBase(p.ficha_id)}`}
             faz=${disp > 0.0001 ? { cor: 'amarelo', icone: 'aviso', texto: `Use antes ${concorda(disp, 'a base parada', `as ${bases(disp)} paradas`)} aqui` } : null}
             etiquetas=${p.itens_alterados && html`<${Marca} cor="amarelo" icone="trocar">receita alterada</${Marca}>`}
-            status=${statusDe(g.map((x) => x.id), data)}
+            status=${statusDe(g.map((x) => x.id), data, true)}
             acoes=${pesa && html`${disp > 0.0001 && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('usar', { g, pg: alvo, lotesSem: bons, info: { programado: Number(alvo.quantidade), pesado: pesado(alvo), doEstoque: Number(fx.get(alvo.id)?.do_estoque || 0) } })}>
                 <${Icone} nome="balde" tam=${20} /> Usar ${nq(usarQ)}</button>`}
               <button type="button" class=${'btn btn-acao ' + (disp > 0.0001 ? 'btn-contorno' : 'btn-azul')} onClick=${pesar}><${Icone} nome="saidas" tam=${20} /> Pesar</button>`}>
@@ -164,7 +166,7 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
                   pesa && { rotulo: 'Descartar bases', icone: 'lixeira', perigo: true, aoTocar: () => abrir('descartar', { lotes: g, nome }) },
                 ]} />`}>
               <${Numeros} itens=${[['Aqui na pesagem', bases(qPes), true]]} />
-              ${maisVelho && html`<small class="cm-sub">Pesado em ${ddmm(diaLocal(maisVelho))} (${haQuanto(maisVelho)})</small>`}
+              ${maisVelho && html`<small class="cm-sub">${umSo(somar(g)) ? 'Pesada' : 'Pesadas'} ${pesadasQuando(g)} (${haQuanto(maisVelho)})</small>`}
             </${CardMistura}>`;
           })}</div></section>`;
       })}
@@ -183,7 +185,7 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
             acoes=${pesa && (prob ? html`<button type="button" class="btn btn-vermelho btn-acao" onClick=${() => abrir('descartar', { lotes: g, nome })}><${Icone} nome="lixeira" tam=${20} /> Descartar</button>`
               : html`<${MaisAcoes} titulo=${`${nome} · sem programação`} acoes=${[{ rotulo: 'Descartar bases', icone: 'lixeira', perigo: true, aoTocar: () => abrir('descartar', { lotes: g, nome }) }]} />`)}>
             <${Numeros} itens=${[['Aqui na pesagem', bases(somar(g)), true]]} />
-            <small class="cm-sub">Pesado em ${ddmm(diaLocal(g.map((l) => l.pesado_em).sort()[0]))}${dev.length ? ` · devolvido da masseira em ${ddmm(diaLocal(dev[0].devolvido_em || dev[0].pesado_em))}${dev[0].motivo_texto ? `: ${dev[0].motivo_texto}` : ''}` : ''}</small>
+            <small class="cm-sub">${umSo(somar(g)) ? 'Pesada' : 'Pesadas'} ${pesadasQuando(g)}${dev.length ? ` · ${concorda(somar(dev), 'devolvida', 'devolvidas')} da masseira em ${ddmm(diaBr(dev[0].devolvido_em || dev[0].pesado_em))}${dev[0].motivo_texto ? `: ${dev[0].motivo_texto}` : ''}` : ''}</small>
           </${CardMistura}>`;
         })}</div>`}
       ${!qNa && html`<p class="vazio-grande"><${Icone} nome="finalizar" tam=${28} /> Nenhuma base parada na pesagem.</p>`}`}

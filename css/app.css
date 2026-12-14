@@ -1259,6 +1259,9 @@ html[data-tema="escuro"] {
 .fr-texto { display: flex; align-items: flex-start; gap: 14px; flex: 1 1 320px; }
 .fr-texto b { font-size: 1.45rem; font-weight: 900; }
 .fr-texto ul { margin: 4px 0 0; padding-left: 1.1em; }
+.fr-texto li { font-size: 1.15rem; }
+.fr-texto .fr-qtd { font-weight: 700; }
+.fr-texto b.fr-receita { font-size: 1.2rem; font-weight: 800; color: var(--texto); }
 .fr-botao { min-height: 72px; padding: 0 28px; border: 0; border-radius: 16px; background: #157347; color: #fff; font: inherit; font-size: 1.45rem; font-weight: 900;
   display: inline-flex; align-items: center; gap: 10px; cursor: pointer; flex: 0 0 auto; }
 .fr-botao:focus-visible { outline: 4px solid #0f3d26; outline-offset: 3px; }
@@ -2170,8 +2173,13 @@ html[data-tema="escuro"] {
   .diario li { grid-template-columns: 1fr; }
   .passo-btn { width: 60px; height: 60px; }
   .pp-topo .btn { width: 100%; justify-content: center; }
-  .painel-pesagem .aba { padding: 10px 6px; font-size: .95rem; }
-  .painel-pesagem .aba .selo { margin-left: 4px; }
+  /* 3ª revisão dos prints: no celular TODAS as abas da pesagem à vista, sem rolar de lado (grade de 3 por linha) */
+  .painel-pesagem .abas-caixa.tem-mais::after { display: none; }
+  .painel-pesagem .abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; border-bottom: 0; }
+  .painel-pesagem .abas .aba { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 6px 2px; margin: 0;
+    font-size: .86rem; white-space: normal; text-align: center; line-height: 1.15; border: 1px solid var(--borda); border-radius: 10px; background: var(--cartao); }
+  .painel-pesagem .abas .aba.ativa { border: 2px solid var(--cor); background: var(--cor-clara); color: var(--cor-escura); }
+  .painel-pesagem .aba .selo { margin-left: 0; }
 }
 
 /* área dos avisos rápidos: vazia não pode tampar o toque (no celular ficava uma faixa de 8 px sobre as janelas) */
@@ -2214,6 +2222,7 @@ html[data-tema="escuro"] {
 .cs-verde { color: var(--verde); background: var(--verde-f); border-color: var(--verde); }
 .cs-amarelo { color: var(--amarelo); background: var(--amarelo-f); border-color: var(--amarelo-b); }
 .cs-vermelho { color: var(--vermelho); background: var(--vermelho-f); border-color: var(--vermelho); }
+.cs-cinza { color: var(--texto-2); background: var(--cinza-f); border-color: var(--cinza); }
 /* pop-up Usar: 3 botões grandes */
 .pop-escolha { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .pop-escolha .btn { width: 100%; min-height: 64px; justify-content: center; font-size: 1.15rem; }
@@ -2225,10 +2234,10 @@ html[data-tema="escuro"] {
   color: var(--texto-2); text-transform: uppercase; letter-spacing: .05em; }
 .ep-info > b.ep-receita { font-size: 1.45rem; font-weight: 900; line-height: 1.2; color: var(--texto); text-transform: none; }
 .ep-info span.ep-comecou { font-size: 1rem; font-weight: 600; color: var(--texto); }
-.ep-info .ep-perdi { align-self: center; margin-top: 16px; min-height: 44px; padding: 0 14px; border: 1px solid var(--vermelho); border-radius: 10px;
+.ep-botoes .ep-perdi { align-self: center; margin-top: 22px; min-height: 44px; padding: 0 14px; border: 1px solid var(--vermelho); border-radius: 10px;
   background: transparent; color: var(--vermelho); font: inherit; font-size: .9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.ep-info .ep-perdi:disabled { opacity: .5; cursor: not-allowed; }
-.ep-info .ep-perdi:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.ep-botoes .ep-perdi:disabled { opacity: .5; cursor: not-allowed; }
+.ep-botoes .ep-perdi:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 @media (max-width: 600px) {
   .cm-status { flex-direction: row; flex-wrap: wrap; }
   .cm-titulo { font-size: 1.25rem; }

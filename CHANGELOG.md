@@ -38,6 +38,10 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
   botão discreto **Perda da massa** longe do Finalizar.
 - **Pop-up "Acima do programado"** (decisão 003, R15): paleta amarela, números grandes e motivo por botões (Engenharia
   pediu · Adiantar a produção de amanhã · Repor perda · Outro motivo (escrever)); o motivo continua gravado.
+- **3ª revisão dos prints (14/12)**: abas da pesagem todas à vista no celular (grade de 3 por linha); a mesma data
+  de pesagem no pop-up Usar e no card "Sem programação" ("pesadas desde" a mais antiga quando são datas diferentes);
+  "Perda da massa" abaixo do Finalizar batelada; nome da receita com maiúscula e negrito no "Chegou base da pesagem";
+  etiqueta "Aqui na pesagem N" nos cards da aba A pesar.
 - Correção: na demonstração e no "há N dias", o dia era o de UTC (entre 21h e 24h já contava o dia seguinte); agora
   é sempre o dia de Brasília.
 

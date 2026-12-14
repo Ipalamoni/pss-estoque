@@ -76,7 +76,7 @@ export function TelaMaceiras() {
     ${avisos.length > 0 && html`<${FaixaAviso} avisos=${avisos} setor="masseira" podeConfirmar=${opera} esperando="Aguardando o padeiro confirmar no tablet." aoEntendi=${() => setCiente(true)} />`}
     ${chegando.length > 0 && html`<section class="faixa-receber" role="status">
       <div class="fr-texto"><${Icone} nome="caminhao" tam=${40} /><div><b>CHEGOU BASE DA PESAGEM</b>
-        <ul>${resumoChegando.map(([d, q]) => html`<li key=${d}><b>${num(q, 0)}</b> × ${d.replace(/^Base – /, '')}</li>`)}</ul></div></div>
+        <ul>${resumoChegando.map(([d, q]) => { const r = d.replace(/^Base – /, ''); return html`<li key=${d}><span class="fr-qtd">${num(q, 0)} ×</span> <b class="fr-receita">${r.charAt(0).toUpperCase() + r.slice(1)}</b></li>`; })}</ul></div></div>
       <button class="fr-botao" onClick=${exigir(() => setReceber(true))}><${Icone} nome="finalizar" tam=${30} /> RECEBER BASE</button>
     </section>`}
     ${emProd.length > 0 && html`<section class="em-producao" aria-labelledby="tit-em-producao">
@@ -88,9 +88,11 @@ export function TelaMaceiras() {
             <b class="ep-receita">${dados.mapa.ficha.get(b.ficha_id)?.nome}</b>
             <span class="ep-comecou">começou ${hora(b.iniciada_em)}${b.operador_id ? ` · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}` : ''}</span>
             <${SeloTempo} estado=${estadoTempo(min, prazoBatelada(dados, b.ficha_id, m))} min=${min} grande />
-            <button type="button" class="ep-perdi" disabled=${!opera} onClick=${exigir(() => setPerder(b))}><${Icone} nome="lixeira" tam=${16} /> Perda da massa</button></div>
+</div>
           <div class="ep-botoes">
             <button class="ep-botao" disabled=${!opera} onClick=${exigir(() => setFinalizar({ bs: [b] }))}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>
+            ${/* 3ª revisão dos prints: "Perda da massa" ABAIXO do Finalizar, pequeno e afastado */ ''}
+            <button type="button" class="ep-perdi" disabled=${!opera} onClick=${exigir(() => setPerder(b))}><${Icone} nome="lixeira" tam=${16} /> Perda da massa</button>
           </div>
         </div>`;
       })}</div>
