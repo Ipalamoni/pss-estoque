@@ -130,8 +130,18 @@
      "Pão de forma tradicional", em negrito.
   4. A PESAR: quando a receita tem bases pesadas que ainda estão na pesagem (não enviadas), mostrar também a etiqueta
      à direita "Aqui na pesagem N" (cinza, ícone de caixa), junto de Transferido/Recebido/Agendado.
-  Depois dos 4 acertos: BACKUP COMPLETO → aplicar v2.42 e v2.43 em produção com conferência → publicar → marcar 003 e
-  001 como 🟢 IMPLEMENTADO. Mandar ao dono, no resumo final, os prints só destes 4 pontos e o zip do backup.
+  5. (pedido do dono, substitui o item 4 acima e as etiquetas/botões de situação dos cards) SEM ETIQUETAS EM FORMA DE
+     BOTÃO à direita dos cards (Transferido, Recebido, Agendado, Voltando). A situação das bases vira NÚMEROS no mesmo
+     estilo de "Programado" e "Pesado" (rótulo pequeno cinza em cima, número em negrito embaixo), um do lado do outro:
+     - Linha 1: Falta pesar (grande) · Programado · Pesado
+     - Linha 2: Na pesagem · Transferidos pendentes · Recebidos pela operação
+       (+ "Agendados (seg 14/12)" e "Voltando" só quando forem maiores que zero)
+     - Significados: Na pesagem = pesadas e ainda aqui; Transferidos pendentes = enviadas e a masseira ainda não
+       recebeu; Recebidos pela operação = a masseira já recebeu. A conta tem que fechar com o Pesado
+       (ex.: Pesado 14 = Na pesagem 3 + Transferidos pendentes 2 + Recebidos pela operação 9).
+     - Vale para os cards da aba "A pesar" e da aba "Na pesagem". No celular, a linha 2 pode quebrar em mais linhas.
+  Depois dos 5 acertos: BACKUP COMPLETO → aplicar v2.42 e v2.43 em produção com conferência → publicar → marcar 003 e
+  001 como 🟢 IMPLEMENTADO. Mandar ao dono, no resumo final, os prints só destes 5 pontos e o zip do backup.
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 
