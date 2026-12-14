@@ -79,7 +79,9 @@ antigas, use-as. Recomende ligar a verificação em duas etapas nas duas.
    No fim aparecem tabelas de CONFERÊNCIA: todas as linhas devem dizer `OK`.
    (O arquivo é grande; se o editor travar ao colar, use "Upload" ou divida nos blocos marcados pelos comentários.)
 3. **Authentication › Sign In / Providers**: Email **ligado**; "Allow new users to sign up" **DESLIGADO**;
-   "Confirm email" pode ficar como está; "Allow anonymous sign-ins" **DESLIGADO**.
+   "Confirm email" pode ficar como está; "Allow anonymous sign-ins" **DESLIGADO**. Nas regras de senha (Email ou
+   "Attack Protection"): **Prevent use of leaked passwords** LIGADO, se o plano permitir, e senha mínima de 8+.
+   Recomendar ao dono ligar a verificação em duas etapas (2FA) na conta dele do Supabase (Account › Security).
 4. **Project Settings › API Keys** (ou "API"): anotar a **Project URL** (`https://XXXX.supabase.co`) e a chave
    **publishable** (`sb_publishable_…`). A chave **secret / service_role NUNCA** vai para o site nem para o chat.
 

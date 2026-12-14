@@ -59,6 +59,9 @@ Ela vai te pedir cada passo abaixo, um de cada vez. Este guia serve para você a
 1. Menu da esquerda › **Authentication** › **Sign In / Providers** (ou "Providers").
 2. **Allow new users to sign up**: **desligado**. **Allow anonymous sign-ins**: **desligado**.
    **Email**: ligado. Clique em **Save**.
+3. Ainda em **Authentication**, procure a parte de **senhas** (em "Sign In / Providers" › Email, ou em
+   "Attack Protection"): ligue **Prevent use of leaked passwords** (proteção contra senha vazada; pode exigir plano
+   pago: se não aparecer, siga em frente) e deixe o tamanho mínimo da senha em **8** ou mais. Clique em **Save**.
 
 **B5. Pegar o endereço e a chave pública** (a IA vai pedir)
 1. Menu da esquerda › engrenagem **Project Settings** › **API Keys** (ou **Data API**).
