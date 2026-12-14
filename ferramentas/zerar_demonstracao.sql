@@ -4,7 +4,8 @@
 -- "zerar a base de testes"). Sem dados nem nomes: o ponto de partida e os usuários protegidos ficam no próprio banco
 -- (schema demo_base, fora da API do site: demo_base.estoque/produtos/movimentos_base/inventarios_base/info).
 -- Apaga o operacional feito depois do ponto de partida (lançamentos de estoque, programações, pesagens, bateladas,
--- transferências, requisições, recebimentos, inventários e avisos da produção) e recoloca saldos e custos do ponto de
+-- transferências, requisições, recebimentos, inventários, avisos da produção e, desde a v2.43, as bases pesadas
+-- `misturas_lotes` e o Diário da produção `producao_diario`) e recoloca saldos e custos do ponto de
 -- partida (schema demo_base). NUNCA mexe em: cadastros, usuários, padeiros, pedidos de compra, frota, ERP, auditoria.
 -- PARA sem apagar nada se houver registro de usuário PROTEGIDO (demo_base.info › usuarios_protegidos). Cópia de tudo em backup_demo_<data>.
 -- =====================================================================
@@ -24,6 +25,7 @@ begin
             or pedido_id in (select id from public.pedidos where comprador_id = any(iv)))
        + (select count(*) from public.inventarios where id not in (select id from demo_base.inventarios_base) and usuario_id = any(iv))
        + (select count(*) from public.avisos_producao where criado_por = any(iv))
+       + (select count(*) from public.producao_diario where usuario_id = any(iv))
     into n;
   if n > 0 then raise exception 'PARE: % registro(s) de usuário protegido no que seria apagado. Nada foi apagado.', n; end if;
 
@@ -33,6 +35,8 @@ begin
   execute format('create table %I.movimentos as select * from public.movimentos where id not in (select id from demo_base.movimentos_base)', bk);
   execute format('create table %I.inventario_itens as select * from public.inventario_itens where inventario_id not in (select id from demo_base.inventarios_base)', bk);
   execute format('create table %I.inventarios as select * from public.inventarios where id not in (select id from demo_base.inventarios_base)', bk);
+  execute format('create table %I.producao_diario as select * from public.producao_diario', bk);
+  execute format('create table %I.misturas_lotes as select * from public.misturas_lotes', bk);
   execute format('create table %I.batelada_custos as select * from public.batelada_custos', bk);
   execute format('create table %I.correcoes_producao as select * from public.correcoes_producao', bk);
   execute format('create table %I.bateladas as select * from public.bateladas', bk);
@@ -55,7 +59,8 @@ begin
     'programacoes', (select count(*) from public.programacoes), 'producoes', (select count(*) from public.producoes),
     'bateladas', (select count(*) from public.bateladas), 'transferencias', (select count(*) from public.transferencias),
     'requisicoes', (select count(*) from public.requisicoes), 'recebimentos', (select count(*) from public.recebimentos),
-    'avisos_producao', (select count(*) from public.avisos_producao)));
+    'avisos_producao', (select count(*) from public.avisos_producao),
+    'bases', (select count(*) from public.misturas_lotes), 'diario', (select count(*) from public.producao_diario)));
 end $$;
 
 -- apagar (proteções desligadas só dentro desta transação)
@@ -63,6 +68,8 @@ set local session_replication_role = replica;
 delete from public.movimentos where id not in (select id from demo_base.movimentos_base);
 delete from public.inventario_itens where inventario_id not in (select id from demo_base.inventarios_base);
 delete from public.inventarios where id not in (select id from demo_base.inventarios_base);
+delete from public.producao_diario where true;     -- v2.43 (só inclusão: liberado aqui pela proteção desligada)
+delete from public.misturas_lotes where true;      -- v2.43 (bases pesadas; apontam para pesagens, programações e transferências)
 delete from public.batelada_custos where true;
 delete from public.correcoes_producao where true;
 delete from public.bateladas where true;
@@ -101,7 +108,8 @@ union all
 select 'Só ficaram os lançamentos do ponto de partida',
        case when (select count(*) from public.movimentos) = (select count(*) from demo_base.movimentos_base) then 'OK (' || (select count(*) from public.movimentos) || ')' else 'ATENÇÃO' end
 union all
-select 'Produção, transferências e recebimentos zerados',
+select 'Produção (inclusive bases e Diário), transferências e recebimentos zerados',
        case when (select count(*) from public.programacoes) + (select count(*) from public.producoes) + (select count(*) from public.bateladas)
                + (select count(*) from public.transferencias) + (select count(*) from public.requisicoes) + (select count(*) from public.recebimentos)
-               + (select count(*) from public.avisos_producao) = 0 then 'OK' else 'ATENÇÃO' end;
+               + (select count(*) from public.avisos_producao) + (select count(*) from public.misturas_lotes)
+               + (select count(*) from public.producao_diario) = 0 then 'OK' else 'ATENÇÃO' end;

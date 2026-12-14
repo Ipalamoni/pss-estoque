@@ -44,6 +44,9 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
   situação das bases em NÚMEROS nos cards de "A pesar" e "Na pesagem" (sem etiquetas): Na pesagem · Transferidos
   pendentes · Recebidos pela operação (+ Agendados e Voltando quando houver), contados pela situação atual de cada
   base, fechando sempre com o Pesado.
+- Ferramenta "zerar a base de testes" (`ferramentas/zerar_demonstracao.sql`): passa a copiar, conferir o usuário
+  protegido e apagar também as bases (`misturas_lotes`) e o Diário da produção (`producao_diario`); antes deixaria
+  bases soltas apontando para programações apagadas. Testada numa cópia com os dados reais (4 × OK).
 - Antes de aplicar: BACKUP COMPLETO v2.41.0 (estado de produção) e ensaio das duas atualizações numa cópia restaurada
   com os dados reais (tudo OK, nenhum lançamento de estoque alterado; as 9 pesagens existentes viraram bases).
 - Correção: na demonstração e no "há N dias", o dia era o de UTC (entre 21h e 24h já contava o dia seguinte); agora

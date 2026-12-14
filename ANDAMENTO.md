@@ -39,6 +39,10 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   BACKUP COMPLETO v2.41.0 → ensaio numa cópia restaurada com os dados reais (tudo OK) → banco de produção v2.42
   (CONFERÊNCIA 10 × OK) e v2.43 (10 × OK) → conferência extra (180 lançamentos iguais a antes, 9 pesagens viraram
   bases, tempo real ligado) → site publicado na `main` → LISTA: 003 e 001 🟢.
+- Conferido no site oficial (usuário de conferência, só leitura): versão 2.43.0, Programação, Pesagem (bases),
+  Produção Masseiras e Início sem erros. Aviso "294 bases de ontem na masseira sem devolver" = 4 programações de
+  TESTE (02/12 e 11/12) com bases recebidas e nunca batidas: dado de teste, não defeito; some com a limpeza.
+- "Zerar a base de testes" atualizado para as tabelas novas da v2.43 (testado numa cópia com os dados reais).
 - Histórico da preparação (13/12):
 - Pedido do dono (13/12): executar a 003 (homologação de 09/12 = v2.42) e depois terminar a 001 (= v2.43) com as
   correções da revisão dos prints, mostrando os prints das duas ANTES do backup e de aplicar em produção.
