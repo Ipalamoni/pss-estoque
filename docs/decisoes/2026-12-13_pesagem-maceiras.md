@@ -119,6 +119,19 @@
   PRINTS para o dono antes do backup/produção: abas (A pesar, Na pesagem, Transferências, Feito hoje, Atrasados),
   cards com etiquetas de status à direita, pop-up Usar novo, agendamento para terça, masseira, tablet e celular, claro e
   escuro.
+- 13/12 (chat, 3ª revisão dos prints; o dono aprovou estes 4 acertos e pediu para o Code seguir depois deles para backup e produção):
+  1. CELULAR: as abas da pesagem ficam cortadas (só aparecem A pesar, Na pesagem e metade de Transferências). No
+     celular, mostrar TODAS as abas sem rolar de lado (em 2 linhas, ou ícone + número com nome curto).
+  2. DATA DIVERGENTE: o pop-up "Usar as bases" diz "3 bases de Pão hot dog ... pesadas em 12/12", mas o card em
+     "Na pesagem › Sem programação" diz "Pesado em 11/12 · Parada há 2 dias". Usar a MESMA data (a da pesagem) nos
+     dois lugares; se as bases têm datas diferentes, mostrar a mais antiga ("pesadas desde 11/12").
+  3. MASSEIRA: "Perda da massa" vai para ABAIXO do "Finalizar batelada" (hoje está entre o aviso de atraso e o
+     Finalizar, perto demais). No aviso "Chegou base da pesagem", o nome da receita no padrão do resto:
+     "Pão de forma tradicional", em negrito.
+  4. A PESAR: quando a receita tem bases pesadas que ainda estão na pesagem (não enviadas), mostrar também a etiqueta
+     à direita "Aqui na pesagem N" (cinza, ícone de caixa), junto de Transferido/Recebido/Agendado.
+  Depois dos 4 acertos: BACKUP COMPLETO → aplicar v2.42 e v2.43 em produção com conferência → publicar → marcar 003 e
+  001 como 🟢 IMPLEMENTADO. Mandar ao dono, no resumo final, os prints só destes 4 pontos e o zip do backup.
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 
