@@ -7,7 +7,7 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
-## 13/12/2026 · v2.43.0 (app + banco) · PRONTA NA BRANCH DE TRABALHO, aguardando o OK do dono (não publicada)
+## 14/12/2026 · v2.43.0 (app + banco) · PUBLICADA (banco de produção aplicado com CONFERÊNCIA 10 × OK; site na `main`)
 - Decisão 001 do chat (pesagem e masseiras). **Banco v2.43**: cada pesagem vira um lote de baldes com data de produção;
   pesar NÃO envia mais sozinho; um botão "Enviar" (hoje = vai agora; data futura = os padeiros só veem a partir das
   00:00 de Brasília); cancelar envio agendado, remarcar e antecipar (a programação antiga diminui; em zero, "Cancelada
@@ -41,11 +41,15 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 - **3ª revisão dos prints (14/12)**: abas da pesagem todas à vista no celular (grade de 3 por linha); a mesma data
   de pesagem no pop-up Usar e no card "Sem programação" ("pesadas desde" a mais antiga quando são datas diferentes);
   "Perda da massa" abaixo do Finalizar batelada; nome da receita com maiúscula e negrito no "Chegou base da pesagem";
-  etiqueta "Aqui na pesagem N" nos cards da aba A pesar.
+  situação das bases em NÚMEROS nos cards de "A pesar" e "Na pesagem" (sem etiquetas): Na pesagem · Transferidos
+  pendentes · Recebidos pela operação (+ Agendados e Voltando quando houver), contados pela situação atual de cada
+  base, fechando sempre com o Pesado.
+- Antes de aplicar: BACKUP COMPLETO v2.41.0 (estado de produção) e ensaio das duas atualizações numa cópia restaurada
+  com os dados reais (tudo OK, nenhum lançamento de estoque alterado; as 9 pesagens existentes viraram bases).
 - Correção: na demonstração e no "há N dias", o dia era o de UTC (entre 21h e 24h já contava o dia seguinte); agora
   é sempre o dia de Brasília.
 
-## 09/12/2026 · v2.42.0 (app + banco) · decisões da homologação (questionário do dono) · PRONTA NA BRANCH, aguardando o OK do dono (não publicada; o banco de produção está na v2.41)
+## 09/12/2026 · v2.42.0 (app + banco) · decisões da homologação (questionário do dono) · PUBLICADA em 14/12 junto com a v2.43 (banco: CONFERÊNCIA 10 × OK)
 - **Pedido de compra**: preço do item travado depois do recebimento (R1); data do pedido travada depois de emitido e
   motivo obrigatório ao mudar a previsão de entrega, com histórico no pedido (R2); data de pagamento já lançada pelo
   financeiro só muda pelo financeiro ou administrador (R3); data do pedido não pode ser depois de hoje e preço zero só

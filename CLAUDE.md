@@ -253,7 +253,9 @@ valores em R$). Regra no banco: `pode(acao)` (lista de ações × papéis) + `_e
 - **Produção**: Produção Masseiras (tablet: chegou base, receber, iniciar com senha do padeiro, trocar farinha,
   finalizar com rendimento, semáforo de tempo, avisos de mudança) · Programação e pesagem (programar o dia por massa
   ou produto comercial, ordem/urgente, pesar, enviar base, finalizar o dia, quadro das masseiras) · Pesagem (tablet
-  da balança, só Hoje/Amanhã, ação com senha da operadora, base avulsa com motivo) · Finalizar bateladas (esquecidas
+  da balança, v2.43: abas A pesar / Na pesagem / Transferências / Feito hoje / Atrasados; cada pesagem vira BASES com
+  data de produção; botão Enviar (hoje = agora; data futura = agendado, a masseira vê a partir das 00:00 de Brasília);
+  Usar bases "Sem programação"; receber devoluções; descartar; ação com senha da operadora; base avulsa com motivo) · Finalizar bateladas (esquecidas
   ou correção) · Histórico da produção (quem fez o quê e quando) · Saídas da produção.
 - **Estoque**: Estoque por local · Transferências (separar, enviar, receber) · Requisições e consumo (PCP pede,
   almoxarifado envia) · Receber mercadoria (com pedido: conferência item a item, preço da nota; sem pedido: entra e
@@ -270,7 +272,7 @@ valores em R$). Regra no banco: `pode(acao)` (lista de ações × papéis) + `_e
 - **Administração**: Usuários e acessos (admin) · Configurações e locais (admin) · Auditoria (admin, diretoria).
 - Avisos transversais: sininho por responsável; aviso compacto "N recebimentos para dar ciência" nas telas do comprador.
 
-## Modelo de dados (48 tabelas no schema `public`, TODAS com RLS; 139 funções; escrita só por funções `security definer`)
+## Modelo de dados (50 tabelas no schema `public`, TODAS com RLS; 164 funções; escrita só por funções `security definer`)
 **Cadastros**: `produtos` (codigo, codigo_erp, descricao, categoria, grupo, classificacao, marca, unidade_estoque,
 unidade_compra, fator_compra, estoque_minimo, prazo_entrega_dias, fornecedor_padrao_id, saldo, custo_medio,
 controla_estoque, baixa_producao, baixa_requisicao, usado_na, local_padrao_id, unidade2, peso_embalagem_g, ficha_id,
@@ -294,7 +296,9 @@ nota_fiscal, divergencia, divergencia_detalhe, ciente_por/ciente_em/ciente_obs).
 prioridade, prioridade_pesagem, produto_comercial_id, finalizada_em/por/obs) · `producoes` (pesagem: ficha_id,
 multiplicador, programacao_id, operador_id, local_id) · `bateladas` (programacao, ficha, maceira, operador, situacao,
 itens, rendimento_padrao, quantidade_produzida, fora_da_ordem, temperatura_final) · `batelada_custos` · `correcoes_producao` ·
-`avisos_producao` (setor, tipo, texto, liberado_em, ciente_em/operador).
+`avisos_producao` (setor, tipo, texto, liberado_em, ciente_em/operador) · `misturas_lotes` (v2.43: as BASES pesadas;
+situação pesagem/agendado/enviado/recebido/devolvendo/divergencia/descartado, data_producao, programacao_id,
+do_estoque, com_problema, devolvido_de_prog) · `producao_diario` (v2.43: Diário da produção, só inclusão).
 **Faturamento e ERP**: `erp_pedidos_itens` (espelho dos pedidos de venda: pedido, cliente, produto, quantidade,
 valores, removido_em) · `erp_sincronizacoes` (cada envio) · `faturamento_ordens` (ordem da simulação, com histórico).
 **Frota**: `frota_veiculos` · `frota_lancamentos` (títulos importados) · `frota_servicos` (nota × veículo: etiquetas,
@@ -318,7 +322,7 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
   "divergente"; o comprador (ou admin) dá ciência (`dar_ciencia_divergencia`). Pré-cadastro no recebimento é revisado
   pelo comprador. Sugestão de compra e mínimo calculado pelo consumo médio (janela, nível de serviço, prazo).
 - **Produção em cascata**: ficha = PI; a BASE (pós) é pesada na balança (`registrar_producao` baixa do local Pesagem e
-  gera 1 base por receita, enviada à Produção Masseiras); a MASSA na masseira (`iniciar_batelada` baixa 1 base + farinha
+  gera 1 base por receita, que FICA na Pesagem até o botão Enviar; v2.43); a MASSA na masseira (`iniciar_batelada` baixa 1 base + farinha
   e fermento confirmados/trocados pelo padeiro, do local padrão de cada produto); ao finalizar baixam as embalagens.
   Temperatura (v2.41): PI com "Controlar temperatura" (faixa mín./máx. na ficha) pede a temperatura da massa ao
   finalizar a batelada (`bateladas.temperatura_final`); fora da faixa só registra, sem aviso nem trava.

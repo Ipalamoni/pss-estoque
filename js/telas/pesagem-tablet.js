@@ -15,7 +15,7 @@ import { useFluxo, localTipo } from '../producao-util.js';
 import { AvisoPesagem } from './ordem-pesagem.js';
 import { ModalBaixa, ModalBaixaGrupo, useProducoes } from './producao.js';
 import { FaixaGrupo, CardMistura, Numeros, Selo, Marca, MaisAcoes, ModalUsar, ModalEnviar, ModalRemarcar, ModalCancelarEnvio, ModalReceberDevolucao,
-  ModalDescartar, faixaDaData, diaTexto, diaSem, diaCurto, paraQuando, haQuanto, diasDesde, ddmm, diaBr, pesadasQuando, bases, concorda, umSo, nq, hora, ST } from '../misturas.js';
+  ModalDescartar, faixaDaData, diaTexto, diaSem, diaCurto, paraQuando, haQuanto, diasDesde, ddmm, diaBr, pesadasQuando, bases, concorda, umSo, nq, hora } from '../misturas.js';
 
 export function TelaPesagemTablet() {
   const [pedindo, setPedindo] = useState(null);     // função que roda depois do nome + senha
@@ -64,17 +64,27 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const ficha = (id) => dados.mapa.ficha.get(id);
   const nomeBase = (id) => ficha(id)?.nome_base || ficha(id)?.nome || 'Massa';
   const lotes = dados.lotes || [];
+  const pgDe = (l) => (l.programacao_id ? ativas.find((p) => p.id === l.programacao_id) : null);
   const semProg = lotes.filter((l) => l.situacao === 'pesagem' && !l.programacao_id && !l.data_producao);
   const semProgBons = (fichaId) => semProg.filter((l) => l.ficha_id === fichaId && !l.com_problema);
-  // etiquetas de situação (à direita do card) das programações "ids" de um dia
-  // comAqui (aba A pesar; 3ª revisão): também "Aqui na pesagem N" = bases pesadas que ainda não foram enviadas
-  const statusDe = (ids, data, comAqui) => {
-    const soma = (c) => ids.reduce((t, id) => t + Number(fx.get(id)?.[c] || 0), 0);
-    const volt = somar(lotes.filter((l) => l.situacao === 'devolvendo' && ids.includes(l.devolvido_de_prog)));
-    const aqui = comAqui ? somar(lotes.filter((l) => l.situacao === 'pesagem' && ids.includes(l.programacao_id))) : 0;
-    const tr = soma('a_caminho'), ag = soma('agendado'), rc = soma('recebido');
-    return [aqui > 0.0001 && ST.aqui(aqui), tr > 0.0001 && ST.transferido(tr), ag > 0.0001 && ST.agendado(ag, data), rc > 0.0001 && ST.recebido(rc), volt > 0.0001 && ST.voltando(volt)];
+  // situação das bases das programações "ids" (5º acerto da 3ª revisão: em NÚMEROS, sem etiquetas):
+  // Na pesagem + Transferidos pendentes + Recebidos pela operação (+ Agendados) fecham com o Pesado
+  // Contas pela situação ATUAL de cada base (não pelo histórico das transferências, que conta também bases que voltaram):
+  // Recebidos = Pesado − (na pesagem + a caminho + agendadas + com diferença), assim a soma sempre fecha com o Pesado.
+  const situacaoDe = (ids) => {
+    const de = (f) => somar(lotes.filter((l) => ids.includes(l.programacao_id) && f(l)));
+    const aqui = de((l) => l.situacao === 'pesagem');
+    const tr = de((l) => l.situacao === 'enviado' || l.situacao === 'divergencia' || (l.situacao === 'agendado' && l.data_producao <= h));
+    const ag = de((l) => l.situacao === 'agendado' && l.data_producao > h);
+    const pes = ids.reduce((t, id) => t + Number(fx.get(id)?.pesado || 0), 0);
+    return { aqui, tr, ag, rc: Math.max(pes - aqui - tr - ag, 0),
+      volt: somar(lotes.filter((l) => l.situacao === 'devolvendo' && ids.includes(l.devolvido_de_prog))) };
   };
+  // linha 2 dos números; semAqui = no card da aba "Na pesagem" (o "Na pesagem" já é o número grande da linha 1)
+  const linha2 = (sit, data, semAqui) => [
+    !semAqui && ['Na pesagem', nq(sit.aqui)], ['Transferidos pendentes', nq(sit.tr)], ['Recebidos pela operação', nq(sit.rc)],
+    sit.ag > 0.0001 && [`Agendados (${diaCurto(data)})`, nq(sit.ag)], sit.volt > 0.0001 && ['Voltando', nq(sit.volt)],
+  ];
 
   // ----- A PESAR -----
   const aPesar = ativas.filter((p) => falta(p) > 0.0001).sort(ordemP);
@@ -135,11 +145,11 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
           return html`<${CardMistura} key=${p.id} cor=${fx2.cor} titulo=${html`${data === h ? html`<span class="cm-pos">${i + 1}º</span>` : ''}${nomeBase(p.ficha_id)}`}
             faz=${disp > 0.0001 ? { cor: 'amarelo', icone: 'aviso', texto: `Use antes ${concorda(disp, 'a base parada', `as ${bases(disp)} paradas`)} aqui` } : null}
             etiquetas=${p.itens_alterados && html`<${Marca} cor="amarelo" icone="trocar">receita alterada</${Marca}>`}
-            status=${statusDe(g.map((x) => x.id), data, true)}
             acoes=${pesa && html`${disp > 0.0001 && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('usar', { g, pg: alvo, lotesSem: bons, info: { programado: Number(alvo.quantidade), pesado: pesado(alvo), doEstoque: Number(fx.get(alvo.id)?.do_estoque || 0) } })}>
                 <${Icone} nome="balde" tam=${20} /> Usar ${nq(usarQ)}</button>`}
               <button type="button" class=${'btn btn-acao ' + (disp > 0.0001 ? 'btn-contorno' : 'btn-azul')} onClick=${pesar}><${Icone} nome="saidas" tam=${20} /> Pesar</button>`}>
             <${Numeros} itens=${[['Falta pesar', nq(tot), true], ['Programado', nq(somar(g))], ['Pesado', nq(pes2)]]} />
+            <${Numeros} itens=${linha2(situacaoDe(g.map((x) => x.id)), data)} />
             ${macs.length > 0 && html`<small class="cm-sub">${macs.join(' · ')}${f?.nome_base && f.nome !== f.nome_base ? ` · massa ${f.nome}` : ''}</small>`}
           </${CardMistura}>`;
         })}</div></section>`; })}`}
@@ -159,13 +169,13 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
             return html`<${CardMistura} key=${l0.id} cor=${fx2.cor} titulo=${nome}
               etiquetas=${html`${!l0.programacao_id ? html`<${Marca} cor="cinza">avulsa</${Marca}>` : ''}${g.some((l) => l.do_estoque) ? html`<${Marca} cor="azul" icone="balde">do estoque</${Marca}>` : ''}
                 ${g.some((l) => l.origem === 'devolvida') ? html`<${Marca} cor="azul" icone="devolver">devolvida</${Marca}>` : ''}${g.some((l) => l.troca_ingrediente) ? html`<${Marca} cor="amarelo" icone="trocar">troca de ingrediente</${Marca}>` : ''}`}
-              status=${l0.programacao_id ? statusDe([l0.programacao_id], data) : null}
               acoes=${(pesa || engenharia) && html`${acaoPri}
                 <${MaisAcoes} titulo=${`${nome} · ${diaTexto(data)}`} acoes=${[
                   !passou && { rotulo: 'Mudar o dia (remarcar ou antecipar)', icone: 'calendario', aoTocar: () => abrir('remarcar', { lotes: g, nome, dataAtual: data, destinos }) },
                   pesa && { rotulo: 'Descartar bases', icone: 'lixeira', perigo: true, aoTocar: () => abrir('descartar', { lotes: g, nome }) },
                 ]} />`}>
-              <${Numeros} itens=${[['Aqui na pesagem', bases(qPes), true]]} />
+              <${Numeros} itens=${[['Na pesagem', bases(qPes), true], ...(pgDe(l0) ? [['Programado', nq(pgDe(l0).quantidade)], ['Pesado', nq(pesado(pgDe(l0)))]] : [])]} />
+              ${pgDe(l0) && html`<${Numeros} itens=${linha2(situacaoDe([l0.programacao_id]), data, true)} />`}
               ${maisVelho && html`<small class="cm-sub">${umSo(somar(g)) ? 'Pesada' : 'Pesadas'} ${pesadasQuando(g)} (${haQuanto(maisVelho)})</small>`}
             </${CardMistura}>`;
           })}</div></section>`;

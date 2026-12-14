@@ -167,6 +167,13 @@
   "pesadas desde" a mais antiga) — o pop-up lia a data em UTC; (3) masseira: "Perda da massa" abaixo do Finalizar,
   afastado; no "Chegou base da pesagem" o nome da receita com maiúscula e negrito ("2 × **Pão de forma
   tradicional**"); (4) A pesar: etiqueta cinza "Aqui na pesagem N" (ícone de caixa) junto das outras.
+- 14/12 (Code) · 5º acerto FEITO: sem etiquetas; linha 2 de números (Na pesagem · Transferidos pendentes · Recebidos
+  pela operação, + Agendados (ter 15/12) e Voltando quando houver) nos cards de A pesar e Na pesagem. Na aba "Na
+  pesagem" a linha 1 é Na pesagem (grande) · Programado · Pesado e a linha 2 não repete o "Na pesagem". Achado no
+  teste: "Recebidos" pelo histórico das transferências não fechava com o Pesado (contava bases recebidas que depois
+  voltaram e foram usadas de novo); agora tudo é contado pela situação atual de cada base e a soma sempre fecha.
+- 14/12 (Code) · PUBLICADA: backup completo v2.41.0 → ensaio com os dados reais → banco de produção v2.42 e v2.43
+  (CONFERÊNCIA 10 × OK cada) → site na `main`. 🟢 IMPLEMENTADO (v2.43.0).
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 - 13/12 (Code, durante a implementação; OK final do dono dado no Code) · Detalhes técnicos que surgiram nos testes:

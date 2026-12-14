@@ -11,6 +11,16 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 14/12/2026 · BACKUP COMPLETO v2.41.0 entregue (`backup_artas_v2.41.0_2026-12-14.zip`; código `586d328`)
+- Feito ANTES de aplicar a v2.42 e a v2.43: é o ponto de volta do sistema como estava (site v2.41.0, banco v2.41.0).
+- Varredura desde `ad12ad2`: só a v2.41 (temperatura da massa: banco + telas de fichas, finalizar e masseira); nada
+  novo fora do repositório; o banco completo (`00-instalar-banco-completo.sql`) foi regerado com a v2.41.
+- TESTES: 167 arquivos idênticos; restauração 53 × OK (30.328 registros) e SEGURANÇA IGUAL à de produção (139 funções,
+  48 tabelas, 47 regras, 75 gatilhos, 23 tempo real, 1 área privada); reconstrução do zero × site oficial: 10 telas
+  IGUAIS, versão 2.41.0. Sem segredos. SHA-256 `13b90a25…a8386f2fefd` (8,9 MB).
+- Senha do usuário de conferência renovada pelo banco (só no rascunho do Claude, como autorizado em 30/11).
+- `586d328` é o ponto de partida da varredura do próximo backup. Dono: guardar no OneDrive (`ARTAS\Artas Industria\BKP`).
+
 ## ✅ 05/12/2026 · BACKUP COMPLETO v2.40.1 entregue (`backup_artas_v2.40.1_2026-12-05.zip`; código `ad12ad2`)
 - Varredura desde o backup de 30/11 (`6c79cc3`): v2.39–v2.40.1, banco v2.40, limpeza repetível, CHANGELOG. FALTAVA no
   pacote o ponto de partida das demonstrações (`demo_base`): o backup passou a incluir (DADOS_PRIVADOS).
@@ -23,7 +33,13 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - `ad12ad2` é o ponto de partida da varredura do próximo backup. GUARDADO pelo dono (07/12/2026) no OneDrive, pasta
   `ARTAS\Artas Industria\BKP`; conferido pelo código SHA-256 (A56D4540…62ECC4C): idêntico ao gerado e testado.
 
-## ⏳ 13/12/2026 · DECISÕES 003 (v2.42) E 001 (v2.43) PRONTAS NA BRANCH: AGUARDANDO O OK DO DONO NOS PRINTS
+## ✅ 14/12/2026 · DECISÕES 003 (v2.42) E 001 (v2.43) PUBLICADAS (banco de produção v2.43.0; site v2.43.0)
+- 14/12: 3ª revisão dos prints (5 acertos: abas no celular, mesma data no Usar e no card, Perda da massa abaixo do
+  Finalizar, nome da receita no "Chegou base", situação das bases em números) feita; depois, a pedido do dono:
+  BACKUP COMPLETO v2.41.0 → ensaio numa cópia restaurada com os dados reais (tudo OK) → banco de produção v2.42
+  (CONFERÊNCIA 10 × OK) e v2.43 (10 × OK) → conferência extra (180 lançamentos iguais a antes, 9 pesagens viraram
+  bases, tempo real ligado) → site publicado na `main` → LISTA: 003 e 001 🟢.
+- Histórico da preparação (13/12):
 - Pedido do dono (13/12): executar a 003 (homologação de 09/12 = v2.42) e depois terminar a 001 (= v2.43) com as
   correções da revisão dos prints, mostrando os prints das duas ANTES do backup e de aplicar em produção.
 - Produção conferida: o banco de produção está na **v2.41.0** (a homologação nunca foi aplicada).
@@ -43,10 +59,8 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - 14/12: 2ª revisão dos prints (001) e pop-up "Acima do programado" (003) FEITOS na branch (lista no CHANGELOG,
   v2.43; notas nos arquivos das decisões). Testes 52 × OK + 53 × OK, CONFERÊNCIA OK, 40 prints (tablet/celular,
   claro/escuro) enviados ao dono. Aguardando o OK dele.
-- PRÓXIMOS PASSOS (só com o OK do dono): BACKUP COMPLETO → aplicar v2.42 e depois v2.43 em produção (Management API,
-  CONFERÊNCIA) → publicar o site na `main` → LISTA: 003 e 001 🟢.
 
-## 🔶 09/12/2026 · v2.42.0 DECISÕES DA HOMOLOGAÇÃO (questionário do dono) · juntada na branch de trabalho em 13/12 (ver acima)
+## ✅ 09/12/2026 · v2.42.0 DECISÕES DA HOMOLOGAÇÃO (questionário do dono) · PUBLICADA em 14/12 (ver acima)
 - Branch `claude/decisoes-homologacao-v2.42`. Publicar (merge na `main`) e aplicar o banco v2.42 SÓ com o OK do dono,
   depois do backup. Itens: R1, R2, R3, R5, R9, R10, R11, R12, R13, R15, R20 e X1 (detalhes no CHANGELOG).
 - Testado no banco de demonstração: 33 regras pelo banco (todas OK, 2ª aplicação também) e as telas pelo navegador
