@@ -1,10 +1,10 @@
 // =====================================================================
 // misturas.js — v2.43 (decisão 001 do chat, 13/12/2026)
-// Baldes de mistura ("lotes"): faixas de data, cards, passo − / + e os POP-UPS de confirmação
-// (usar do estoque, enviar, remarcar, cancelar envio, receber devolução, devolver da masseira, descartar o balde,
+// BASES pesadas ("lotes"; antes chamadas de baldes; 2ª revisão dos prints: "base" em todo o sistema): faixas de data, cards, passo − / + e os POP-UPS de confirmação
+// (usar do estoque, enviar, remarcar, cancelar envio, receber devolução, devolver da masseira, descartar a base,
 // perder a massa) e os ALERTAS da produção para a engenharia.
 // Paleta (cada cor um só significado): AMARELO = olhe aqui · AZUL = toque aqui · VERMELHO = cuidado ·
-// VERDE = hoje / concluído · CINZA = secundário. Exceção: "Sim, devolver N baldes" é amarelo.
+// VERDE = hoje / concluído · CINZA = secundário. Exceção: "Sim, devolver N bases" é amarelo.
 // Quem protege é o banco (funções v2.43); a tela só mostra e pergunta.
 // =====================================================================
 import { html, useState, useEffect, useApp, Modal, useAcao, avisar } from './ui.js';
@@ -15,7 +15,10 @@ const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sáb
 export const diaSem = (iso) => DIAS[new Date(iso + 'T12:00:00').getDay()];
 export const ddmm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '');
 export const nq = (q) => num(q, Number(q) % 1 ? 1 : 0);
-export const baldes = (q) => `${nq(q)} ${Math.abs(Math.abs(Number(q)) - 1) < 0.00005 ? 'balde' : 'baldes'}`;
+export const umSo = (q) => Math.abs(Math.abs(Number(q)) - 1) < 0.00005;
+export const bases = (q) => `${nq(q)} ${umSo(q) ? 'base' : 'bases'}`;
+// concordância: concorda(q, 'pesada', 'pesadas')
+export const concorda = (q, um, varios) => (umSo(q) ? um : varios);
 export const hora = (ts) => (ts ? new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 const somar = (l, c = 'quantidade') => l.reduce((s, x) => s + Number(x[c] || 0), 0);
 
@@ -27,11 +30,19 @@ export function diaTexto(iso) {
   if (iso === somarDias(h, -1)) return `ontem, ${diaSem(iso)} ${ddmm(iso)}`;
   return `${diaSem(iso)} ${ddmm(iso)}`;
 }
-// texto curto do botão: "Enviar agora" · "Enviar p/ amanhã" · "Enviar p/ segunda"
-export const paraQuando = (iso) => (iso === hojeISO() ? 'hoje' : iso === somarDias(hojeISO(), 1) ? 'amanhã' : diaSem(iso));
-// "há 2 dias" a partir de um horário
+// texto do botão: SEMPRE dia da semana + data, nunca só "amanhã" (2ª revisão dos prints): "Enviar p/ terça 15/12"
+export const paraQuando = (iso) => (iso === hojeISO() ? 'hoje' : `${diaSem(iso)} ${ddmm(iso)}`);
+// etiqueta curta: "ter 15/12"
+export const diaCurto = (iso) => `${diaSem(iso).slice(0, 3)} ${ddmm(iso)}`;
+// dias inteiros entre uma data/hora e hoje (horário de Brasília)
+export function diasDesde(ts) {
+  if (!ts) return 0;
+  const d = new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  return Math.max(0, Math.round((new Date(hojeISO() + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5));
+}
+// "há 2 dias" a partir de um horário (dia de Brasília; antes usava o dia em UTC e errava depois das 21h)
 export function haQuanto(ts) {
-  const d = Math.round((new Date(hojeISO() + 'T12:00:00') - new Date(new Date(ts).toISOString().slice(0, 10) + 'T12:00:00')) / 864e5);
+  const d = diasDesde(ts);
   return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
 }
 // faixa (cor + título) de um grupo por data de produção
@@ -50,9 +61,22 @@ export function FaixaGrupo({ cor, titulo, icone, qtd, children }) {
     ${qtd !== undefined && html`<span class="fg-qtd">${qtd}</span>`}${children}</h3>`;
 }
 // card com barra lateral grossa na cor do grupo; ações à direita (no celular, embaixo e com largura total)
-export function CardMistura({ cor = 'cinza', titulo, etiquetas, children, acoes, destaque }) {
+// LEITURA "BATER O OLHO" (2ª revisão dos prints): linha 1 = NOME DA RECEITA (grande, negrito); linha 2 = o que fazer /
+// situação (faz: { cor, icone, texto }); o número que importa grande (Numeros, "forte"); detalhes pequenos e cinza.
+// status: etiquetas grandes à DIREITA com o que já aconteceu com as bases ([cor, icone, texto]).
+export const ST = {
+  transferido: (q) => ['azul', 'setaDir', `Transferido ${nq(q)}`],
+  agendado: (q, iso) => ['azul', 'relogio', `Agendado ${nq(q)} · ${diaCurto(iso)}`],
+  recebido: (q) => ['verde', 'check', `Recebido ${nq(q)}`],
+  voltando: (q) => ['amarelo', 'devolver', `Voltando ${nq(q)}`],
+};
+export function CardMistura({ cor = 'cinza', titulo, sobre, faz, etiquetas, status, children, acoes, destaque }) {
+  const st = (status || []).filter(Boolean);
   return html`<div class=${'cm cm-' + cor + (destaque ? ' cm-destaque' : '')}>
-    <div class="cm-info"><b class="cm-titulo">${titulo}</b>${etiquetas && html`<span class="cm-etiquetas">${etiquetas}</span>`}${children}</div>
+    <div class="cm-info">${sobre && html`<small class="cm-sobre">${sobre}</small>`}<b class="cm-titulo">${titulo}</b>
+      ${faz && html`<span class=${'cm-faz cf-' + faz.cor}>${faz.icone && html`<${Icone} nome=${faz.icone} tam=${20} />`}${faz.texto}</span>`}
+      ${etiquetas && html`<span class="cm-etiquetas">${etiquetas}</span>`}${children}</div>
+    ${st.length > 0 && html`<div class="cm-status" role="list" aria-label="O que já aconteceu com as bases">${st.map(([c, ic, t]) => html`<span role="listitem" key=${t} class=${'cm-st cs-' + c}><${Icone} nome=${ic} tam=${18} />${t}</span>`)}</div>`}
     ${acoes && html`<div class="cm-acoes">${acoes}</div>`}
   </div>`;
 }
@@ -88,54 +112,87 @@ export function Motivos({ opcoes, valor, aoMudar, texto, aoTexto, erro, legenda,
 }
 
 // pop-up grande de confirmação: ícone + título na cor do significado; botões de 52px
-function Pop({ titulo, corTitulo = 'amarelo', icone = 'aviso', corIcone, aoFechar, children, botoes }) {
+export function Pop({ titulo, corTitulo = 'amarelo', icone = 'aviso', corIcone, aoFechar, children, botoes }) {
   return html`<${Modal} semProtecao titulo=${titulo} aoFechar=${aoFechar}
     icone=${html`<span class=${'pop-ico pi-' + (corIcone || corTitulo)}><${Icone} nome=${icone} tam=${22} /></span>`}
     rodape=${html`<div class="pop-botoes">${botoes}</div>`}>
     <div class=${'pop pop-t-' + corTitulo}>${children}</div>
   </${Modal}>`;
 }
-const BotaoVoltar = ({ aoFechar, texto = 'Não, voltar' }) => html`<button type="button" class="btn btn-pop btn-cinza" onClick=${aoFechar}>${texto}</button>`;
+export const BotaoVoltar = ({ aoFechar, texto = 'Não, voltar' }) => html`<button type="button" class="btn btn-pop btn-cinza" onClick=${aoFechar}>${texto}</button>`;
 const operadorDe = (op) => (op ? { operador_id: op.id, pin: op.pin } : {});
 
-// ------------------------------ 6) USAR do estoque ------------------------------
-// lotesSem: baldes "Sem programação" desta massa (bons); pg: a programação; info: { programado, pesado, doEstoque }
-export function ModalUsar({ pg, nome, lotesSem, info, operador, aoFechar, aoDescartar }) {
+// ------------------------------ 6) USAR as bases já pesadas ------------------------------
+// 2ª revisão dos prints (13/12): o pop-up NÃO força a operadora a explicar nada. Só 3 botões grandes:
+// "Usar as bases" (azul; aí escolhe quantas) · "Pesar sem usar" (abre o Pesar normal) · "Voltar".
+// As bases não usadas continuam "Sem programação" (a engenharia vê "parada há N dias" no card).
+// lotesSem: bases "Sem programação" desta massa (bons); pg: a programação; info: { programado, pesado, doEstoque }
+export function ModalUsar({ pg, nome, lotesSem, info, operador, aoFechar, aoPesar }) {
   const { api, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
   const disp = somar(lotesSem);
   const falta = Math.max(Number(info.programado) - Number(info.pesado), 0);
   const max = Math.min(disp, falta);
   const [q, setQ] = useState(max);
-  const [outros, setOutros] = useState('bons');
-  const resto = Math.round((disp - q) * 10) / 10;
+  const [passo, setPasso] = useState('escolher');
   const datas = [...new Set(lotesSem.map((l) => ddmm(String(l.pesado_em).slice(0, 10))))];
   const troca = lotesSem.some((l) => l.troca_ingrediente);
   async function ok() {
     const r = await executar(() => api.rpc('usar_mistura', { p: { programacao_id: pg.id, quantidade: q, ...operadorDe(operador) } }),
-      `${baldes(q)} de ${nome} ligados a esta programação (do estoque). Estão na aba "Na pesagem" para enviar.`);
+      `${bases(q)} de ${nome} ${concorda(q, 'ligada', 'ligadas')} a esta programação. ${concorda(q, 'Está', 'Estão')} na aba "Na pesagem" para enviar.`);
     if (r === null) return;
     await recarregar(true);
     aoFechar();
-    if (resto > 0.00005 && q < max - 0.00005 && outros === 'descartar' && aoDescartar) aoDescartar(resto);
   }
-  return html`<${Pop} titulo="Usar massa já pesada?" aoFechar=${aoFechar}
-    botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} texto="Cancelar" />
-      <button type="button" class="btn btn-pop btn-azul" disabled=${ocupado || !(q > 0)} onClick=${ok}><${Icone} nome="balde" tam=${20} /> Usar ${baldes(q)}</button>`}>
-    <p class="pop-texto">Há <b>${baldes(disp)}</b> de <b>${nome}</b> sem programação, ${Number(disp) === 1 ? 'pesado' : 'pesados'} em ${datas.join(', ')}. Confira os baldes antes de confirmar.</p>
-    ${troca && html`<p class="pop-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Atenção: há balde pesado com troca de ingrediente.</p>`}
-    <p class="pop-pergunta pp-amarelo">Quantos baldes estão bons para usar?</p>
-    <${Passo} valor=${q} aoMudar=${setQ} max=${max} rotulo="Baldes para usar" />
+  if (passo === 'escolher') {
+    return html`<${Pop} titulo="Usar as bases que já estão aqui?" aoFechar=${aoFechar}
+      botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} texto="Voltar" />`}>
+      <p class="pop-texto">Há <b>${bases(disp)}</b> de <b>${nome}</b> sem programação, ${concorda(disp, 'pesada', 'pesadas')} em ${datas.join(', ')}.</p>
+      ${troca && html`<p class="pop-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Atenção: há base pesada com troca de ingrediente.</p>`}
+      <div class="pop-escolha">
+        <button type="button" class="btn btn-pop btn-azul" onClick=${() => setPasso('quantas')}><${Icone} nome="balde" tam=${22} /> Usar as bases</button>
+        <button type="button" class="btn btn-pop btn-contorno" onClick=${() => { aoFechar(); if (aoPesar) setTimeout(aoPesar, 0); }}><${Icone} nome="saidas" tam=${22} /> Pesar sem usar</button>
+      </div>
+    </${Pop}>`;
+  }
+  return html`<${Pop} titulo="Quantas bases vai usar?" aoFechar=${aoFechar}
+    botoes=${html`<${BotaoVoltar} aoFechar=${() => setPasso('escolher')} texto="Voltar" />
+      <button type="button" class="btn btn-pop btn-azul" disabled=${ocupado || !(q > 0)} onClick=${ok}><${Icone} nome="balde" tam=${20} /> Usar ${bases(q)}</button>`}>
+    <p class="pop-texto"><b>${nome}</b>: há <b>${bases(disp)}</b> aqui sem programação.</p>
+    <${Passo} valor=${q} aoMudar=${setQ} max=${max} rotulo="Bases para usar" />
     <div class="pop-conta" role="status">
       <span><small>Programado</small><b>${nq(info.programado)}</b></span>
       <span><small>Do estoque</small><b>${nq(Number(info.doEstoque || 0) + q)}</b></span>
       <span><small>Falta pesar</small><b>${nq(Math.max(falta - q, 0))}</b></span>
     </div>
-    ${q < max - 0.00005 && resto > 0.00005 && html`<fieldset class="pop-motivos"><legend class="pop-pergunta pp-amarelo">${Number(resto) === 1 ? 'E o outro balde?' : `E os outros ${baldes(resto)}?`}</legend>
-      <div class="pm-grade">
-        <button type="button" class=${'pm-op' + (outros === 'bons' ? ' ativo' : '')} aria-pressed=${outros === 'bons'} onClick=${() => setOutros('bons')}>${Number(resto) === 1 ? 'Está bom, continua sem programação' : 'Estão bons, continuam sem programação'}</button>
-        <button type="button" class=${'pm-op pm-perigo' + (outros === 'descartar' ? ' ativo' : '')} aria-pressed=${outros === 'descartar'} onClick=${() => setOutros('descartar')}>${Number(resto) === 1 ? 'Está com problema, quero descartar' : 'Estão com problema, quero descartar'}</button>
-      </div></fieldset>`}
+    ${q < disp - 0.00005 && html`<p class="nota">${concorda(disp - q, 'A outra base continua', `As outras ${bases(disp - q)} continuam`)} sem programação, para a próxima vez.</p>`}
+  </${Pop}>`;
+}
+
+// ------------------------------ pesar ACIMA do programado (v2.42, R15; 2ª revisão dos prints) ------------------------------
+// Paleta: título e pergunta em AMARELO, ícone de alerta, números grandes; motivo em BOTÕES (só "Outro" pede texto).
+export const MOTIVOS_ACIMA = [['engenharia', 'Engenharia pediu'], ['adiantar', 'Adiantar a produção de amanhã'], ['perda', 'Repor perda'], ['outro', 'Outro motivo (escrever)']];
+export function PopAcima({ programado, pesado, agora, aoFim }) {
+  const [mot, setMot] = useState('');
+  const [txt, setTxt] = useState('');
+  const [erro, setErro] = useState('');
+  const rec = (q) => `${nq(q)} ${umSo(q) ? 'receita' : 'receitas'}`;
+  function ok() {
+    if (!mot) return setErro('Escolha o motivo.');
+    if (mot === 'outro' && txt.trim().length < 5) return setErro('Escreva o motivo (quem pediu e por quê).');
+    aoFim(mot === 'outro' ? txt.trim() : MOTIVOS_ACIMA.find(([c]) => c === mot)[1]);
+  }
+  return html`<${Pop} titulo="Acima do programado" aoFechar=${() => aoFim(null)}
+    botoes=${html`<${BotaoVoltar} aoFechar=${() => aoFim(null)} />
+      <button type="button" class="btn btn-pop btn-azul" onClick=${ok}><${Icone} nome="saidas" tam=${20} /> Sim, pesar ${rec(agora)}</button>`}>
+    <p class="pop-pergunta pp-amarelo">Vai pesar MAIS que o programado. Continuar?</p>
+    <div class="pop-conta pop-conta-amarela" role="status">
+      <span><small>Programado</small><b>${nq(programado)}</b></span>
+      <span><small>Já pesado</small><b>${nq(pesado)}</b></span>
+      <span><small>Agora</small><b>${nq(agora)}</b></span>
+    </div>
+    <${Motivos} legenda="Por que vai pesar a mais? (escolha um)" opcoes=${MOTIVOS_ACIMA} valor=${mot} aoMudar=${(m) => { setMot(m); setErro(''); }}
+      texto=${txt} aoTexto=${(v) => { setTxt(v); setErro(''); }} erro=${erro} />
   </${Pop}>`;
 }
 
@@ -148,19 +205,19 @@ export function ModalEnviar({ lotes, nome, data, operador, aoFechar }) {
   const hoje = data === hojeISO();
   async function ok() {
     const r = await executar(() => api.rpc('enviar_mistura', { p: { lotes: lotes.map((l) => l.id), quantidade: q, ...operadorDe(operador) } }),
-      hoje ? `${baldes(q)} enviados para as masseiras.` : `${baldes(q)} agendados: os padeiros recebem a partir das 00:00 de ${diaTexto(data)}.`);
+      hoje ? `${bases(q)} ${concorda(q, 'enviada', 'enviadas')} para as masseiras.` : `${bases(q)} ${concorda(q, 'agendada', 'agendadas')}: os padeiros recebem a partir das 00:00 de ${diaTexto(data)}.`);
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
   return html`<${Pop} titulo=${hoje ? 'Enviar para as masseiras?' : 'Agendar o envio?'} icone="caminhao" corIcone="azul" aoFechar=${aoFechar}
     botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} />
       <button type="button" class="btn btn-pop btn-azul" disabled=${ocupado || !(q > 0)} onClick=${ok}><${Icone} nome="caminhao" tam=${20} />
-        ${hoje ? `Enviar ${baldes(q)} agora` : `Agendar ${baldes(q)} p/ ${paraQuando(data)}`}</button>`}>
+        ${hoje ? `Enviar ${bases(q)} agora` : `Agendar ${bases(q)} p/ ${paraQuando(data)}`}</button>`}>
     <p class="pop-texto"><b>${nome}</b> · produção de <b>${diaTexto(data)}</b>.</p>
-    ${hoje ? html`<p class="pop-dica"><${Icone} nome="caminhao" tam=${18} /><span>Os baldes saem agora da pesagem e aparecem no tablet das masseiras para receber.</span></p>`
-      : html`<p class="pop-dica"><${Icone} nome="calendario" tam=${18} /><span>Os baldes ficam guardados e só aparecem para os padeiros a partir das <b>00:00 de ${diaTexto(data)}</b>.</span></p>`}
-    <p class="pop-pergunta pp-amarelo">Quantos baldes vão?</p>
-    <${Passo} valor=${q} aoMudar=${setQ} max=${total} rotulo="Baldes para enviar" />
-    ${q < total - 0.00005 && html`<p class="nota">Os outros ${baldes(total - q)} continuam aqui na pesagem, para outro envio.</p>`}
+    ${hoje ? html`<p class="pop-dica"><${Icone} nome="caminhao" tam=${18} /><span>As bases saem agora da pesagem e aparecem no tablet das masseiras para receber.</span></p>`
+      : html`<p class="pop-dica"><${Icone} nome="calendario" tam=${18} /><span>As bases ficam guardadas e só aparecem para os padeiros a partir das <b>00:00 de ${diaTexto(data)}</b>.</span></p>`}
+    <p class="pop-pergunta pp-amarelo">Quantas bases vão?</p>
+    <${Passo} valor=${q} aoMudar=${setQ} max=${total} rotulo="Bases para enviar" />
+    ${q < total - 0.00005 && html`<p class="nota">Os outros ${bases(total - q)} continuam aqui na pesagem, para outro envio.</p>`}
   </${Pop}>`;
 }
 
@@ -181,21 +238,21 @@ export function ModalRemarcar({ lotes, nome, dataAtual, destinos, operador, aoFe
     if (!d) return setErro('Escolha para qual dia.');
     if (motivo.trim().length < 3) return setErro('Escreva o motivo.');
     const r = await executar(() => api.rpc('remarcar_mistura', { p: { lotes: lotes.map((l) => l.id), quantidade: Math.min(q, max), destino_id: d.id, motivo: motivo.trim(), ...operadorDe(operador) } }),
-      `${baldes(Math.min(q, max))} de ${nome} ${antecipa ? 'antecipados' : 'remarcados'} para ${diaTexto(d.data)}.`);
+      `${bases(Math.min(q, max))} de ${nome} ${antecipa ? concorda(Math.min(q, max), 'antecipada', 'antecipadas') : concorda(Math.min(q, max), 'remarcada', 'remarcadas')} para ${diaTexto(d.data)}.`);
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
-  return html`<${Pop} titulo="Mudar o dia destes baldes?" icone="calendario" aoFechar=${aoFechar}
+  return html`<${Pop} titulo="Mudar o dia destas bases?" icone="calendario" aoFechar=${aoFechar}
     botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} />
       ${destinos.length > 0 && html`<button type="button" class="btn btn-pop btn-azul" disabled=${ocupado || !d} onClick=${ok}><${Icone} nome="calendario" tam=${20} />
-        ${d ? `${antecipa ? 'Antecipar' : 'Remarcar'} ${baldes(Math.min(q, max))} p/ ${paraQuando(d.data)}` : 'Escolha o dia'}</button>`}`}>
-    <p class="pop-texto"><b>${baldes(total)}</b> de <b>${nome}</b>${dataAtual ? html` da produção de <b>${diaTexto(dataAtual)}</b>` : ''}.
-      Eles saem desta programação e entram na programação do dia escolhido.</p>
+        ${d ? `${antecipa ? 'Antecipar' : 'Remarcar'} ${bases(Math.min(q, max))} p/ ${paraQuando(d.data)}` : 'Escolha o dia'}</button>`}`}>
+    <p class="pop-texto"><b>${bases(total)}</b> de <b>${nome}</b>${dataAtual ? html` da produção de <b>${diaTexto(dataAtual)}</b>` : ''}.
+      Elas saem desta programação e entram na programação do dia escolhido.</p>
     ${!destinos.length ? html`<p class="pop-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Não há programação de ${nome} em outro dia (de hoje em diante) que ainda falte pesar. Peça à engenharia para programar antes.</p>`
       : html`<fieldset class="pop-motivos"><legend class="pop-pergunta pp-amarelo">Para qual dia?</legend>
         <div class="pm-grade">${destinos.map((x) => html`<button type="button" key=${x.id} class=${'pm-op' + (dest === x.id ? ' ativo' : '')} aria-pressed=${dest === x.id}
           onClick=${() => { setDest(x.id); setQ(Math.min(total, x.falta)); setErro(''); }}>${dest === x.id && html`<${Icone} nome="finalizar" tam=${18} />`}
           <span>Produção de <b>${diaTexto(x.data)}</b><small> · falta pesar ${nq(x.falta)}</small></span></button>`)}</div></fieldset>
-      ${d && html`<p class="pop-pergunta pp-amarelo">Quantos baldes?</p><${Passo} valor=${Math.min(q, max)} aoMudar=${setQ} max=${max} rotulo="Baldes para mudar de dia" />`}
+      ${d && html`<p class="pop-pergunta pp-amarelo">Quantas bases?</p><${Passo} valor=${Math.min(q, max)} aoMudar=${setQ} max=${max} rotulo="Bases para mudar de dia" />`}
       <label class="campo"><span class="campo-rotulo pop-pergunta pp-amarelo">Por que mudou? (obrigatório)</span>
         <input class="entrada entrada-grande" maxlength="300" value=${motivo} onInput=${(e) => { setMotivo(e.target.value); setErro(''); }} placeholder="Ex.: cliente adiou o pedido" /></label>
       <p class="nota">A programação antiga diminui sozinha (chegou a zero, fica "Cancelada por remarcação"). A engenharia é avisada.</p>`}
@@ -212,13 +269,13 @@ export function ModalCancelarEnvio({ transferenciaId, qtd, nome, data, operador,
   async function ok() {
     if (motivo.trim().length < 3) return setErro('Escreva o motivo.');
     const r = await executar(() => api.rpc('cancelar_envio_mistura', { p: { transferencia_id: transferenciaId, motivo: motivo.trim(), ...operadorDe(operador) } }),
-      `Envio cancelado: ${baldes(qtd)} voltaram para "Na pesagem".`);
+      `Envio cancelado: ${bases(qtd)} ${concorda(qtd, 'voltou', 'voltaram')} para "Na pesagem".`);
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
   return html`<${Pop} titulo="Cancelar o envio agendado?" aoFechar=${aoFechar}
     botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} />
       <button type="button" class="btn btn-pop btn-amarelo" disabled=${ocupado} onClick=${ok}>Sim, cancelar o envio</button>`}>
-    <p class="pop-texto"><b>${baldes(qtd)}</b> de <b>${nome}</b> agendados para <b>${diaTexto(data)}</b> voltam para a pesagem ("Na pesagem").</p>
+    <p class="pop-texto"><b>${bases(qtd)}</b> de <b>${nome}</b> ${concorda(qtd, 'agendada', 'agendadas')} para <b>${diaTexto(data)}</b> ${concorda(qtd, 'volta', 'voltam')} para a pesagem ("Na pesagem").</p>
     <label class="campo"><span class="campo-rotulo pop-pergunta pp-amarelo">Por que vai cancelar? (obrigatório)</span>
       <input class="entrada entrada-grande" maxlength="300" value=${motivo} onInput=${(e) => { setMotivo(e.target.value); setErro(''); }} placeholder="Ex.: vamos mudar o dia" /></label>
     ${erro && html`<p class="erro-campo" role="alert"><${Icone} nome="aviso" tam=${16} /> ${erro}</p>`}
@@ -240,21 +297,21 @@ export function ModalReceberDevolucao({ t, itens, nome, motivo, problema, operad
     let resto = q;
     const its = itens.map((i) => { const r = Math.min(Number(i.quantidade), resto); resto -= r; return { item_id: i.id, recebido: Math.round(r * 10000) / 10000 }; });
     const r = await executar(() => api.rpc('receber_transferencia', { p: { id: t.id, itens: its, observacao: obs.trim() || null, ...operadorDe(operador) } }),
-      menos ? `Recebido ${baldes(q)}. A diferença ficou pendente e a engenharia foi avisada.`
-        : problema ? `Recebido: ${baldes(q)} de ${nome} com problema. Agora descarte (botão Descartar no card).` : `Recebido: ${baldes(q)} de ${nome} voltaram para a pesagem (Sem programação).`);
+      menos ? `Recebido ${bases(q)}. A diferença ficou pendente e a engenharia foi avisada.`
+        : problema ? `Recebido: ${bases(q)} de ${nome} com problema. Agora descarte (botão Descartar no card).` : `Recebido: ${bases(q)} de ${nome} ${concorda(q, 'voltou', 'voltaram')} para a pesagem (Sem programação).`);
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
   return html`<${Pop} titulo="Receber a devolução?" icone="devolver" corIcone="azul" aoFechar=${aoFechar}
     botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} />
-      <button type="button" class="btn btn-pop btn-azul" disabled=${ocupado} onClick=${ok}><${Icone} nome="finalizar" tam=${20} /> Receber ${baldes(q)}</button>`}>
-    <p class="pop-texto"><b>${baldes(total)}</b> de <b>${nome}</b> ${Number(total) === 1 ? 'devolvido' : 'devolvidos'} pela masseira${motivo ? html`: <b>${motivo}</b>` : ''}.</p>
-    <p class="pop-pergunta pp-amarelo">Quantos baldes chegaram?</p>
-    <${Passo} valor=${q} aoMudar=${setQ} max=${total} min=${0} rotulo="Baldes que chegaram" />
+      <button type="button" class="btn btn-pop btn-azul" disabled=${ocupado} onClick=${ok}><${Icone} nome="finalizar" tam=${20} /> Receber ${bases(q)}</button>`}>
+    <p class="pop-texto"><b>${bases(total)}</b> de <b>${nome}</b> ${concorda(total, 'devolvida', 'devolvidas')} pela masseira${motivo ? html`: <b>${motivo}</b>` : ''}.</p>
+    <p class="pop-pergunta pp-amarelo">Quantas bases chegaram?</p>
+    <${Passo} valor=${q} aoMudar=${setQ} max=${total} min=${0} rotulo="Bases que chegaram" />
     ${menos && html`<label class="campo"><span class="campo-rotulo pop-pergunta pp-vermelho">Chegou menos: o que aconteceu? (obrigatório)</span>
       <input class="entrada entrada-grande" maxlength="300" value=${obs} onInput=${(e) => { setObs(e.target.value); setErro(''); }} /></label>`}
     ${problema
       ? html`<p class="cm-aviso-vermelho"><${Icone} nome="aviso" tam=${18} /> Volta marcado com problema: depois de receber, descarte.</p>`
-      : html`<p class="nota">Os baldes voltam como "Sem programação" e podem ser usados na próxima programação desta massa.</p>`}
+      : html`<p class="nota">As bases voltam como "Sem programação" e podem ser usadas na próxima programação desta massa.</p>`}
     ${erro && html`<p class="erro-campo" role="alert"><${Icone} nome="aviso" tam=${16} /> ${erro}</p>`}
   </${Pop}>`;
 }
@@ -273,22 +330,22 @@ export function ModalDevolver({ programacaoId, nome, data, sobra, operador, aoFe
     if (!mot) return setErro('Escolha o motivo: por que não foi produzido?');
     if (mot === 'outro' && txt.trim().length < 3) return setErro('Escreva o motivo.');
     const r = await executar(() => api.rpc('devolver_mistura', { p: { programacao_id: programacaoId, quantidade: q, motivo_codigo: mot, motivo_texto: mot === 'outro' ? txt.trim() : null, ...operadorDe(operador) } }),
-      `${baldes(q)} de ${nome} devolvidos para a pesagem.`);
+      `${bases(q)} de ${nome} ${concorda(q, 'devolvida', 'devolvidas')} para a pesagem.`);
     if (r !== null) { await recarregar(true); aoFechar(true); }
   }
   return html`<${Pop} titulo="Devolver massa para a pesagem?" corIcone="vermelho" aoFechar=${() => aoFechar(false)}
     botoes=${html`<${BotaoVoltar} aoFechar=${() => aoFechar(false)} />
-      <button type="button" class="btn btn-pop btn-amarelo" disabled=${ocupado} onClick=${ok}><${Icone} nome="devolver" tam=${20} /> Sim, devolver ${baldes(q)}</button>`}>
+      <button type="button" class="btn btn-pop btn-amarelo" disabled=${ocupado} onClick=${ok}><${Icone} nome="devolver" tam=${20} /> Sim, devolver ${bases(q)}</button>`}>
     <p class="pop-texto">Esta massa de <b class="destaque-amarelo">${nome}</b> estava programada para <b class="destaque-amarelo">${diaTexto(data)}</b>.
       Se você devolver, ela sai da sua lista e volta para a pesagem.</p>
-    <p class="pop-pergunta pp-amarelo">Quantos baldes você está devolvendo?</p>
-    <${Passo} valor=${q} aoMudar=${setQ} max=${sobra} rotulo="Baldes para devolver" />
+    <p class="pop-pergunta pp-amarelo">Quantas bases você está devolvendo?</p>
+    <${Passo} valor=${q} aoMudar=${setQ} max=${sobra} rotulo="Bases para devolver" />
     <${Motivos} legenda="Por que não foi produzido? (escolha um)" opcoes=${MOTIVOS_DEVOLVER} valor=${mot} aoMudar=${(m) => { setMot(m); setErro(''); }}
       texto=${txt} aoTexto=${(v) => { setTxt(v); setErro(''); }} erro=${erro} />
   </${Pop}>`;
 }
 
-// ------------------------------ 8) DESCARTAR o balde (só na pesagem) ------------------------------
+// ------------------------------ 8) DESCARTAR a base (só na pesagem) ------------------------------
 export const MOTIVOS_DESCARTE = [['contaminacao', 'Contaminação'], ['caiu', 'Caiu ou derramou'], ['sujeira', 'Sujeira ou corpo estranho'],
   ['tempo', 'Passou do tempo de uso'], ['outro', 'Outro motivo (escrever)']];
 export function ModalDescartar({ lotes, nome, padrao, operador, aoFechar }) {
@@ -303,15 +360,15 @@ export function ModalDescartar({ lotes, nome, padrao, operador, aoFechar }) {
     if (!mot) return setErro('Escolha o motivo do descarte.');
     if (mot === 'outro' && txt.trim().length < 3) return setErro('Escreva o motivo.');
     const r = await executar(() => api.rpc('descartar_mistura', { p: { lotes: lotes.map((l) => l.id), quantidade: q, motivo_codigo: mot, motivo_texto: mot === 'outro' ? txt.trim() : null, ...operadorDe(operador) } }),
-      `${baldes(q)} de ${nome} descartados. A engenharia foi avisada.`);
+      `${bases(q)} de ${nome} ${concorda(q, 'descartada', 'descartadas')}. A engenharia foi avisada.`);
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
   return html`<${Pop} titulo="Descartar massa?" corTitulo="vermelho" icone="lixeira" aoFechar=${aoFechar}
     botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} />
-      <button type="button" class="btn btn-pop btn-vermelho" disabled=${ocupado} onClick=${ok}><${Icone} nome="lixeira" tam=${20} /> Sim, descartar ${baldes(q)}</button>`}>
+      <button type="button" class="btn btn-pop btn-vermelho" disabled=${ocupado} onClick=${ok}><${Icone} nome="lixeira" tam=${20} /> Sim, descartar ${bases(q)}</button>`}>
     <p class="pop-texto"><b>${nome}</b>: a massa descartada sai do estoque e conta como perda. <b>Isso não pode ser desfeito.</b> A engenharia será avisada.</p>
-    <p class="pop-pergunta pp-vermelho">Quantos baldes você vai descartar?</p>
-    <${Passo} valor=${q} aoMudar=${setQ} max=${total} cor="vermelho" rotulo="Baldes para descartar" />
+    <p class="pop-pergunta pp-vermelho">Quantas bases você vai descartar?</p>
+    <${Passo} valor=${q} aoMudar=${setQ} max=${total} cor="vermelho" rotulo="Bases para descartar" />
     <${Motivos} legenda="Por que vai descartar? (escolha um)" cor="vermelho" opcoes=${MOTIVOS_DESCARTE} valor=${mot} aoMudar=${(m) => { setMot(m); setErro(''); }}
       texto=${txt} aoTexto=${(v) => { setTxt(v); setErro(''); }} erro=${erro} />
   </${Pop}>`;
@@ -367,7 +424,7 @@ export function useAlertasProducao(ativo = true) {
   }, [ativo, dados.carregadoEm]);
   return r;
 }
-const TIPO_AVISO = { descarte: 'Descarte na pesagem', perda_massa: 'Perda de massa na masseira', divergencia: 'Diferença no recebimento', remarcacao: 'Remarcação de baldes' };
+const TIPO_AVISO = { descarte: 'Descarte na pesagem', perda_massa: 'Perda de massa na masseira', divergencia: 'Diferença no recebimento', remarcacao: 'Remarcação de bases' };
 
 // avisos COMPACTOS (vermelhos) na linha dos outros avisos; "Ver" abre a lista
 export function AlertasProducao({ engenharia }) {
@@ -379,10 +436,10 @@ export function AlertasProducao({ engenharia }) {
   const ficha = (id) => dados.mapa.ficha.get(id)?.nome || 'Massa';
   const sobras = a.sobras || [], nr = a.nao_recebidas || [], atras = a.na_pesagem_atrasada || [], div = a.divergencias || [], av = a.avisos || [];
   const chips = [
-    sobras.length && { id: 'sobras', txt: `${baldes(somar(sobras, 'sobra'))} de ontem na masseira sem devolver` },
+    sobras.length && { id: 'sobras', txt: `${bases(somar(sobras, 'sobra'))} de ontem na masseira sem devolver` },
     nr.length && { id: 'nr', txt: `${nr.length === 1 ? '1 envio liberado' : `${nr.length} envios liberados`} e não recebido${nr.length === 1 ? '' : 's'}` },
-    atras.length && { id: 'atras', txt: `${baldes(somar(atras))} de dia que passou parados na pesagem` },
-    div.length && { id: 'div', txt: `${baldes(somar(div))} com diferença no recebimento` },
+    atras.length && { id: 'atras', txt: `${bases(somar(atras))} de dia que passou ${concorda(somar(atras), 'parada', 'paradas')} na pesagem` },
+    div.length && { id: 'div', txt: `${bases(somar(div))} com diferença no recebimento` },
     av.length && { id: 'av', txt: `${av.length === 1 ? '1 aviso' : `${av.length} avisos`} da produção (descarte, perda, remarcação)` },
   ].filter(Boolean);
   if (!chips.length) return null;
@@ -390,13 +447,13 @@ export function AlertasProducao({ engenharia }) {
     if (await executar(() => api.rpc('ciente_avisos_engenharia', { p: { ids: av.map((x) => x.id) } }), 'Ciente registrado.')) { await recarregar(true); setVer(null); }
   }
   const linhas = {
-    sobras: sobras.map((s) => `${ficha(s.ficha_id)} · ${baldes(s.sobra)} · produção de ${diaTexto(s.data)}${s.situacao === 'cancelada' ? ' (programação cancelada)' : ''}${s.recebido_em ? ` · recebido às ${hora(s.recebido_em)}` : ''}`),
-    nr: nr.map((t) => `${t.devolucao ? 'Devolução da masseira' : 'Envio da pesagem'} nº ${t.transferencia_id} · ${baldes(t.quantidade)} · liberado ${diaTexto(t.liberado)}`),
-    atras: atras.map((l) => `${ficha(l.ficha_id)} · ${baldes(l.quantidade)} · eram para ${diaTexto(l.data_producao)}`),
-    div: div.map((l) => `${ficha(l.ficha_id)} · ${baldes(l.quantidade)} · transferência nº ${l.transferencia_id}`),
+    sobras: sobras.map((s) => `${ficha(s.ficha_id)} · ${bases(s.sobra)} · produção de ${diaTexto(s.data)}${s.situacao === 'cancelada' ? ' (programação cancelada)' : ''}${s.recebido_em ? ` · recebido às ${hora(s.recebido_em)}` : ''}`),
+    nr: nr.map((t) => `${t.devolucao ? 'Devolução da masseira' : 'Envio da pesagem'} nº ${t.transferencia_id} · ${bases(t.quantidade)} · liberado ${diaTexto(t.liberado)}`),
+    atras: atras.map((l) => `${ficha(l.ficha_id)} · ${bases(l.quantidade)} · eram para ${diaTexto(l.data_producao)}`),
+    div: div.map((l) => `${ficha(l.ficha_id)} · ${bases(l.quantidade)} · transferência nº ${l.transferencia_id}`),
     av: av.map((x) => `${TIPO_AVISO[x.tipo] || 'Aviso'} · ${new Date(x.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${x.texto}`),
   };
-  const titulos = { sobras: 'Baldes de ontem na masseira sem devolver', nr: 'Envios liberados e não recebidos', atras: 'Baldes de dia que passou na pesagem', div: 'Diferenças no recebimento', av: 'Avisos da produção' };
+  const titulos = { sobras: 'Bases de ontem na masseira sem devolver', nr: 'Envios liberados e não recebidos', atras: 'Bases de dia que passou na pesagem', div: 'Diferenças no recebimento', av: 'Avisos da produção' };
   const dicas = { sobras: 'O padeiro devolve pelo tablet (caixa amarela "Sobra de ontem"). Sem devolver, a conta não fecha.',
     nr: 'Quem deve receber é a masseira (envios) ou a pesagem (devoluções).', atras: 'A pesagem remarca para hoje (ou outro dia) pelo "Mais ações" do card.',
     div: 'Confira com a pesagem e a masseira o que aconteceu.', av: '' };
@@ -418,8 +475,8 @@ const EVENTO = {
   programou: 'Programou', alterou_qtd: 'Mudou a quantidade', alterou_data: 'Mudou a data', cancelou: 'Cancelou', pesou: 'Pesou',
   usou_estoque: 'Usou do estoque', enviou: 'Enviou para as masseiras', agendou: 'Agendou o envio', cancelou_envio: 'Cancelou o envio',
   recebeu: 'Masseira recebeu', iniciou_batelada: 'Iniciou batelada', produziu: 'Finalizou batelada', devolveu: 'Masseira devolveu',
-  recebeu_devolucao: 'Pesagem recebeu a devolução', divergencia: 'Diferença no recebimento', descartou: 'Descartou baldes',
-  remarcou: 'Remarcou baldes', antecipou: 'Antecipou baldes', finalizou: 'Finalizou a programação', perdeu_massa: 'Perdeu a massa',
+  recebeu_devolucao: 'Pesagem recebeu a devolução', divergencia: 'Diferença no recebimento', descartou: 'Descartou bases',
+  remarcou: 'Remarcou bases', antecipou: 'Antecipou bases', finalizou: 'Finalizou a programação', perdeu_massa: 'Perdeu a massa',
   cancelou_batelada: 'Cancelou batelada',
 };
 const COR_EVENTO = { cancelou: 'vermelho', descartou: 'vermelho', perdeu_massa: 'vermelho', divergencia: 'vermelho', cancelou_batelada: 'vermelho',
@@ -439,7 +496,7 @@ export function DiarioProgramacao({ programacaoId }) {
   const quando = (ts) => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return html`<ol class="diario">${l.map((e) => html`<li key=${e.id} class=${'dr-' + (COR_EVENTO[e.evento] || 'azul')}>
     <span class="dr-quando">${quando(e.data_hora)}</span>
-    <span class="dr-o-que"><b>${e.detalhe?.origem_programacao_id ? (e.evento === 'antecipou' ? 'Recebeu baldes antecipados' : 'Recebeu baldes remarcados') : (EVENTO[e.evento] || e.evento)}</b>${e.quantidade !== null && e.quantidade !== undefined ? ` · ${baldes(e.quantidade)}` : ''}
+    <span class="dr-o-que"><b>${e.detalhe?.origem_programacao_id ? (e.evento === 'antecipou' ? 'Recebeu bases antecipadas' : 'Recebeu bases remarcadas') : (EVENTO[e.evento] || e.evento)}</b>${e.quantidade !== null && e.quantidade !== undefined ? ` · ${bases(e.quantidade)}` : ''}
       ${e.valor_de && e.valor_para ? html` <small>(${e.valor_de} → ${e.valor_para})</small>` : e.valor_para ? html` <small>(para ${e.valor_para})</small>` : e.valor_de ? html` <small>(de ${e.valor_de})</small>` : ''}
       ${e.motivo_texto ? html`<small class="dr-motivo">Motivo: ${e.motivo_texto}</small>` : ''}</span>
     <span class="dr-quem">${quem(e)}</span>

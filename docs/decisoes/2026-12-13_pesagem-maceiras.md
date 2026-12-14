@@ -129,6 +129,15 @@
   PRINTS para o dono antes do backup/produção: abas (A pesar, Na pesagem, Transferências, Feito hoje, Atrasados),
   cards com etiquetas de status à direita, pop-up Usar novo, agendamento para terça, masseira, tablet e celular, claro e
   escuro.
+- 14/12 (Code, execução da 2ª revisão) · FEITO na branch de trabalho (não publicado; aguardando o OK do dono nos prints):
+  itens 1 a 9 como pedido. Detalhes: as bases devolvidas com problema mostram "Voltou com problema: descarte" em
+  vermelho no lugar do "parada há N dias"; o "parada há" conta a partir da devolução (se houve) ou da pesagem; a
+  engenharia vê o mesmo painel na Programação › Pesagem (bases). Agendado para hoje (já liberado) aparece em
+  "Enviado: esperando a masseira receber". Mensagens do banco (v2.43) e avisos com "base(s)" no feminino
+  ("Antecipadas 2 bases", "Base devolvida com problema não pode ser usada: descarte.").
+  Correção achada nos testes: a demonstração (e o cálculo de "há N dias") usava o dia em UTC; entre 21h e 24h de
+  Brasília já contava o dia seguinte. Agora usa sempre o dia de Brasília. Testes: 52 × OK (pesagem/masseiras) e
+  53 × OK (homologação); CONFERÊNCIA da v2.43 toda OK. Prints: 40 (tablet e celular, claro e escuro).
 - 13/12 (chat) · HORÁRIO: `liberar_em` = 00:00 da data de produção no horário de Brasília (America/Sao_Paulo), nunca
   UTC (meia-noite UTC = 21h em Brasília). Todo cálculo novo de "dia" usa `public._hoje()`.
 - 13/12 (Code, durante a implementação; OK final do dono dado no Code) · Detalhes técnicos que surgiram nos testes:

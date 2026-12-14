@@ -40,6 +40,9 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
     e os da homologação.
   - Achado nos prints: Simulação do faturamento só de consulta (diretoria) cortava o nome do cliente; corrigido.
   - Testado também: o banco recusa pesar para programação de dia que já passou (até para o administrador).
+- 14/12: 2ª revisão dos prints (001) e pop-up "Acima do programado" (003) FEITOS na branch (lista no CHANGELOG,
+  v2.43; notas nos arquivos das decisões). Testes 52 × OK + 53 × OK, CONFERÊNCIA OK, 40 prints (tablet/celular,
+  claro/escuro) enviados ao dono. Aguardando o OK dele.
 - PRÓXIMOS PASSOS (só com o OK do dono): BACKUP COMPLETO → aplicar v2.42 e depois v2.43 em produção (Management API,
   CONFERÊNCIA) → publicar o site na `main` → LISTA: 003 e 001 🟢.
 

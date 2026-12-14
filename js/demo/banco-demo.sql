@@ -11039,8 +11039,8 @@ declare l record; v_resto numeric := p_qtd; v_q numeric; v_id bigint; v_t bigint
 begin
   if v_pes is null or v_mac is null then raise exception 'Locais Pesagem e Produção Masseiras não configurados.'; end if;
   for l in select * from public.misturas_lotes where id = any(p_lotes) order by pesado_em, id for update loop
-    if l.situacao <> 'pesagem' then raise exception 'Estes baldes não estão mais na pesagem (atualize a tela).'; end if;
-    if l.data_producao is null then raise exception 'Baldes "Sem programação" não podem ser enviados: use-os numa programação primeiro.'; end if;
+    if l.situacao <> 'pesagem' then raise exception 'Estas bases não estão mais na pesagem (atualize a tela).'; end if;
+    if l.data_producao is null then raise exception 'Bases "Sem programação" não podem ser enviadas: use-as numa programação primeiro.'; end if;
     if l.com_problema then raise exception 'Mistura devolvida com problema não pode ser enviada: descarte.'; end if;
     if v_n = 0 then v_prog := l.programacao_id; v_data := l.data_producao; v_ficha := l.ficha_id; v_mis := l.produto_id;
     elsif l.programacao_id is distinct from v_prog or l.data_producao <> v_data or l.ficha_id <> v_ficha then
@@ -11048,14 +11048,14 @@ begin
     end if;
     v_n := v_n + 1; v_total := v_total + l.quantidade;
   end loop;
-  if v_n = 0 then raise exception 'Nenhum balde para enviar.'; end if;
-  if coalesce(p_qtd, 0) <= 0 then raise exception 'Informe quantos baldes vão.'; end if;
-  if p_qtd > v_total + 0.00005 then raise exception 'Só há % baldes aqui.', public._fmt(v_total); end if;
+  if v_n = 0 then raise exception 'Nenhuma base para enviar.'; end if;
+  if coalesce(p_qtd, 0) <= 0 then raise exception 'Informe quantas bases vão.'; end if;
+  if p_qtd > v_total + 0.00005 then raise exception 'Só há % bases aqui.', public._fmt(v_total); end if;
   if v_data < public._hoje() then
-    raise exception 'Estes baldes eram para %, que já passou: remarque para hoje (ou outro dia) antes de enviar.', to_char(v_data, 'DD/MM');
+    raise exception 'Estas bases eram para %, que já passou: remarque para hoje (ou outro dia) antes de enviar.', to_char(v_data, 'DD/MM');
   end if;
   if v_prog is not null and exists (select 1 from public.programacoes where id = v_prog and (situacao <> 'ativa' or finalizada_em is not null)) then
-    raise exception 'A programação destes baldes foi cancelada ou finalizada.';
+    raise exception 'A programação destas bases foi cancelada ou finalizada.';
   end if;
   -- transferência Pesagem → Produção Masseiras (enviada); data futura = liberada só na data de produção
   v_t := public._transf_mistura(v_pes, v_mac, v_mis, p_qtd, v_prog,
@@ -11097,7 +11097,7 @@ declare t public.transferencias; it record;
 begin
   select * into t from public.transferencias where id = p_t for update;
   if not found then raise exception 'Envio não encontrado.'; end if;
-  if t.situacao = 'recebida' then raise exception 'Estes baldes já foram recebidos na masseira: só voltam pela devolução.'; end if;
+  if t.situacao = 'recebida' then raise exception 'Estas bases já foram recebidas na masseira: só voltam pela devolução.'; end if;
   if t.situacao not in ('enviada', 'separada') then raise exception 'Este envio já está % e não pode ser cancelado.', t.situacao; end if;
   -- desfaz sem depender de quem pede "operar" a Pesagem (o papel já foi conferido por quem chamou)
   for it in select * from public.transferencia_itens where transferencia_id = p_t loop
@@ -11133,7 +11133,7 @@ begin
   if length(btrim(coalesce(p->>'motivo', ''))) < 3 then raise exception 'Escreva o motivo.'; end if;
   if length(p->>'motivo') > 300 then raise exception 'Motivo muito longo (máximo 300 letras).'; end if;
   if not exists (select 1 from public.misturas_lotes where transferencia_id = v_t and situacao in ('agendado', 'enviado')) then
-    raise exception 'Este envio não é de baldes da pesagem (ou já foi recebido).';
+    raise exception 'Este envio não é de bases da pesagem (ou já foi recebido).';
   end if;
   perform public._cancelar_envio(v_t, btrim(p->>'motivo'));
 end $$;
@@ -11227,7 +11227,7 @@ begin
         'de', public._fmt(v_env_tot), 'para', public._fmt(v_recebido_tot), 'motivo', public._texto(p,'observacao'),
         'origem_id', t.origem_id, 'destino_id', t.destino_id,
         'programacao_id', (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id)));
-      perform public._avisar_engenharia('divergencia', format('%s: enviados %s, recebidos %s baldes (%s → %s). %s',
+      perform public._avisar_engenharia('divergencia', format('%s: enviadas %s, recebidas %s bases (%s → %s). %s',
         case when v_devol then 'Devolução da masseira' else 'Envio da pesagem' end, public._fmt(v_env_tot), public._fmt(v_recebido_tot),
         public._nome_local(t.origem_id), public._nome_local(t.destino_id), coalesce(public._texto(p,'observacao'), '')),
         (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id));
@@ -11252,19 +11252,19 @@ begin
   select * into v_prog from public.programacoes where id = (p->>'programacao_id')::bigint for update;
   if not found or v_prog.situacao <> 'ativa' or v_prog.finalizada_em is not null then raise exception 'Programação não encontrada, cancelada ou finalizada.'; end if;
   if v_prog.data < public._hoje() then raise exception 'Esta programação é de um dia que já passou.'; end if;
-  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantos baldes vai usar.'; end if;
+  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantas bases vai usar.'; end if;
   select coalesce(sum(quantidade), 0) into v_disp from public.misturas_lotes
    where situacao = 'pesagem' and programacao_id is null and data_producao is null and not com_problema and ficha_id = v_prog.ficha_id;
   v_falta := greatest(v_prog.quantidade - public._pesado_prog(v_prog.id), 0);
   -- segurança alimentar (revisão dos prints): balde que voltou COM PROBLEMA nunca é reaproveitado
   if p ? 'lotes' and exists (select 1 from public.misturas_lotes where id in (select (jsonb_array_elements_text(p->'lotes'))::bigint) and com_problema) then
-    raise exception 'Balde devolvido com problema não pode ser usado: descarte.';
+    raise exception 'Base devolvida com problema não pode ser usada: descarte.';
   end if;
   if v_disp <= 0.00005 and exists (select 1 from public.misturas_lotes where situacao = 'pesagem' and programacao_id is null and com_problema and ficha_id = v_prog.ficha_id) then
-    raise exception 'Os baldes desta massa voltaram com problema e não podem ser usados: descarte.';
+    raise exception 'As bases desta massa voltaram com problema e não podem ser usadas: descarte.';
   end if;
-  if v_q > v_disp + 0.00005 then raise exception 'Só há % baldes desta massa sem programação.', public._fmt(v_disp); end if;
-  if v_q > v_falta + 0.00005 then raise exception 'Esta programação só precisa de mais % baldes.', public._fmt(v_falta); end if;
+  if v_q > v_disp + 0.00005 then raise exception 'Só há % bases desta massa sem programação.', public._fmt(v_disp); end if;
+  if v_q > v_falta + 0.00005 then raise exception 'Esta programação só precisa de mais % bases.', public._fmt(v_falta); end if;
   v_resto := v_q;
   for l in select * from public.misturas_lotes
             where situacao = 'pesagem' and programacao_id is null and data_producao is null and not com_problema and ficha_id = v_prog.ficha_id
@@ -11297,19 +11297,19 @@ begin
   perform public._operador_acao(p, case when public.pode('programacao') then null else 'pesagem' end);
   if v_motivo is null or length(v_motivo) < 3 then raise exception 'Informe o motivo.'; end if;
   if length(v_motivo) > 300 then raise exception 'Motivo muito longo (máximo 300 letras).'; end if;
-  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantos baldes.'; end if;
+  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantas bases.'; end if;
   if jsonb_typeof(coalesce(p->'lotes', 'null'::jsonb)) <> 'array' or jsonb_array_length(p->'lotes') > 200 then raise exception 'Lista inválida.'; end if;
   select array_agg((x)::bigint) into v_lotes from jsonb_array_elements_text(p->'lotes') x;
   for l in select * from public.misturas_lotes where id = any(v_lotes) order by pesado_em, id for update loop
-    if l.situacao not in ('pesagem','agendado') then raise exception 'Só dá para remarcar baldes na pesagem ou agendados (não recebidos).'; end if;
-    if l.programacao_id is null then raise exception 'Baldes sem programação: use "Usar" na programação de destino.'; end if;
+    if l.situacao not in ('pesagem','agendado') then raise exception 'Só dá para remarcar bases na pesagem ou agendadas (não recebidas).'; end if;
+    if l.programacao_id is null then raise exception 'Bases sem programação: use "Usar" na programação de destino.'; end if;
     if v_n = 0 then v_prog := l.programacao_id; v_data_ant := l.data_producao;
     elsif l.programacao_id <> v_prog then raise exception 'Remarque uma programação por vez.'; end if;
     v_n := v_n + 1; v_total := v_total + l.quantidade;
     if l.situacao = 'agendado' and not (l.transferencia_id = any(v_ts)) then v_ts := v_ts || l.transferencia_id; end if;
   end loop;
-  if v_n = 0 then raise exception 'Nenhum balde escolhido.'; end if;
-  if v_q > v_total + 0.00005 then raise exception 'Só há % baldes aqui.', public._fmt(v_total); end if;
+  if v_n = 0 then raise exception 'Nenhuma base escolhida.'; end if;
+  if v_q > v_total + 0.00005 then raise exception 'Só há % bases aqui.', public._fmt(v_total); end if;
   select * into v_orig from public.programacoes where id = v_prog for update;
   select * into v_dest from public.programacoes where id = (p->>'destino_id')::bigint for update;
   if not found or v_dest.situacao <> 'ativa' or v_dest.finalizada_em is not null then
@@ -11319,7 +11319,7 @@ begin
   if v_dest.ficha_id <> v_orig.ficha_id then raise exception 'A programação de destino precisa ser da mesma massa.'; end if;
   if v_dest.data < public._hoje() then raise exception 'Não dá para remarcar para um dia que já passou.'; end if;
   v_falta := greatest(v_dest.quantidade - public._pesado_prog(v_dest.id), 0);
-  if v_q > v_falta + 0.00005 then raise exception 'A programação de % só precisa de mais % baldes.', to_char(v_dest.data, 'DD/MM'), public._fmt(v_falta); end if;
+  if v_q > v_falta + 0.00005 then raise exception 'A programação de % só precisa de mais % bases.', to_char(v_dest.data, 'DD/MM'), public._fmt(v_falta); end if;
 
   -- agendados: o envio é cancelado; os baldes que não forem remarcados voltam a ser agendados como estavam
   foreach v_t in array v_ts loop perform public._cancelar_envio(v_t, 'Remarcação: ' || v_motivo); end loop;
@@ -11367,8 +11367,8 @@ begin
       'de', to_char(v_orig.data, 'DD/MM/YYYY'), 'para', to_char(v_dest.data, 'DD/MM/YYYY'), 'motivo', v_motivo,
       'detalhe', jsonb_build_object('origem_programacao_id', v_orig.id)));
   perform public._avisar_engenharia('remarcacao', format('%s %s %s de %s: de %s para %s. A programação de %s passou de %s para %s. Motivo: %s',
-    case when v_dest.data < v_orig.data then 'Antecipado' else 'Remarcado' end || case when v_q = 1 then '' else 's' end,
-    public._fmt(v_q), case when v_q = 1 then 'balde' else 'baldes' end,
+    case when v_dest.data < v_orig.data then 'Antecipada' else 'Remarcada' end || case when v_q = 1 then '' else 's' end,
+    public._fmt(v_q), case when v_q = 1 then 'base' else 'bases' end,
     (select nome from public.fichas_tecnicas where id = v_orig.ficha_id), to_char(v_orig.data, 'DD/MM'), to_char(v_dest.data, 'DD/MM'),
     to_char(v_orig.data, 'DD/MM'), public._fmt(v_orig.quantidade), public._fmt(greatest(v_orig.quantidade - v_q, 0)), v_motivo), v_orig.id);
   return v_q;
@@ -11407,9 +11407,9 @@ begin
   if v_cod <> 'outro' and nullif(btrim(coalesce(p->>'motivo_texto','')), '') is not null then v_txt := v_txt || ': ' || btrim(p->>'motivo_texto'); end if;
   select * into v_prog from public.programacoes where id = (p->>'programacao_id')::bigint;
   if not found then raise exception 'Programação não encontrada.'; end if;
-  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantos baldes vai devolver.'; end if;
+  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantas bases vai devolver.'; end if;
   v_sobra := public._sobra_prog(v_prog.id);
-  if v_q > v_sobra + 0.00005 then raise exception 'Só sobraram % baldes desta massa aqui.', public._fmt(v_sobra); end if;
+  if v_q > v_sobra + 0.00005 then raise exception 'Só sobraram % bases desta massa aqui.', public._fmt(v_sobra); end if;
   v_mis := public._mistura_da_ficha(v_prog.ficha_id);
   v_t := public._transf_mistura(v_mac, v_pes, v_mis, v_q, v_prog.id, 'Devolução da masseira: ' || v_txt);
   update public.transferencias set operador_id = v_oper where id = v_t;
@@ -11453,7 +11453,7 @@ begin
   v_txt := case v_cod when 'contaminacao' then 'Contaminação' when 'caiu' then 'Caiu ou derramou' when 'sujeira' then 'Sujeira ou corpo estranho'
                       when 'tempo' then 'Passou do tempo de uso' else btrim(p->>'motivo_texto') end;
   if v_cod <> 'outro' and nullif(btrim(coalesce(p->>'motivo_texto','')), '') is not null then v_txt := v_txt || ': ' || btrim(p->>'motivo_texto'); end if;
-  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantos baldes vai descartar.'; end if;
+  if coalesce(v_q, 0) <= 0 then raise exception 'Informe quantas bases vai descartar.'; end if;
   if jsonb_typeof(coalesce(p->'lotes', 'null'::jsonb)) <> 'array' or jsonb_array_length(p->'lotes') > 200 then raise exception 'Lista inválida.'; end if;
   select array_agg((x)::bigint) into v_lotes from jsonb_array_elements_text(p->'lotes') x;
   for l in select * from public.misturas_lotes where id = any(v_lotes) for update loop
@@ -11462,8 +11462,8 @@ begin
     elsif l.ficha_id <> v_ficha then raise exception 'Descarte uma massa por vez.'; end if;
     v_n := v_n + 1; v_total := v_total + l.quantidade;
   end loop;
-  if v_n = 0 then raise exception 'Nenhum balde escolhido.'; end if;
-  if v_q > v_total + 0.00005 then raise exception 'Só há % baldes aqui.', public._fmt(v_total); end if;
+  if v_n = 0 then raise exception 'Nenhuma base escolhida.'; end if;
+  if v_q > v_total + 0.00005 then raise exception 'Só há % bases aqui.', public._fmt(v_total); end if;
   v_resto := v_q;
   for l in select * from public.misturas_lotes where id = any(v_lotes) order by com_problema desc, pesado_em, id loop
     exit when v_resto <= 0.00005;
@@ -11480,7 +11480,7 @@ begin
     v_resto := v_resto - v_x;
   end loop;
   perform public._avisar_engenharia('descarte', format('%s %s %s de %s na pesagem. Motivo: %s',
-    case when v_q = 1 then 'Descartado' else 'Descartados' end, public._fmt(v_q), case when v_q = 1 then 'balde' else 'baldes' end, (select nome from public.fichas_tecnicas where id = v_ficha), v_txt), v_prog);
+    case when v_q = 1 then 'Descartada' else 'Descartadas' end, public._fmt(v_q), case when v_q = 1 then 'base' else 'bases' end, (select nome from public.fichas_tecnicas where id = v_ficha), v_txt), v_prog);
   return v_q;
 end $$;
 
@@ -12001,9 +12001,9 @@ select 'Funções novas protegidas (login + papel)',
                      'descartar_mistura','perder_massa','sobras_masseira','alertas_producao','ciente_avisos_engenharia')
                      and p.prosecdef and not has_function_privilege('anon', p.oid, 'execute')) = 9 then 'OK' else 'ATENÇÃO' end
 union all
-select 'Balde devolvido com problema nunca é reaproveitado',
+select 'Base devolvida com problema nunca é reaproveitada',
        case when pg_get_functiondef('public.usar_mistura(jsonb)'::regprocedure) like '%not com_problema%'
-             and pg_get_functiondef('public.usar_mistura(jsonb)'::regprocedure) like '%com problema não pode ser usado%' then 'OK' else 'ATENÇÃO' end
+             and pg_get_functiondef('public.usar_mistura(jsonb)'::regprocedure) like '%com problema não pode ser usada%' then 'OK' else 'ATENÇÃO' end
 union all
 select 'Funções internas fechadas para usuários',
        case when not has_function_privilege('authenticated', 'public._diario(text,jsonb)', 'execute')

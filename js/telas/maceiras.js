@@ -12,7 +12,7 @@ import { EntrarOperador } from '../entrar-operador.js';
 import { itensDaMasseira, emCascata } from '../estrutura.js';
 import { FaixaAviso, useAlertaSonoro, avisosPendentes } from '../aviso-producao.js';
 import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, saldoLocal, localTipo, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
-import { ModalDevolver, ModalPerderMassa, diaTexto, baldes, nq } from '../misturas.js';
+import { ModalDevolver, ModalPerderMassa, diaTexto, bases, nq } from '../misturas.js';
 
 const ehFermento = (p) => /ferment/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
 const ehFarinha = (p) => /farinha/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
@@ -66,9 +66,9 @@ export function TelaMaceiras() {
   <div class="maceiras-tela">
     ${sobras.length > 0 && html`<section class="sobra-ontem" aria-labelledby="tit-sobra">
       <div class="so-cab"><span class="so-ico" aria-hidden="true"><${Icone} nome="aviso" tam=${26} /></span>
-        <div><h2 id="tit-sobra">Sobra de ontem: devolva para a pesagem</h2><p>Estes baldes eram de ontem e não podem ser batidos hoje.</p></div></div>
+        <div><h2 id="tit-sobra">Sobra de ontem: devolva para a pesagem</h2><p>Estas bases eram de ontem e não podem ser batidas hoje.</p></div></div>
       <div class="so-lista">${sobras.map((x) => { const nome = dados.mapa.ficha.get(x.ficha_id)?.nome || 'Massa'; return html`<div class="so-item" key=${x.programacao_id}>
-        <div class="so-info"><b>${nome} · <span class="so-qtd">${baldes(x.sobra)}</span></b>
+        <div class="so-info"><b>${nome} · <span class="so-qtd">${bases(x.sobra)}</span></b>
           <small>${x.situacao === 'cancelada' ? `Programação cancelada (${diaTexto(x.data)})` : `Produção de ${diaTexto(x.data)}`}${x.recebido_em ? ` · recebido ${diaLocalTexto(x.recebido_em)} às ${hora(x.recebido_em)}` : ''}</small></div>
         <button type="button" class="btn btn-amarelo so-botao" onClick=${exigir(() => setDevolver({ programacaoId: x.programacao_id, nome, data: x.data, sobra: Number(x.sobra) }))}>
           <${Icone} nome="devolver" tam=${24} /> Devolver</button></div>`; })}</div>
@@ -84,12 +84,13 @@ export function TelaMaceiras() {
       <div class="ep-lista">${emProd.map((b) => {
         const m = dados.mapa.maceira.get(b.maceira_id); const min = duracaoBatelada(b, agora);
         return html`<div class="ep-item" key=${b.id}>
-          <div class="ep-info"><b class="ep-mac"><${Icone} nome="masseira" tam=${26} /> ${m?.nome || 'Masseira'}</b><span>${dados.mapa.ficha.get(b.ficha_id)?.nome}</span>
-            <small>começou ${hora(b.iniciada_em)}${b.operador_id ? ` · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}` : ''}</small>
-            <${SeloTempo} estado=${estadoTempo(min, prazoBatelada(dados, b.ficha_id, m))} min=${min} grande /></div>
+          <div class="ep-info"><small class="ep-mac"><${Icone} nome="masseira" tam=${18} /> ${m?.nome || 'Masseira'}</small>
+            <b class="ep-receita">${dados.mapa.ficha.get(b.ficha_id)?.nome}</b>
+            <span class="ep-comecou">começou ${hora(b.iniciada_em)}${b.operador_id ? ` · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}` : ''}</span>
+            <${SeloTempo} estado=${estadoTempo(min, prazoBatelada(dados, b.ficha_id, m))} min=${min} grande />
+            <button type="button" class="ep-perdi" disabled=${!opera} onClick=${exigir(() => setPerder(b))}><${Icone} nome="lixeira" tam=${16} /> Perda da massa</button></div>
           <div class="ep-botoes">
             <button class="ep-botao" disabled=${!opera} onClick=${exigir(() => setFinalizar({ bs: [b] }))}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>
-            <button type="button" class="btn btn-perigo-contorno ep-perdi" disabled=${!opera} onClick=${exigir(() => setPerder(b))}><${Icone} nome="lixeira" tam=${20} /> Perdi esta massa</button>
           </div>
         </div>`;
       })}</div>

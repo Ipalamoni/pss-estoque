@@ -27,6 +27,19 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
   ("E o outro balde?") e na linha do tempo ("-1 balde", "para 14/12").
 - Montada em cima da v2.42 (homologação): a pesagem acima do programado (R15) continua pedindo o motivo, agora
   contando o que já foi pesado pelos baldes.
+- **2ª revisão dos prints (14/12)**: "balde" virou **base** em todo o sistema (telas, pop-ups, mensagens do banco,
+  Diário); aba **Transferências** na pesagem (Enviado, Agendado, Voltando para você, Diferença) e "Na pesagem" só com
+  o que está disponível; aba **Atrasados** (cinza, só informativa, só aparece se houver); etiquetas de situação à
+  direita dos cards (Transferido, Agendado · ter 15/12, Recebido, Voltando); agendamento sempre com dia da semana e
+  data ("Enviar p/ terça 15/12"); pop-up **Usar** com 3 botões (Usar as bases · Pesar sem usar · Voltar), sem pergunta
+  de motivo; cards "Sem programação" com "Parada há N dias" (1 dia amarelo, 2+ vermelho); leitura "bater o olho"
+  (nome da receita grande, linha do que fazer com ícone e cor, número principal grande, detalhes pequenos em cinza);
+  tablet da masseira com o nome da masseira pequeno em cima, receita em destaque, "começou 15:21 · Maria" maior e
+  botão discreto **Perda da massa** longe do Finalizar.
+- **Pop-up "Acima do programado"** (decisão 003, R15): paleta amarela, números grandes e motivo por botões (Engenharia
+  pediu · Adiantar a produção de amanhã · Repor perda · Outro motivo (escrever)); o motivo continua gravado.
+- Correção: na demonstração e no "há N dias", o dia era o de UTC (entre 21h e 24h já contava o dia seguinte); agora
+  é sempre o dia de Brasília.
 
 ## 09/12/2026 · v2.42.0 (app + banco) · decisões da homologação (questionário do dono) · PRONTA NA BRANCH, aguardando o OK do dono (não publicada; o banco de produção está na v2.41)
 - **Pedido de compra**: preço do item travado depois do recebimento (R1); data do pedido travada depois de emitido e

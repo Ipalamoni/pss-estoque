@@ -32,6 +32,8 @@ const P = {
   // balão de conversa com telefone (genérico, não é a marca do WhatsApp)
   whatsapp: 'M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3zM9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-2z',
   voltar: 'M19 12H5M12 19l-7-7 7-7',
+  setaDir: 'M5 12h14M12 5l7 7-7 7',
+  check: 'M20 6 9 17l-5-5',
   recolher: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
   expandir: 'M13 17l5-5-5-5M6 17l5-5-5-5',
   programacao: 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14l2 2 4-4',

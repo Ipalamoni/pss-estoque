@@ -2188,3 +2188,48 @@ html[data-tema="escuro"] {
 .nota-fiscal { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; margin-bottom: 8px; }
 .nota-fiscal .campo { flex: 1 1 260px; max-width: 520px; margin-bottom: 0; }
 .nota-fiscal .check { min-height: 44px; align-items: center; }
+
+/* =====================================================================
+   VERSÃO 2.43 — 2ª revisão dos prints (decisão 001): leitura "bater o olho", situação das bases à direita do card,
+   aba Transferências, pop-up Usar com 3 botões, Acima do programado na paleta, masseira em produção
+   ===================================================================== */
+/* linha 1 = NOME DA RECEITA, grande e na cor do texto; nada no card compete com ele */
+.cm-titulo { font-size: 1.3rem; line-height: 1.2; color: var(--texto); }
+.cm-sobre { font-size: .8rem; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: .05em; }
+/* linha 2 = o que fazer / situação: ícone + cor da paleta, negrito */
+.cm-faz { display: inline-flex; align-items: center; gap: 6px; font-size: 1.05rem; font-weight: 800; }
+.cm-faz svg { flex: 0 0 auto; }
+.cf-azul { color: var(--azul); } .cf-amarelo { color: var(--amarelo); } .cf-vermelho { color: var(--vermelho); }
+.cf-verde { color: var(--verde); } .cf-cinza { color: var(--texto-2); }
+/* o número que importa grande; os outros menores e cinza; detalhes pequenos */
+.cm-nums { align-items: flex-end; }
+.cm-nums .forte b { font-size: 1.65rem; font-weight: 900; line-height: 1.1; }
+.cm-nums span:not(.forte) b { font-size: .95rem; font-weight: 700; color: var(--texto-2); }
+.cm-sub { font-size: .82rem; }
+/* situação das bases (à direita): → Transferido · ⏰ Agendado · ✓ Recebido · ← Voltando */
+.cm-status { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex: 0 0 auto; }
+.cm-st { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; border: 2px solid; font-size: .95rem; font-weight: 800; white-space: nowrap; }
+.cm-st svg { flex: 0 0 auto; }
+.cs-azul { color: var(--azul); background: var(--azul-f); border-color: var(--azul); }
+.cs-verde { color: var(--verde); background: var(--verde-f); border-color: var(--verde); }
+.cs-amarelo { color: var(--amarelo); background: var(--amarelo-f); border-color: var(--amarelo-b); }
+.cs-vermelho { color: var(--vermelho); background: var(--vermelho-f); border-color: var(--vermelho); }
+/* pop-up Usar: 3 botões grandes */
+.pop-escolha { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.pop-escolha .btn { width: 100%; min-height: 64px; justify-content: center; font-size: 1.15rem; }
+/* Acima do programado: números grandes na faixa amarela */
+.pop-conta-amarela { background: var(--amarelo-f); border-color: var(--amarelo-b); }
+.pop-conta-amarela b { font-size: 1.75rem; color: var(--texto); }
+/* masseira em produção: masseira pequena em cima, receita em destaque, "Perda da massa" pequeno e longe do Finalizar */
+.ep-info .ep-mac { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: .85rem; font-weight: 700;
+  color: var(--texto-2); text-transform: uppercase; letter-spacing: .05em; }
+.ep-info > b.ep-receita { font-size: 1.45rem; font-weight: 900; line-height: 1.2; color: var(--texto); text-transform: none; }
+.ep-info span.ep-comecou { font-size: 1rem; font-weight: 600; color: var(--texto); }
+.ep-info .ep-perdi { align-self: center; margin-top: 16px; min-height: 44px; padding: 0 14px; border: 1px solid var(--vermelho); border-radius: 10px;
+  background: transparent; color: var(--vermelho); font: inherit; font-size: .9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ep-info .ep-perdi:disabled { opacity: .5; cursor: not-allowed; }
+.ep-info .ep-perdi:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .cm-status { flex-direction: row; flex-wrap: wrap; }
+  .cm-titulo { font-size: 1.25rem; }
+}

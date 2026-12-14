@@ -2,8 +2,8 @@
 // PESAGEM (tablet da balança) · v2.43 (decisão 001 do chat, 13/12/2026)
 // O tablet fica com um usuário só (papel "pesagem") e mostra SÓ esta tela, sem menu.
 // Olhar é livre. Cada AÇÃO pede o nome e a senha de 6 números da operadora; depois da ação ela sai sozinha.
-// v2.43: três abas · A pesar (por data de produção) · Na pesagem (devoluções, baldes por data, "Sem programação")
-//        · Feito hoje (tudo o que foi pesado hoje e onde está agora). Pesou = fica na pesagem; o envio é um botão
+// v2.43: abas · A pesar (por data de produção) · Na pesagem (bases aqui, por data, e "Sem programação")
+//        · Transferências · Feito hoje · Atrasados. Pesou = fica na pesagem; o envio é um botão
 //        (data de hoje = vai na hora; data futura = agendado, os padeiros só veem a partir das 00:00 do dia).
 // O mesmo painel aparece na tela "Programação e pesagem" (aba Pesagem), sem pedir a senha (quem entrou é quem fez).
 // =====================================================================
@@ -15,7 +15,7 @@ import { useFluxo, localTipo } from '../producao-util.js';
 import { AvisoPesagem } from './ordem-pesagem.js';
 import { ModalBaixa, ModalBaixaGrupo, useProducoes } from './producao.js';
 import { FaixaGrupo, CardMistura, Numeros, Selo, Marca, MaisAcoes, ModalUsar, ModalEnviar, ModalRemarcar, ModalCancelarEnvio, ModalReceberDevolucao,
-  ModalDescartar, faixaDaData, diaTexto, paraQuando, haQuanto, ddmm, baldes, nq, hora } from '../misturas.js';
+  ModalDescartar, faixaDaData, diaTexto, diaSem, diaCurto, paraQuando, haQuanto, diasDesde, ddmm, bases, concorda, nq, hora, ST } from '../misturas.js';
 
 export function TelaPesagemTablet() {
   const [pedindo, setPedindo] = useState(null);     // função que roda depois do nome + senha
@@ -41,6 +41,9 @@ function agrupar(lista) {
 const porData = (lista, campo = 'data') => { const m = new Map(); lista.forEach((x) => m.set(x[campo], [...(m.get(x[campo]) || []), x])); return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))); };
 
 // comOperador(f): no tablet pede nome + senha e chama f(operadora); fora do tablet chama f(null)
+// 2ª revisão dos prints (13/12): abas A pesar · Na pesagem (só o que está aqui e disponível) · Transferências
+// (enviado, agendado, voltando, diferença) · Feito hoje · Atrasados (só aparece quando há). Cada card mostra à direita
+// o que já aconteceu com as bases daquela receita/dia (Transferido, Agendado, Recebido, Voltando).
 export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const { dados, podeFazer } = useApp();
   const h = hojeISO();
@@ -63,139 +66,180 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const lotes = dados.lotes || [];
   const semProg = lotes.filter((l) => l.situacao === 'pesagem' && !l.programacao_id && !l.data_producao);
   const semProgBons = (fichaId) => semProg.filter((l) => l.ficha_id === fichaId && !l.com_problema);
+  // etiquetas de situação (à direita do card) das programações "ids" de um dia
+  const statusDe = (ids, data) => {
+    const soma = (c) => ids.reduce((t, id) => t + Number(fx.get(id)?.[c] || 0), 0);
+    const volt = somar(lotes.filter((l) => l.situacao === 'devolvendo' && ids.includes(l.devolvido_de_prog)));
+    const tr = soma('a_caminho'), ag = soma('agendado'), rc = soma('recebido');
+    return [tr > 0.0001 && ST.transferido(tr), ag > 0.0001 && ST.agendado(ag, data), rc > 0.0001 && ST.recebido(rc), volt > 0.0001 && ST.voltando(volt)];
+  };
 
   // ----- A PESAR -----
   const aPesar = ativas.filter((p) => falta(p) > 0.0001).sort(ordemP);
   const atrasados = aPesar.filter((p) => p.data < h);
   const futuros = aPesar.filter((p) => p.data >= h);
   const gruposPesar = porData(agrupar(futuros).map((g) => ({ data: g[0].data, g })));
-  // ----- NA PESAGEM -----
+  // ----- NA PESAGEM (só o que está aqui e disponível) -----
+  const naPesagem = lotes.filter((l) => l.situacao === 'pesagem' && l.data_producao);
+  const gruposNa = porData(naPesagem, 'data_producao');
+  const semProgGrupos = [...semProg.reduce((m, l) => { const k = `${l.ficha_id}|${l.com_problema}`; return m.set(k, [...(m.get(k) || []), l]); }, new Map()).values()];
+  // ----- TRANSFERÊNCIAS -----
   const pes = localTipo(dados, 'pesagem'); const mac = localTipo(dados, 'maceiras');
   const devolucoes = dados.transferencias.filter((t) => t.situacao === 'enviada' && mac && pes && t.origem_id === mac.id && t.destino_id === pes.id);
   const divergencias = lotes.filter((l) => l.situacao === 'divergencia');
-  const comData = lotes.filter((l) => ['pesagem', 'agendado'].includes(l.situacao) && l.data_producao);
-  const gruposNa = porData(comData, 'data_producao');
-  const semProgGrupos = [...semProg.reduce((m, l) => { const k = `${l.ficha_id}|${l.com_problema}`; return m.set(k, [...(m.get(k) || []), l]); }, new Map()).values()];
+  const indo = lotes.filter((l) => l.situacao === 'enviado' || (l.situacao === 'agendado' && l.data_producao <= h));
+  const agendados = lotes.filter((l) => l.situacao === 'agendado' && l.data_producao > h);
+  const porTransf = (ls) => [...ls.reduce((m, l) => m.set(l.transferencia_id, [...(m.get(l.transferencia_id) || []), l]), new Map()).values()];
+  const gIndo = porTransf(indo); const gAgd = porTransf(agendados).sort((a, b) => String(a[0].data_producao).localeCompare(String(b[0].data_producao)));
   // ----- FEITO HOJE -----
   const feitoHoje = prods.filter((p) => diaLocal(p.data_hora) === h);
+  const gAtras = agrupar(atrasados);
 
   const nCards = (grupos) => grupos.reduce((s, [, l]) => s + l.length, 0);
-  const qNa = devolucoes.length + divergencias.length + new Set(comData.map((l) => `${l.data_producao}|${l.programacao_id || 'a' + l.ficha_id}`)).size + semProgGrupos.length;
+  const porProgDe = (ls) => [...ls.reduce((m, l) => { const k = l.programacao_id || 'a' + l.ficha_id; return m.set(k, [...(m.get(k) || []), l]); }, new Map()).values()];
+  const qNa = gruposNa.reduce((s, [, ls]) => s + porProgDe(ls).length, 0) + semProgGrupos.length;
+  const qTr = gIndo.length + gAgd.length + devolucoes.length + divergencias.length;
   const abas = [
     { id: 'apesar', titulo: html`A pesar <${Selo} cor="amarelo">${nCards(gruposPesar)}</${Selo}>` },
     { id: 'na', titulo: html`Na pesagem <${Selo} cor="azul">${qNa}</${Selo}>` },
+    { id: 'transf', titulo: html`Transferências <${Selo} cor=${devolucoes.length || divergencias.length ? 'amarelo' : 'azul'}>${qTr}</${Selo}>` },
     { id: 'feito', titulo: html`Feito hoje <${Selo} cor="cinza">${feitoHoje.length}</${Selo}>` },
-  ];
+    gAtras.length > 0 && { id: 'atrasados', titulo: html`Atrasados <${Selo} cor="cinza">${gAtras.length}</${Selo}>` },
+  ].filter(Boolean);
+  const abaAtiva = abas.some((a) => a.id === aba) ? aba : 'apesar';
   // destinos para remarcar/antecipar: programações da mesma massa, de hoje em diante, que ainda faltam pesar
   const destinosDe = (fichaId, progOrigem) => ativas.filter((p) => p.ficha_id === fichaId && p.data >= h && p.id !== progOrigem && falta(p) > 0.0001)
     .sort((a, b) => a.data.localeCompare(b.data) || ordemP(a, b)).map((p) => ({ id: p.id, data: p.data, falta: falta(p) }));
+  const nomeT = (ls, t) => { const fId = ls[0]?.ficha_id || dados.mapa.produto.get(dados.transfItens.find((i) => i.transferencia_id === t?.id)?.produto_id)?.ficha_id; return fId ? nomeBase(fId) : 'Base'; };
 
   return html`<div class="painel-pesagem">
     ${pesa && html`<div class="pp-topo">
       <button type="button" class="btn btn-contorno btn-pop" onClick=${() => abrir('avulsa', {})}><${Icone} nome="mais" tam=${20} /> Pesagem avulsa (fora da programação)</button>
     </div>`}
-    <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${abas} ativa=${abaAtiva} aoMudar=${setAba} />
 
-    ${aba === 'apesar' && html`
-      ${!gruposPesar.length && !atrasados.length && html`<p class="vazio-grande"><${Icone} nome="finalizar" tam=${28} /> Nada para pesar. Tudo que foi programado já foi pesado.</p>`}
+    ${abaAtiva === 'apesar' && html`
+      ${!gruposPesar.length && html`<p class="vazio-grande"><${Icone} nome="finalizar" tam=${28} /> Nada para pesar. Tudo que foi programado já foi pesado.</p>`}
       ${gruposPesar.map(([data, gs]) => { const fx2 = faixaDaData(data); return html`<section key=${data}>
         <${FaixaGrupo} cor=${fx2.cor} titulo=${fx2.titulo} />
         <div class="cm-lista">${gs.map(({ g }, i) => {
           const p = g[0]; const f = ficha(p.ficha_id);
           const tot = g.reduce((s, x) => s + falta(x), 0); const pes2 = g.reduce((s, x) => s + pesado(x), 0);
-          const est = g.reduce((s, x) => s + Number(fx.get(x.id)?.do_estoque || 0), 0);
           const bons = semProgBons(p.ficha_id); const disp = somar(bons);
           const alvo = g.find((x) => falta(x) > 0.0001);
           const usarQ = Math.min(disp, falta(alvo));
           const macs = [...new Set(g.map((x) => dados.mapa.maceira.get(x.maceira_id)?.nome).filter(Boolean))];
           const pesar = () => abrir('pesar', { g });
           return html`<${CardMistura} key=${p.id} cor=${fx2.cor} titulo=${html`${data === h ? html`<span class="cm-pos">${i + 1}º</span>` : ''}${nomeBase(p.ficha_id)}`}
+            faz=${disp > 0.0001 ? { cor: 'amarelo', icone: 'aviso', texto: `Use antes ${concorda(disp, 'a base parada', `as ${bases(disp)} paradas`)} aqui` } : null}
             etiquetas=${p.itens_alterados && html`<${Marca} cor="amarelo" icone="trocar">receita alterada</${Marca}>`}
-            acoes=${pesa && html`${disp > 0.0001 && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('usar', { pg: alvo, lotesSem: bons, info: { programado: Number(alvo.quantidade), pesado: pesado(alvo), doEstoque: Number(fx.get(alvo.id)?.do_estoque || 0) } })}>
+            status=${statusDe(g.map((x) => x.id), data)}
+            acoes=${pesa && html`${disp > 0.0001 && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('usar', { g, pg: alvo, lotesSem: bons, info: { programado: Number(alvo.quantidade), pesado: pesado(alvo), doEstoque: Number(fx.get(alvo.id)?.do_estoque || 0) } })}>
                 <${Icone} nome="balde" tam=${20} /> Usar ${nq(usarQ)}</button>`}
               <button type="button" class=${'btn btn-acao ' + (disp > 0.0001 ? 'btn-contorno' : 'btn-azul')} onClick=${pesar}><${Icone} nome="saidas" tam=${20} /> Pesar</button>`}>
+            <${Numeros} itens=${[['Falta pesar', nq(tot), true], ['Programado', nq(somar(g))], ['Pesado', nq(pes2)]]} />
             ${macs.length > 0 && html`<small class="cm-sub">${macs.join(' · ')}${f?.nome_base && f.nome !== f.nome_base ? ` · massa ${f.nome}` : ''}</small>`}
-            <${Numeros} itens=${[['Programado', nq(somar(g))], [est > 0.0001 ? 'Pesado (do estoque)' : 'Pesado', est > 0.0001 ? `${nq(pes2)} (${nq(est)})` : nq(pes2)], ['Falta pesar', nq(tot), true]]} />
-            ${disp > 0.0001 && html`<p class="cm-aviso-amarelo"><${Icone} nome="aviso" tam=${18} /> Você já tem <b>${baldes(disp)}</b> desta massa ${Number(disp) === 1 ? 'parado' : 'parados'} aqui. Use antes de pesar.</p>`}
           </${CardMistura}>`;
-        })}</div></section>`; })}
-      ${atrasados.length > 0 && html`<${FaixaGrupo} cor="cinza" icone="relogio" titulo="Atrasados: dia que já passou" />
-        <p class="nota">Só para saber. Para recuperar, a engenharia aumenta a programação de hoje.</p>
-        <div class="cm-lista cm-secundario">${agrupar(atrasados).map((g) => html`<${CardMistura} key=${g[0].id} cor="cinza" titulo=${nomeBase(g[0].ficha_id)}>
-          <small class="cm-sub">Era para ${diaTexto(g[0].data)}</small>
-          <${Numeros} itens=${[['Programado', nq(somar(g))], ['Pesado', nq(g.reduce((s, x) => s + pesado(x), 0))], ['Não pesado', nq(g.reduce((s, x) => s + falta(x), 0))]]} />
-        </${CardMistura}>`)}</div>`}
-`}
+        })}</div></section>`; })}`}
 
-    ${aba === 'na' && html`
-      ${(devolucoes.length > 0 || divergencias.length > 0) && html`<${FaixaGrupo} cor="azul" icone="devolver" titulo="Devoluções das masseiras para receber" />
-        <div class="cm-lista">${devolucoes.map((t) => {
-          const its = dados.transfItens.filter((i) => i.transferencia_id === t.id);
-          const ls = lotes.filter((l) => l.transferencia_id === t.id && l.situacao === 'devolvendo');
-          const fId = ls[0]?.ficha_id || dados.mapa.produto.get(its[0]?.produto_id)?.ficha_id;
-          const nome = fId ? nomeBase(fId) : (dados.mapa.produto.get(its[0]?.produto_id)?.descricao || 'Base');
-          const motivo = ls[0]?.motivo_texto || String(t.observacao || '').replace(/^Devolução da masseira: /, '');
-          const quem = dados.mapa.operador.get(t.operador_id)?.nome;
-          return html`<${CardMistura} key=${t.id} cor="azul" titulo=${nome}
-            etiquetas=${ls.some((l) => l.com_problema) && html`<${Marca} cor="vermelho" icone="aviso">massa com problema</${Marca}>`}
-            acoes=${pesa && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('receber', { t, itens: its, nome, motivo, problema: ls.some((l) => l.com_problema) })}><${Icone} nome="finalizar" tam=${20} /> Receber</button>`}>
-            <${Numeros} itens=${[['Devolvido', baldes(somar(its)), true]]} />
-            <small class="cm-sub">Devolvido ${t.enviado_em ? `${haQuanto(t.enviado_em)} às ${hora(t.enviado_em)}` : ''}${quem ? ` por ${quem}` : ''}${motivo ? ` · motivo: ${motivo}` : ''}</small>
-          </${CardMistura}>`;
-        })}
-        ${divergencias.map((l) => html`<${CardMistura} key=${'d' + l.id} cor="vermelho" titulo=${nomeBase(l.ficha_id)}
-          etiquetas=${html`<${Marca} cor="vermelho" icone="aviso">diferença no recebimento</${Marca}>`}>
-          <${Numeros} itens=${[['Não chegou', baldes(l.quantidade), true]]} />
-          <small class="cm-sub">Envio nº ${l.transferencia_id}. A engenharia foi avisada e vai conferir.</small>
-        </${CardMistura}>`)}</div>`}
-
+    ${abaAtiva === 'na' && html`
       ${gruposNa.map(([data, ls]) => {
         const fx2 = faixaDaData(data); const passou = data < h;
-        const porProg = [...ls.reduce((m, l) => { const k = l.programacao_id || 'a' + l.ficha_id; return m.set(k, [...(m.get(k) || []), l]); }, new Map()).values()];
         return html`<section key=${data}><${FaixaGrupo} cor=${fx2.cor} titulo=${passou ? `${fx2.titulo} · remarque para hoje` : fx2.titulo} />
-          <div class="cm-lista">${porProg.map((g) => {
+          <div class="cm-lista">${porProgDe(ls).map((g) => {
             const l0 = g[0]; const nome = nomeBase(l0.ficha_id);
-            const naPes = g.filter((l) => l.situacao === 'pesagem'); const agd = g.filter((l) => l.situacao === 'agendado');
-            const qPes = somar(naPes);
-            const maisVelho = naPes.map((l) => l.pesado_em).sort()[0];
-            const envios = [...agd.reduce((m, l) => m.set(l.transferencia_id, [...(m.get(l.transferencia_id) || []), l]), new Map()).entries()];
+            const qPes = somar(g);
+            const maisVelho = g.map((l) => l.pesado_em).sort()[0];
             const destinos = destinosDe(l0.ficha_id, l0.programacao_id);
-            const remarcaveis = [...naPes, ...agd];
-            const acaoPri = !pesa || !naPes.length ? null : passou
-              ? html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('remarcar', { lotes: remarcaveis, nome, dataAtual: data, destinos })}><${Icone} nome="calendario" tam=${20} /> Remarcar</button>`
-              : html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('enviar', { lotes: naPes, nome, data })}><${Icone} nome="caminhao" tam=${20} /> ${data === h ? 'Enviar agora' : `Enviar p/ ${paraQuando(data)}`}</button>`;
+            const acaoPri = !pesa ? null : passou
+              ? html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('remarcar', { lotes: g, nome, dataAtual: data, destinos })}><${Icone} nome="calendario" tam=${20} /> Remarcar</button>`
+              : html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('enviar', { lotes: g, nome, data })}><${Icone} nome="caminhao" tam=${20} /> ${data === h ? 'Enviar agora' : `Enviar p/ ${paraQuando(data)}`}</button>`;
             return html`<${CardMistura} key=${l0.id} cor=${fx2.cor} titulo=${nome}
               etiquetas=${html`${!l0.programacao_id ? html`<${Marca} cor="cinza">avulsa</${Marca}>` : ''}${g.some((l) => l.do_estoque) ? html`<${Marca} cor="azul" icone="balde">do estoque</${Marca}>` : ''}
                 ${g.some((l) => l.origem === 'devolvida') ? html`<${Marca} cor="azul" icone="devolver">devolvida</${Marca}>` : ''}${g.some((l) => l.troca_ingrediente) ? html`<${Marca} cor="amarelo" icone="trocar">troca de ingrediente</${Marca}>` : ''}`}
+              status=${l0.programacao_id ? statusDe([l0.programacao_id], data) : null}
               acoes=${(pesa || engenharia) && html`${acaoPri}
                 <${MaisAcoes} titulo=${`${nome} · ${diaTexto(data)}`} acoes=${[
-                  !passou && remarcaveis.length && { rotulo: 'Mudar o dia (remarcar ou antecipar)', icone: 'calendario', aoTocar: () => abrir('remarcar', { lotes: remarcaveis, nome, dataAtual: data, destinos }) },
-                  ...envios.map(([t, la]) => ({ rotulo: `Cancelar envio agendado (${baldes(somar(la))})`, icone: 'voltar', aoTocar: () => abrir('cancelarEnvio', { transferenciaId: t, qtd: somar(la), nome, data }) })),
-                  pesa && naPes.length && { rotulo: 'Descartar baldes', icone: 'lixeira', perigo: true, aoTocar: () => abrir('descartar', { lotes: naPes, nome }) },
+                  !passou && { rotulo: 'Mudar o dia (remarcar ou antecipar)', icone: 'calendario', aoTocar: () => abrir('remarcar', { lotes: g, nome, dataAtual: data, destinos }) },
+                  pesa && { rotulo: 'Descartar bases', icone: 'lixeira', perigo: true, aoTocar: () => abrir('descartar', { lotes: g, nome }) },
                 ]} />`}>
-              <${Numeros} itens=${[qPes > 0 && ['Na pesagem', baldes(qPes), true], agd.length && ['Agendado', `${baldes(somar(agd))} p/ ${paraQuando(data)}`]]} />
+              <${Numeros} itens=${[['Aqui na pesagem', bases(qPes), true]]} />
               ${maisVelho && html`<small class="cm-sub">Pesado em ${ddmm(diaLocal(maisVelho))} (${haQuanto(maisVelho)})</small>`}
-              ${agd.length > 0 && html`<small class="cm-sub"><${Icone} nome="calendario" tam=${15} /> Os padeiros só veem a partir das 00:00 de ${diaTexto(data)}.</small>`}
             </${CardMistura}>`;
           })}</div></section>`;
       })}
 
       ${semProgGrupos.length > 0 && html`<${FaixaGrupo} cor="cinza" icone="balde" titulo="Sem programação" />
-        <p class="nota">Baldes que ficaram sem programação (cancelada, remarcada ou devolvidos). Para usar, toque em <b>Usar</b> no card da massa, na aba "A pesar".</p>
+        <p class="nota">Bases que ficaram sem programação (cancelada, remarcada ou devolvidas). Para usar, toque em <b>Usar</b> no card da massa, na aba "A pesar".</p>
         <div class="cm-lista">${semProgGrupos.map((g) => {
           const l0 = g[0]; const nome = nomeBase(l0.ficha_id); const prob = l0.com_problema;
           const dev = g.filter((l) => l.origem === 'devolvida');
+          const desde = g.map((l) => (l.origem === 'devolvida' && l.devolvido_em) || l.pesado_em).filter(Boolean).sort()[0];
+          const dias = diasDesde(desde);
+          const parada = dias >= 1 ? { cor: dias >= 2 ? 'vermelho' : 'amarelo', icone: 'relogio', texto: `Parada há ${dias} ${dias === 1 ? 'dia' : 'dias'}` } : null;
           return html`<${CardMistura} key=${l0.id} cor=${prob ? 'vermelho' : 'cinza'} titulo=${nome}
-            etiquetas=${html`${prob ? html`<${Marca} cor="vermelho" icone="aviso">Devolvida com problema</${Marca}>` : ''}${g.some((l) => l.troca_ingrediente) ? html`<${Marca} cor="amarelo" icone="trocar">troca de ingrediente</${Marca}>` : ''}`}
+            faz=${prob ? { cor: 'vermelho', icone: 'aviso', texto: 'Voltou com problema: descarte' } : parada}
+            etiquetas=${html`${prob && parada ? html`<${Marca} cor=${parada.cor} icone="relogio">${parada.texto}</${Marca}>` : ''}${g.some((l) => l.troca_ingrediente) ? html`<${Marca} cor="amarelo" icone="trocar">troca de ingrediente</${Marca}>` : ''}`}
             acoes=${pesa && (prob ? html`<button type="button" class="btn btn-vermelho btn-acao" onClick=${() => abrir('descartar', { lotes: g, nome })}><${Icone} nome="lixeira" tam=${20} /> Descartar</button>`
-              : html`<${MaisAcoes} titulo=${`${nome} · sem programação`} acoes=${[{ rotulo: 'Descartar baldes', icone: 'lixeira', perigo: true, aoTocar: () => abrir('descartar', { lotes: g, nome }) }]} />`)}>
-            <${Numeros} itens=${[['Na pesagem', baldes(somar(g)), true]]} />
-            <small class="cm-sub">Pesado em ${ddmm(diaLocal(g.map((l) => l.pesado_em).sort()[0]))} (${haQuanto(g.map((l) => l.pesado_em).sort()[0])})${dev.length ? ` · devolvido da masseira em ${ddmm(diaLocal(dev[0].devolvido_em || dev[0].pesado_em))}${dev[0].motivo_texto ? `: ${dev[0].motivo_texto}` : ''}` : ''}</small>
+              : html`<${MaisAcoes} titulo=${`${nome} · sem programação`} acoes=${[{ rotulo: 'Descartar bases', icone: 'lixeira', perigo: true, aoTocar: () => abrir('descartar', { lotes: g, nome }) }]} />`)}>
+            <${Numeros} itens=${[['Aqui na pesagem', bases(somar(g)), true]]} />
+            <small class="cm-sub">Pesado em ${ddmm(diaLocal(g.map((l) => l.pesado_em).sort()[0]))}${dev.length ? ` · devolvido da masseira em ${ddmm(diaLocal(dev[0].devolvido_em || dev[0].pesado_em))}${dev[0].motivo_texto ? `: ${dev[0].motivo_texto}` : ''}` : ''}</small>
           </${CardMistura}>`;
         })}</div>`}
-      ${!qNa && html`<p class="vazio-grande"><${Icone} nome="finalizar" tam=${28} /> Nenhum balde parado na pesagem.</p>`}`}
+      ${!qNa && html`<p class="vazio-grande"><${Icone} nome="finalizar" tam=${28} /> Nenhuma base parada na pesagem.</p>`}`}
 
-    ${aba === 'feito' && html`<${FeitoHoje} prods=${feitoHoje} nomeBase=${nomeBase} />`}
+    ${abaAtiva === 'transf' && html`
+      ${!qTr && html`<p class="vazio-grande"><${Icone} nome="finalizar" tam=${28} /> Nenhuma transferência em andamento.</p>`}
+      ${devolucoes.length > 0 && html`<${FaixaGrupo} cor="amarelo" icone="devolver" titulo="Voltando para você: receber" />
+        <div class="cm-lista">${devolucoes.map((t) => {
+          const its = dados.transfItens.filter((i) => i.transferencia_id === t.id);
+          const ls = lotes.filter((l) => l.transferencia_id === t.id && l.situacao === 'devolvendo');
+          const nome = nomeT(ls, t);
+          const motivo = ls[0]?.motivo_texto || String(t.observacao || '').replace(/^Devolução da masseira: /, '');
+          const quem = dados.mapa.operador.get(t.operador_id)?.nome;
+          const prob = ls.some((l) => l.com_problema);
+          return html`<${CardMistura} key=${t.id} cor="amarelo" titulo=${nome}
+            faz=${{ cor: 'amarelo', icone: 'devolver', texto: `Receber ${bases(somar(its))}` }}
+            etiquetas=${prob && html`<${Marca} cor="vermelho" icone="aviso">massa com problema</${Marca}>`}
+            acoes=${pesa && html`<button type="button" class="btn btn-azul btn-acao" onClick=${() => abrir('receber', { t, itens: its, nome, motivo, problema: prob })}><${Icone} nome="finalizar" tam=${20} /> Receber</button>`}>
+            <small class="cm-sub">Devolvida ${t.enviado_em ? `${haQuanto(t.enviado_em)} às ${hora(t.enviado_em)}` : ''}${quem ? ` por ${quem}` : ''}${motivo ? ` · ${motivo}` : ''}</small>
+          </${CardMistura}>`;
+        })}</div>`}
+      ${divergencias.length > 0 && html`<${FaixaGrupo} cor="vermelho" icone="aviso" titulo="Diferença: engenharia confere" />
+        <div class="cm-lista">${divergencias.map((l) => html`<${CardMistura} key=${'d' + l.id} cor="vermelho" titulo=${nomeBase(l.ficha_id)}
+          faz=${{ cor: 'vermelho', icone: 'aviso', texto: `Não ${concorda(l.quantidade, 'chegou', 'chegaram')} ${bases(l.quantidade)}` }}>
+          <small class="cm-sub">Envio nº ${l.transferencia_id}. A engenharia foi avisada e vai conferir.</small>
+        </${CardMistura}>`)}</div>`}
+      ${gIndo.length > 0 && html`<${FaixaGrupo} cor="azul" icone="setaDir" titulo="Enviado: esperando a masseira receber" />
+        <div class="cm-lista">${gIndo.map((ls) => {
+          const t = dados.transferencias.find((x) => x.id === ls[0].transferencia_id);
+          return html`<${CardMistura} key=${'e' + ls[0].transferencia_id} cor="azul" titulo=${nomeT(ls, t)}
+            faz=${{ cor: 'azul', icone: 'setaDir', texto: `Enviado ${bases(somar(ls))}` }}>
+            <small class="cm-sub">${t?.enviado_em ? `Saiu ${haQuanto(t.enviado_em)} às ${hora(t.enviado_em)}` : 'Enviado'}${ls[0].data_producao ? ` · produção de ${diaTexto(ls[0].data_producao)}` : ''}</small>
+          </${CardMistura}>`;
+        })}</div>`}
+      ${gAgd.length > 0 && html`<${FaixaGrupo} cor="azul" icone="relogio" titulo="Agendado: separado aqui, a masseira busca na data" />
+        <div class="cm-lista">${gAgd.map((ls) => {
+          const data = ls[0].data_producao; const nome = nomeBase(ls[0].ficha_id);
+          const qtd = somar(ls); const destinos = destinosDe(ls[0].ficha_id, ls[0].programacao_id);
+          return html`<${CardMistura} key=${'a' + ls[0].transferencia_id} cor="azul" titulo=${nome}
+            faz=${{ cor: 'azul', icone: 'relogio', texto: `Agendado ${bases(qtd)} · ${diaSem(data)} ${ddmm(data)}` }}
+            acoes=${(pesa || engenharia) && html`<${MaisAcoes} titulo=${`${nome} · agendado para ${diaTexto(data)}`} acoes=${[
+              { rotulo: `Cancelar agendamento (${bases(qtd)})`, icone: 'voltar', aoTocar: () => abrir('cancelarEnvio', { transferenciaId: ls[0].transferencia_id, qtd, nome, data }) },
+              { rotulo: 'Mudar o dia (remarcar ou antecipar)', icone: 'calendario', aoTocar: () => abrir('remarcar', { lotes: ls, nome, dataAtual: data, destinos }) },
+            ]} />`}>
+            <small class="cm-sub">A masseira vê a partir das 00:00 de ${diaTexto(data)}.</small>
+          </${CardMistura}>`;
+        })}</div>`}`}
+
+    ${abaAtiva === 'feito' && html`<${FeitoHoje} prods=${feitoHoje} nomeBase=${nomeBase} />`}
+
+    ${abaAtiva === 'atrasados' && html`<${FaixaGrupo} cor="cinza" icone="relogio" titulo="Atrasados: dia que já passou" />
+      <p class="nota">Só para saber. Para recuperar, a engenharia aumenta a programação de hoje.</p>
+      <div class="cm-lista cm-secundario">${gAtras.map((g) => html`<${CardMistura} key=${g[0].id} cor="cinza" titulo=${nomeBase(g[0].ficha_id)}>
+        <small class="cm-sub">Era para ${diaTexto(g[0].data)}</small>
+        <${Numeros} itens=${[['Não pesado', nq(g.reduce((s, x) => s + falta(x), 0))], ['Programado', nq(somar(g))], ['Pesado', nq(g.reduce((s, x) => s + pesado(x), 0))]]} />
+      </${CardMistura}>`)}</div>`}
 
     ${pop?.tipo === 'pesar' && (pop.g.length > 1
       ? html`<${ModalBaixaGrupo} linhas=${pop.g} feito=${pesado} operador=${pop.op} aoFechar=${() => setPop(null)}
@@ -203,7 +247,7 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
       : html`<${ModalBaixa} pg=${pop.g[0]} feito=${pesado(pop.g[0])} operador=${pop.op} aoFechar=${() => setPop(null)} />`)}
     ${pop?.tipo === 'avulsa' && html`<${BaseAvulsa} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
     ${pop?.tipo === 'usar' && html`<${ModalUsar} pg=${pop.pg} nome=${nomeBase(pop.pg.ficha_id)} lotesSem=${pop.lotesSem} info=${pop.info} operador=${pop.op}
-      aoFechar=${() => setPop(null)} aoDescartar=${(q) => setTimeout(() => setPop({ tipo: 'descartar', lotes: semProgBons(pop.pg.ficha_id), nome: nomeBase(pop.pg.ficha_id), padrao: q, op: pop.op }), 0)} />`}
+      aoFechar=${() => setPop(null)} aoPesar=${() => setPop({ tipo: 'pesar', g: pop.g, op: pop.op })} />`}
     ${pop?.tipo === 'enviar' && html`<${ModalEnviar} lotes=${pop.lotes} nome=${pop.nome} data=${pop.data} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
     ${pop?.tipo === 'remarcar' && html`<${ModalRemarcar} lotes=${pop.lotes} nome=${pop.nome} dataAtual=${pop.dataAtual} destinos=${pop.destinos} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
     ${pop?.tipo === 'cancelarEnvio' && html`<${ModalCancelarEnvio} ...${pop} operador=${pop.op} aoFechar=${() => setPop(null)} />`}
@@ -212,9 +256,9 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   </div>`;
 }
 
-// FEITO HOJE: cada pesagem do dia (da programação e avulsas) e onde os baldes estão agora
+// FEITO HOJE: cada pesagem do dia (da programação e avulsas) e onde as bases estão agora
 const SITUACAO = { pesagem: 'Na pesagem', agendado: 'Agendado', enviado: 'Enviado', recebido: 'Recebido', devolvendo: 'Devolvido', divergencia: 'Diferença', descartado: 'Descartado' };
-const COR_SIT = { pesagem: 'azul', agendado: 'amarelo', enviado: 'verde', recebido: 'verde', devolvendo: 'amarelo', divergencia: 'vermelho', descartado: 'vermelho' };
+const COR_SIT = { pesagem: 'cinza', agendado: 'azul', enviado: 'azul', recebido: 'verde', devolvendo: 'amarelo', divergencia: 'vermelho', descartado: 'vermelho' };
 function FeitoHoje({ prods, nomeBase }) {
   const { dados, api } = useApp();
   const [lotes, setLotes] = useState(null);
@@ -239,14 +283,14 @@ function FeitoHoje({ prods, nomeBase }) {
       }, new Map()).entries()];
       const rot = (k) => {
         if (k === 'semprog') return 'Sem programação';
-        if (k === 'agendado') { const d = ls.find((l) => l.situacao === 'agendado')?.data_producao; return `Agendado p/ ${ddmm(d)}`; }
+        if (k === 'agendado') { const d = ls.find((l) => l.situacao === 'agendado')?.data_producao; return `Agendado · ${diaCurto(d)}`; }
         if (k === 'enviado') { const t = transf(ls.find((l) => l.situacao === 'enviado')?.transferencia_id); return t?.enviado_em ? `Enviado ${hora(t.enviado_em)}` : 'Enviado'; }
         return SITUACAO[k] || k;
       };
       const pg = dados.programacoes.find((x) => x.id === p.programacao_id);
       return html`<${CardMistura} key=${p.id} cor="cinza" titulo=${html`<span class="cm-hora">${hora(p.data_hora)}</span>${nomeBase(p.ficha_id)}`}
         etiquetas=${html`${!p.programacao_id ? html`<${Marca} cor="cinza">avulsa</${Marca}>` : ''}${p.alterada ? html`<${Marca} cor="amarelo" icone="trocar">troca de ingrediente</${Marca}>` : ''}`}>
-        <${Numeros} itens=${[['Pesado', baldes(Number(p.multiplicador)), true], ['Quem pesou', quem(p) || '–'], pg && ['Produção de', diaTexto(pg.data)]]} />
+        <${Numeros} itens=${[['Pesado', bases(Number(p.multiplicador)), true], ['Quem pesou', quem(p) || '–'], pg && ['Produção de', diaTexto(pg.data)]]} />
         <span class="cm-situacoes">${sit.length ? sit.map(([k, q]) => html`<${Marca} key=${k} cor=${k === 'semprog' ? 'cinza' : COR_SIT[k]}>${rot(k)} · ${nq(q)}</${Marca}>`) : html`<${Marca} cor="cinza">–</${Marca}>`}</span>
       </${CardMistura}>`;
     })}</div>`}`;

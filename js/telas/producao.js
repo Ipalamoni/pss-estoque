@@ -16,7 +16,7 @@ import { itensDaPesagem, emCascata } from '../estrutura.js';
 import { QuadroMaceiras } from './quadro-maceiras.js';
 import { OrdemPesagem, AvisoPesagem } from './ordem-pesagem.js';
 import { PainelPesagem } from './pesagem-tablet.js';
-import { AlertasProducao, DiarioProgramacao, diaTexto, baldes } from '../misturas.js';
+import { AlertasProducao, DiarioProgramacao, PopAcima, diaTexto, bases, concorda } from '../misturas.js';
 
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
 const virg = (v) => String(Math.round(Number(v) * 10000) / 10000).replace('.', ',');
@@ -101,9 +101,9 @@ export function TelaProgramacao() {
   const pesagem = podeFazer('saida_receita');
   return html`
     <${Cabecalho} titulo="Programação e pesagem"
-      sub=${engenharia ? 'Programe as receitas por data de produção, a masseira e a ordem. A pesagem pesa os pós e envia os baldes no dia certo.' : 'O que o PCP programou. Pese os pós e envie os baldes na aba Pesagem.'} />
+      sub=${engenharia ? 'Programe as receitas por data de produção, a masseira e a ordem. A pesagem pesa os pós e envia as bases no dia certo.' : 'O que o PCP programou. Pese os pós e envie as bases na aba Pesagem.'} />
     <${AvisoPesagem} />
-    <${Abas} abas=${[{ id: 'dia', titulo: 'Programação do dia' }, ...(pesagem || engenharia ? [{ id: 'pesagem', titulo: 'Pesagem (baldes)' }] : []),
+    <${Abas} abas=${[{ id: 'dia', titulo: 'Programação do dia' }, ...(pesagem || engenharia ? [{ id: 'pesagem', titulo: 'Pesagem (bases)' }] : []),
       ...(engenharia ? [{ id: 'quadro', titulo: 'Quadro das masseiras' }] : []), { id: 'periodo', titulo: 'Programado × produzido (período)' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'pesagem' ? html`<${AlertasProducao} engenharia=${engenharia} /><${PainelPesagem} engenharia=${engenharia} />`
       : aba === 'quadro' ? html`<${QuadroMaceiras} dia=${dia} setDia=${setDia} SeletorDia=${SeletorDia} />` : aba === 'dia' ? html`<${ProgramacaoDia} dia=${dia} setDia=${setDia} engenharia=${engenharia} pesagem=${pesagem} />
@@ -147,7 +147,7 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
   const [verCanceladas, setVerCanceladas] = useState(false);
   if (!prods || !fluxo) return html`<${SeletorDia} dia=${dia} setDia=${setDia} /><${Carregando} />`;
 
-  // v2.43: "pesado" = baldes ligados à programação (pesados aqui ou usados do estoque), pelos lotes
+  // v2.43: "pesado" = bases ligadas à programação (pesados aqui ou usados do estoque), pelos lotes
   const feito = (pg) => Number(fx.get(pg.id)?.pesado || 0);
   const ficha = (id) => dados.mapa.ficha.get(id);
   const perfil = (id) => dados.mapa.perfil.get(id);
@@ -195,7 +195,7 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
       <${Cartao} titulo="Fora da programação" valor=${rec(fora.reduce((s, p) => s + Number(p.multiplicador), 0))} sub=${pl(fora.length, 'lançamento', 'lançamentos')} />
     </div>
     ${engenharia && dia >= hojeISO() && html`<${OrdemPesagem} dia=${dia} feito=${feito} engenharia=${engenharia} pesagem=${false} aoPesar=${setBaixa} />`}
-    ${pesagem && !engenharia && html`<p class="nota">Para pesar, enviar e receber devoluções, use a aba <b>Pesagem (baldes)</b>.</p>`}
+    ${pesagem && !engenharia && html`<p class="nota">Para pesar, enviar e receber devoluções, use a aba <b>Pesagem (bases)</b>.</p>`}
     ${(pesagem || engenharia) && dia < hojeISO() && html`<p class="nota">Dia que já passou: só consulta. A pesagem e as masseiras não lançam mais neste dia; se faltou produção, aumente a programação de hoje.</p>`}
     ${engenharia && html`<${ProgramarRapido} dia=${dia} aoAlterar=${(f, pa) => setEditar({ data: dia, ficha_id: f || null, produto_comercial_id: pa || null, alterar: true })} />`}
     <div class="titulo-com-acao">
@@ -279,7 +279,7 @@ function ProgramarRapido({ dia, aoAlterar }) {
   const op = opcoes.find((o) => o.id === escolha);
   const fichaId = op?.ficha_id || null;
   const [chave, setChave] = useState(0);
-  // v2.43: baldes desta massa "Sem programação" na pesagem (a pesagem pode usar em vez de pesar de novo)
+  // v2.43: bases desta massa "Sem programação" na pesagem (a pesagem pode usar em vez de pesar de novo)
   const semProg = fichaId ? (dados.lotes || []).filter((l) => l.situacao === 'pesagem' && !l.programacao_id && !l.data_producao && !l.com_problema && l.ficha_id === fichaId)
     .reduce((t, l) => t + Number(l.quantidade), 0) : 0;
   async function adicionar() {
@@ -301,7 +301,7 @@ function ProgramarRapido({ dia, aoAlterar }) {
       <button class="btn btn-pri" disabled=${ocupado} onClick=${adicionar}><${Icone} nome="mais" tam=${16} /> Programar</button>
       <button class="btn btn-sec" onClick=${() => aoAlterar(fichaId, op?.pa || null)} title="Programar com outra farinha, outro melhorador…">Com alteração da receita…</button>
     </div>
-    ${semProg > 0.0001 && html`<p class="cm-aviso-amarelo" role="status"><${Icone} nome="aviso" tam=${18} /> Há <b>${baldes(semProg)}</b> desta massa sem programação na pesagem. A pesagem pode usá-los antes de pesar de novo.</p>`}
+    ${semProg > 0.0001 && html`<p class="cm-aviso-amarelo" role="status"><${Icone} nome="aviso" tam=${18} /> Há <b>${bases(semProg)}</b> desta massa sem programação na pesagem. A pesagem pode usá-las antes de pesar de novo.</p>`}
   </section>`;
 }
 
@@ -410,15 +410,19 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
 // Pesagem: dar baixa de N receitas de uma programação
 // operador (v2.28): no tablet da balança, a operadora que pesou (senha de 6 números)
 // v2.42 (R15): pesar ACIMA do programado: aviso laranja + motivo obrigatório (devolve o motivo ou false)
-function motivoAcima(programado, pesado, agora) {
-  return confirmar({ titulo: 'Acima do programado', ok: 'Pesar a mais', cancelar: 'Voltar', grande: true,
-    mensagem: html`<div class="alerta"><b>⚠ Atenção: vai pesar MAIS que o programado.</b><br />
-      Programado <b>${rec(programado)}</b> · já pesado <b>${rec(pesado)}</b> · agora <b>${rec(agora)}</b>.</div>`,
-    texto: { rotulo: 'Motivo (quem pediu e por quê)', minimo: 5, erro: 'Escreva o motivo: quem pediu e por quê.', dica: 'Ex.: o gestor pediu mais 2 para adiantar amanhã' } });
+// v2.42 (R15): acima do programado pede o motivo; o pop-up (PopAcima, misturas.js) segue a paleta e tem os motivos em
+// botões. useAcima(): [pedir(programado, pesado, agora) → Promise<motivo|null>, elemento do pop-up para desenhar]
+function useAcima() {
+  const [pend, setPend] = useState(null);
+  const pedir = (programado, pesado, agora) => new Promise((resolve) => setPend({ programado, pesado, agora, resolve }));
+  const el = pend && html`<${PopAcima} programado=${pend.programado} pesado=${pend.pesado} agora=${pend.agora}
+    aoFim=${(v) => { pend.resolve(v); setPend(null); }} />`;
+  return [pedir, el];
 }
 
 export function ModalBaixa({ pg, feito, aoFechar, operador }) {
   const { dados, recarregar, api } = useApp();
+  const [pedirAcima, popAcima] = useAcima();
   const mp = dados.mapa.produto;
   const pend = Math.max(Number(pg.quantidade) - feito, 0);
   const [mult, setMult] = useState(pend >= 1 || pend === 0 ? '1' : virg(pend));
@@ -442,14 +446,14 @@ export function ModalBaixa({ pg, feito, aoFechar, operador }) {
     // v2.42 (R15): acima do programado avisa e pede o motivo (o banco também exige)
     let acima;
     if (m > pend + 0.0005) {
-      acima = await motivoAcima(Number(pg.quantidade), feito, m);
+      acima = await pedirAcima(Number(pg.quantidade), feito, m);
       if (!acima) return;
     }
     const texto = alterar ? `Alterada na pesagem: ${resumoAlt || 'mesmos ingredientes'}.` : pg.itens_alterados ? `Receita alterada (programação): ${textoAlteracao(pg, dados)}.` : '';
     const r = await executar(() => api.rpc('registrar_producao', { p: { programacao_id: pg.id, ficha_id: pg.ficha_id, multiplicador: m,
       alterada: alterar, itens: alterar ? itensAlt : undefined, observacao: [texto, obs].filter(Boolean).join(' '), motivo_acima: acima,
       ...(operador ? { operador_id: operador.id, pin: operador.pin } : {}) } }),
-      `Pesado: ${baldes(m)} de ${f.nome_base || f.nome}. Estão na aba "Na pesagem": envie quando for a hora.`);
+      `Pesado: ${bases(m)} de ${f.nome_base || f.nome}. ${concorda(m, 'Está', 'Estão')} na aba "Na pesagem": envie quando for a hora.`);
     if (r) { await recarregar(); aoFechar(); }
   }
   return html`<${Modal} titulo=${`Pesar · ${f.codigo} ${f.nome}${operador ? ` · ${operador.nome}` : ''}`} aoFechar=${aoFechar} largo
@@ -486,8 +490,9 @@ export function ModalBaixa({ pg, feito, aoFechar, operador }) {
           <td class="n" data-rotulo="Total"><b>${qu(total, p?.unidade_estoque)}</b></td>
           <td class=${'n' + (falta ? ' texto-vermelho' : '')} data-rotulo="Na pesagem">${qu(sl, p?.unidade_estoque)}${falta ? ' ⚠' : ''}</td></tr>`; })}</tbody></table></div>
     ${its.some((e) => !ehPesagem(e.produto_id)) && html`<p class="nota">Ficam para a masseira (não pesa aqui): ${its.filter((e) => !ehPesagem(e.produto_id)).map((e) => `${mp.get(e.produto_id)?.descricao} ${qu(e.base * m, mp.get(e.produto_id)?.unidade_estoque)}`).join(' · ')}.</p>`}
-    <p class="nota"><${Icone} nome="balde" tam=${16} /> Depois de pesar, os baldes ficam na pesagem (produção de <b>${diaTexto(pg.data)}</b>). O envio é pelo botão <b>Enviar</b>.</p>
+    <p class="nota"><${Icone} nome="balde" tam=${16} /> Depois de pesar, as bases ficam na pesagem (produção de <b>${diaTexto(pg.data)}</b>). O envio é pelo botão <b>Enviar</b>.</p>
     <${Campo} rotulo="Observação (opcional)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
+    ${popAcima}
   </${Modal}>`;
 }
 
@@ -568,6 +573,7 @@ function DetalheProgramacao({ pg, prods, feito, engenharia, pesagem, aoFechar, a
 // (um registro por lançamento, cada um com a operadora). O que passar do total vai para o último lançamento.
 export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar }) {
   const { dados, recarregar, api } = useApp();
+  const [pedirAcima, popAcima] = useAcima();
   const mp = dados.mapa.produto;
   const pg = linhas[0];
   const f = dados.mapa.ficha.get(pg.ficha_id);
@@ -584,7 +590,7 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
     if (!(m > 0)) return avisar('Informe quantas bases foram pesadas.', 'erro');
     let acima;   // v2.42 (R15)
     if (m > total + 0.0005) {
-      acima = await motivoAcima(linhas.reduce((t, x) => t + Number(x.quantidade), 0), linhas.reduce((t, x) => t + feito(x), 0), m);
+      acima = await pedirAcima(linhas.reduce((t, x) => t + Number(x.quantidade), 0), linhas.reduce((t, x) => t + feito(x), 0), m);
       if (!acima) return;
     }
     let resto = m; const partes = [];   // distribui pelos lançamentos, na ordem da pesagem
@@ -596,7 +602,7 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
       if (r === null) { ok = false; break; }
     }
     await recarregar();
-    if (ok) { avisar(`Pesado: ${baldes(m)} de ${f.nome_base || f.nome}. Estão na aba "Na pesagem": envie quando for a hora.`); aoFechar(); }
+    if (ok) { avisar(`Pesado: ${bases(m)} de ${f.nome_base || f.nome}. ${concorda(m, 'Está', 'Estão')} na aba "Na pesagem": envie quando for a hora.`); aoFechar(); }
   }
   return html`<${Modal} titulo=${`Pesar · ${f.nome_base || f.nome}${operador ? ` · ${operador.nome}` : ''}`} aoFechar=${aoFechar} largo
     rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button>
@@ -618,9 +624,10 @@ export function ModalBaixaGrupo({ linhas, feito, operador, aoFechar, aoTrocar })
         return html`<tr><td data-rotulo="Ingrediente"><b>${p?.descricao}</b></td><td class="n" data-rotulo="Por base">${qu(e.base, p?.unidade_estoque)}</td>
           <td class="n" data-rotulo="Total"><b>${qu(t, p?.unidade_estoque)}</b></td>
           <td class=${'n' + (falta ? ' texto-vermelho' : '')} data-rotulo="Na pesagem">${qu(sl, p?.unidade_estoque)}${falta ? ' ⚠' : ''}</td></tr>`; })}</tbody></table></div>
-    <p class="nota"><${Icone} nome="balde" tam=${16} /> Os baldes ficam na pesagem (produção de <b>${diaTexto(pg.data)}</b>). O envio é pelo botão <b>Enviar</b>.</p>
+    <p class="nota"><${Icone} nome="balde" tam=${16} /> As bases ficam na pesagem (produção de <b>${diaTexto(pg.data)}</b>). O envio é pelo botão <b>Enviar</b>.</p>
     <${Campo} rotulo="Observação (opcional)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
     <p class="nota">Precisa trocar um ingrediente? <button class="btn-link" onClick=${aoTrocar}>Pesar com troca de ingrediente</button></p>
+    ${popAcima}
   </${Modal}>`;
 }
 

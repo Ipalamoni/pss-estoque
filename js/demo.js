@@ -25,6 +25,8 @@ async function abrir() {
     const iso = (v) => { const d = new Date(String(v).replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')); return Number.isNaN(d.getTime()) ? v : d.toISOString(); };
     const novo = new PGlite(NOME_BANCO, { parsers: { 1082: (v) => v, 1114: iso, 1184: iso, 1700: (v) => (v === null ? null : Number(v)) } });
     await novo.waitReady;
+    // o dia da demonstração é o de Brasília, como no Supabase (antes, das 21h à meia-noite o banco já estava no dia seguinte)
+    await novo.exec("set timezone to 'America/Sao_Paulo'");
     const existe = await novo.query("select to_regclass('public.versao_banco') is not null as ok");
     if (!existe.rows[0].ok) {
       aviso('Montando o banco de demonstração (só na primeira vez, leva alguns segundos)…');
