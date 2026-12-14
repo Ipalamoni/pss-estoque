@@ -11,6 +11,21 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 14/12/2026 · BACKUP COMPLETO v2.43.0 entregue (`backup_artas_v2.43.0_2026-12-14.zip`; código `6aded9e`)
+- Feito DEPOIS de aplicar a v2.42 e a v2.43 (site e banco v2.43.0): é o sistema como está agora. O de v2.41.0 (abaixo)
+  continua valendo como o ponto de volta de antes da atualização.
+- Varredura desde `586d328`: v2.42 e v2.43 (bases da pesagem, diário da produção, envio agendado, 3ª revisão) e a
+  limpeza dos testes cobrindo as tabelas novas; nada novo fora do repositório.
+- O 1º teste achou 1 diferença de segurança: a trava do inventário (`_inventario_item_protegido`, v2.42) estava
+  fechada em produção também para "logado", mas o arquivo da v2.42 não dizia isso. Corrigido o arquivo (e o banco de
+  demonstração) para reconstruir IGUAL; em produção nada mudou (já estava fechada).
+- Guia do dono e prompt da IA passaram a pedir também a proteção contra senha vazada (Supabase › Authentication) e
+  o 2FA na conta do Supabase.
+- TESTES: 170 arquivos idênticos; restauração 55 × OK (30.355 registros) e SEGURANÇA IGUAL à de produção (164 funções,
+  50 tabelas, 49 regras, 81 gatilhos, 24 tempo real, 1 área privada); reconstrução do zero × site oficial: 10 telas
+  IGUAIS, versão 2.43.0. Sem segredos. SHA-256 `cc37308b…f780af81c5e` (9,0 MB).
+- `6aded9e` é o ponto de partida da varredura do próximo backup. Dono: guardar os DOIS no OneDrive (`ARTAS\Artas Industria\BKP`).
+
 ## ✅ 14/12/2026 · BACKUP COMPLETO v2.41.0 entregue (`backup_artas_v2.41.0_2026-12-14.zip`; código `586d328`)
 - Feito ANTES de aplicar a v2.42 e a v2.43: é o ponto de volta do sistema como estava (site v2.41.0, banco v2.41.0).
 - Varredura desde `ad12ad2`: só a v2.41 (temperatura da massa: banco + telas de fichas, finalizar e masseira); nada

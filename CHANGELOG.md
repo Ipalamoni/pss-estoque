@@ -7,6 +7,12 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 14/12/2026 · Backup completo v2.43.0 (sem mudança no site)
+- Backup do sistema como está agora (código `6aded9e`), todos os testes OK; o de v2.41.0 fica como ponto de volta.
+- Arquivo da v2.42 e banco de demonstração: a trava do inventário fechada também para usuário logado (igual à
+  produção, onde já estava assim; nada mudou lá).
+- Guia do dono e prompt de reconstrução: ligar a proteção contra senha vazada no Supabase e o 2FA da conta.
+
 ## 14/12/2026 · v2.43.0 (app + banco) · PUBLICADA (banco de produção aplicado com CONFERÊNCIA 10 × OK; site na `main`)
 - Decisão 001 do chat (pesagem e masseiras). **Banco v2.43**: cada pesagem vira um lote de baldes com data de produção;
   pesar NÃO envia mais sozinho; um botão "Enviar" (hoje = vai agora; data futura = os padeiros só veem a partir das
