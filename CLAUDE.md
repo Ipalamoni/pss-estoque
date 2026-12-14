@@ -360,6 +360,8 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
   arquivo em `banco/` e bloco de CONFERÊNCIA; versões registradas em `versao_banco`.
 
 ## Pendências (lista viva no ANDAMENTO.md › "PENDÊNCIAS EM ABERTO")
+- 🔜 Para 15/12 (com o dono): botão "parada de máquina por falta de insumos" nas masseiras (forma, carrinho...);
+  conferir por que a masseira batendo não aparecia como "falta finalizar"; cor mais forte na masseira que está batendo.
 - ⏰ Com o dono (lembrete ativo acima): roteiro de testes (compras, transferências, produção); dividir o sistema em
   módulos; dono testar o apontamento da temperatura.
 - Relatório de temperatura das massas para a Qualidade (futuro; o registro funciona desde v2.41).

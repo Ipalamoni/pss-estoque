@@ -244,6 +244,13 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   formulário seguro do chat fechou sozinho de novo; funcionou pelo "Adicionar segredo" do ambiente.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
+🔜 PARA FAZER AMANHÃ, 15/12/2026 (pedido do dono em 14/12; fazer JUNTO com ele):
+1. Masseiras: botão PARADA DE MÁQUINA por FALTA DE INSUMOS: quando o padeiro não consegue finalizar a massa por
+   falta de forma, de carrinho para os pães e coisas assim. Registrar quem, quando, motivo e quanto tempo ficou parada.
+2. CONFERIR um defeito: o dono pôs massas para bater e a masseira NÃO aparecia direito na tela como "batendo, falta
+   finalizar". Achar a causa (o que a tela mostrou × a situação da batelada no banco) e corrigir.
+3. Masseira que está BATENDO com COR mais forte, que se veja de longe (sempre com ícone + texto, não só cor; nos dois temas).
+
 Depende do dono:
 - Tablet da produção: FEITOS pelo dono: tela fixada (30/11), atualização automática desligada e bateria protegida em
   80% (02/12). FALTA: desligar o reinício automático (Assistência do aparelho e bateria › Otimização automática) e
