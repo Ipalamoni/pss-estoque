@@ -9435,7 +9435,7 @@ begin
   end if;
   raise exception 'Registro protegido: % não pode ser alterado nem apagado. Use uma correção.', tg_table_name;
 end $$;
-revoke execute on function public._inventario_item_protegido() from public, anon;
+revoke execute on function public._inventario_item_protegido() from public, anon, authenticated;
 drop trigger if exists protege on public.inventario_itens;
 create trigger protege before update or delete on public.inventario_itens
   for each row execute function public._inventario_item_protegido();
