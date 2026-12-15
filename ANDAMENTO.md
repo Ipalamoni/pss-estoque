@@ -11,6 +11,16 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 15/12/2026 · v2.44.0 DECISÃO 004 · ABAS EM FORMATO DE PASTA · PUBLICADA (só site; banco sem mudança)
+- Abas em pasta com ícone + nome em todas as telas; ativa verde-escura com traço laranja (escuro: opção B); contagem
+  sempre em selo (amarelo = há algo a fazer; cinza = informação; zero = cinza); abas nunca cortadas (2ª linha no
+  computador/tablet; grade de 2 no celular até 6 abas; Pesagem 3 por linha); 56 px na Pesagem e no quiosque; no celular
+  o caminho do topo não repete o nome da tela.
+- Prints conferidos pelo dono com o chat em 2 rodadas (1ª revisão: 4 ajustes, todos aplicados); aprovado em 15/12.
+- Testado no modo demonstração (6 telas × 390/800/1280 px × claro/escuro, teclado, contraste) e no site oficial.
+- Componente: `Abas` em `js/ui.js` aceita `{ id, titulo, icone, conta, cor }`; CSS no bloco "VERSÃO 2.44" do fim do
+  `css/app.css`.
+
 ## ✅ 14/12/2026 · BACKUP COMPLETO v2.43.0 entregue (`backup_artas_v2.43.0_2026-12-14.zip`; código `6aded9e`)
 - Feito DEPOIS de aplicar a v2.42 e a v2.43 (site e banco v2.43.0): é o sistema como está agora. O de v2.41.0 (abaixo)
   continua valendo como o ponto de volta de antes da atualização.
@@ -90,6 +100,8 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   (feito: data do pedido até hoje), R14 (tolerância de peso), R17 (sobra de bases do dia: decidir com o engenheiro).
 
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
+- 15/12/2026 · DECISÃO 004 (abas em formato de pasta, `docs/decisoes/`) + 1ª revisão dos prints: aplicada e publicada
+  na v2.44.0 (🟢 IMPLEMENTADO).
 - 13/12/2026 · VERSÃO FINAL 4 + PALETA (substitui as decisões anteriores do dia sobre pesagem/maceiras): data de
   produção na programação; Pesagem em abas (A pesar / Na pesagem / Feito hoje) com faixas coloridas por data; fim da
   transferência automática ao pesar; botão único Enviar (hoje = na hora; data futura = envio agendado, liberado às

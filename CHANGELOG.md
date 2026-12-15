@@ -7,6 +7,19 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 15/12/2026 · v2.44.0 (só app) · PUBLICADA · Decisão 004: abas em formato de pasta
+- **Todas as abas do sistema** (19 telas) viram pastas: faixa um pouco mais escura que o fundo, cada aba uma caixa com
+  **ícone + nome** (7 ícones novos no mesmo traço: balança, mapa, lista, grade, árvore, histórico, linhas).
+- **Aba ativa**: tema claro = verde-escuro, texto branco, traço laranja de 4 px; tema escuro (opção B) = fundo
+  verde-escuro do tema, contorno e texto verdes, traço laranja. Contraste medido ≥ 5:1 em tudo.
+- **Contagem sempre em selo** (nunca entre parênteses): amarelo quando há algo a fazer (A receber, Separadas,
+  A atender, Para apontar, Não parametrizados, Aguardando seu OK; Pesagem mantém as cores combinadas), cinza quando é
+  só informação; **zero é sempre cinza**.
+- **Nenhuma aba é cortada**: no computador e no tablet descem para a 2ª linha; no celular, grade de 2 por linha até 6
+  abas (Pesagem: 3 por linha, ícone + número em cima); só tela com mais de 6 abas rola para o lado com a seta ›.
+- Altura: 44 px no computador; 56 px na Pesagem e no tablet (quiosque). Setas do teclado, Início e Fim trocam de aba.
+- No celular, o caminho no topo ("Início › grupo") não repete mais o nome da tela (já é o título logo abaixo).
+
 ## 14/12/2026 · Backup completo v2.43.0 (sem mudança no site)
 - Backup do sistema como está agora (código `6aded9e`), todos os testes OK; o de v2.41.0 fica como ponto de volta.
 - Arquivo da v2.42 e banco de demonstração: a trava do inventário fechada também para usuário logado (igual à

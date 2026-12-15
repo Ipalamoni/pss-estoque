@@ -73,3 +73,6 @@ aplicados. Contagem pelo próprio componente `Abas` (`conta` + `cor`; zero = cin
 Enviadas, Pedidas em aberto, Feito hoje, Atrasados. A seta › só fica para tela com mais de 6 abas no celular; hoje
 nenhuma passa de 6 (a Programação tem 4 abas por vista). O item 4 foi aplicado em todas as telas: no celular o caminho
 não repete o nome da tela (é o título logo abaixo).
+
+**Aprovado e publicado (15/12/2026):** o dono aprovou os prints da 1ª revisão (inclusive "Separadas" em amarelo).
+Publicado na v2.44.0 (só o site; sem mudança no banco).
