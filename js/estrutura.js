@@ -82,7 +82,7 @@ export function EstruturaProduto({ dados, fichaId, pa, verCusto, aoFechar, abaIn
   const lista = fichaCompleta(raiz);
   const titulo = pa ? `${pa.codigo} · ${pa.nome}` : `${raiz.ficha.codigo} · ${raiz.ficha.nome}`;
   return html`<${Modal} titulo=${titulo} aoFechar=${aoFechar} largo>
-    <${Abas} abas=${[{ id: 'completa', titulo: 'Ficha completa' }, { id: 'estrutura', titulo: 'Estrutura do produto' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'completa', icone: 'fichas', titulo: 'Ficha completa' }, { id: 'estrutura', icone: 'arvore', titulo: 'Estrutura do produto' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'completa' ? html`
       <p class="nota">Tudo o que entra em <b>1 ${raiz.ficha.rendimento_unidade === 'base' ? 'base' : 'receita (batelada)'}</b> de ${raiz.ficha.nome}, somando todos os níveis${rend ? ` · rende ${qtd(rend)} ${raiz.ficha.rendimento_unidade || ''}` : ''}.</p>
       <div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Matéria-prima</th><th>Entra em</th><th class="n">Quantidade</th>${verCusto && html`<th class="n">Custo</th>`}</tr></thead>

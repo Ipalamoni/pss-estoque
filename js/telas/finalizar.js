@@ -17,7 +17,7 @@ export function TelaFinalizar() {
   const [aba, setAba] = useState('abertas');
   return html`
     <${Cabecalho} titulo="Finalizar bateladas" sub="O padeiro finaliza no tablet (com o rendimento médio da receita). Use esta tela só para bateladas esquecidas abertas ou para corrigir." />
-    <${Abas} abas=${[{ id: 'abertas', titulo: 'Em produção' }, { id: 'finalizadas', titulo: 'Finalizadas' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'abertas', icone: 'play', titulo: 'Em produção' }, { id: 'finalizadas', icone: 'finalizar', titulo: 'Finalizadas' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'abertas' ? html`<${Abertas} />` : html`<${Finalizadas} />`}`;
 }
 

@@ -103,8 +103,8 @@ export function TelaProgramacao() {
     <${Cabecalho} titulo="Programação e pesagem"
       sub=${engenharia ? 'Programe as receitas por data de produção, a masseira e a ordem. A pesagem pesa os pós e envia as bases no dia certo.' : 'O que o PCP programou. Pese os pós e envie as bases na aba Pesagem.'} />
     <${AvisoPesagem} />
-    <${Abas} abas=${[{ id: 'dia', titulo: 'Programação do dia' }, ...(pesagem || engenharia ? [{ id: 'pesagem', titulo: 'Pesagem (bases)' }] : []),
-      ...(engenharia ? [{ id: 'quadro', titulo: 'Quadro das masseiras' }] : []), { id: 'periodo', titulo: 'Programado × produzido (período)' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'dia', icone: 'programacao', titulo: 'Programação do dia' }, ...(pesagem || engenharia ? [{ id: 'pesagem', icone: 'balanca', titulo: 'Pesagem (bases)' }] : []),
+      ...(engenharia ? [{ id: 'quadro', icone: 'masseira', titulo: 'Quadro das masseiras' }] : []), { id: 'periodo', icone: 'relatorios', titulo: 'Programado × produzido (período)' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'pesagem' ? html`<${AlertasProducao} engenharia=${engenharia} /><${PainelPesagem} engenharia=${engenharia} />`
       : aba === 'quadro' ? html`<${QuadroMaceiras} dia=${dia} setDia=${setDia} SeletorDia=${SeletorDia} />` : aba === 'dia' ? html`<${ProgramacaoDia} dia=${dia} setDia=${setDia} engenharia=${engenharia} pesagem=${pesagem} />
       ${podeFazer('previsao_producao') && html`<${ResumoPrevisao} dia=${dia} />`}`
@@ -717,7 +717,7 @@ export function TelaSaidasProducao() {
   const corpo = !prods || !movs ? html`${barra()}<${Carregando} />` : html`<${SaidasProducaoConteudo} barra=${barra} aba=${aba} de=${de} ate=${ate} prods=${prods.filter((p) => diaLocal(p.data_hora) >= de && diaLocal(p.data_hora) <= ate)} movs=${movs} />`;
   return html`
     <${Cabecalho} titulo="Saídas da produção" sub="Só o que saiu na pesagem para produzir: receitas feitas e saídas avulsas de matéria-prima" />
-    <${Abas} abas=${[{ id: 'resumo', titulo: 'Resumo por receita' }, { id: 'lancamentos', titulo: 'Receitas pesadas' }, { id: 'avulsas', titulo: 'Saídas avulsas' }, { id: 'consumo', titulo: 'Matéria-prima consumida' }]}
+    <${Abas} abas=${[{ id: 'resumo', icone: 'fichas', titulo: 'Resumo por receita' }, { id: 'lancamentos', icone: 'balanca', titulo: 'Receitas pesadas' }, { id: 'avulsas', icone: 'saidas', titulo: 'Saídas avulsas' }, { id: 'consumo', icone: 'balde', titulo: 'Matéria-prima consumida' }]}
       ativa=${aba} aoMudar=${setAba} />
     ${corpo}`;
 }

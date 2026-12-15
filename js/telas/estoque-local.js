@@ -11,8 +11,8 @@ import { Exportar } from '../exportar.js';
 import { nomeLocal, minutos, tempoTexto } from '../producao-util.js';
 
 const VISOES = [
-  { id: 'resumo', titulo: 'Resumo da empresa' }, { id: 'mapa', titulo: 'Mapa por unidade / local' },
-  { id: 'detalhe', titulo: 'Detalhado por produto e local' }, { id: 'transito', titulo: 'Transferências em aberto' },
+  { id: 'resumo', icone: 'painel', titulo: 'Resumo da empresa' }, { id: 'mapa', icone: 'mapa', titulo: 'Mapa por unidade / local' },
+  { id: 'detalhe', icone: 'lista', titulo: 'Detalhado por produto e local' }, { id: 'transito', icone: 'transferencias', titulo: 'Transferências em aberto' },
 ];
 
 export function TelaEstoqueLocal() {

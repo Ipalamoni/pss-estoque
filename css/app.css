@@ -178,10 +178,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .escolher-vazio { padding: 10px 12px; color: var(--texto-2); }
 
 /* ---------- abas ---------- */
-.abas { display: flex; gap: 2px; border-bottom: 2px solid var(--borda); margin-bottom: 12px; overflow-x: auto; }
-.aba { border: 0; background: none; padding: 8px 13px; font: inherit; font-weight: 600; color: var(--texto-2); cursor: pointer;
-  border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
-.aba.ativa { color: var(--cor); border-bottom-color: var(--cor); }
+/* (v2.44: abas em formato de pasta — ver o bloco "VERSÃO 2.44" no fim do arquivo) */
 
 /* ---------- cartões e painéis ---------- */
 .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
@@ -426,7 +423,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   select.entrada { min-width: 86px; }
   .check { min-height: 40px; font-size: 1rem; }
   .check input { width: 22px; height: 22px; }
-  .aba { padding: 11px 14px; font-size: 1rem; }
   .chip { padding: 8px 14px; font-size: .95rem; }
   .escolher-item { padding: 12px 14px; font-size: 1rem; }
   .escolher-lista { max-height: 50vh; }
@@ -908,13 +904,6 @@ label.btn { cursor: pointer; }
 .atalho-destaque { border-color: var(--cor) !important; }
 .cartao { border-bottom: 1px solid var(--borda); }
 
-/* abas: rolam para o lado com aviso de que há mais */
-.abas-caixa { position: relative; margin-bottom: 12px; }
-.abas-caixa .abas { margin-bottom: 0; scrollbar-width: none; }
-.abas-caixa .abas::-webkit-scrollbar { display: none; }
-.aba { white-space: nowrap; flex: none; }
-.abas-caixa.tem-mais::after { content: '›'; position: absolute; right: 0; top: 0; bottom: 2px; width: 40px; display: flex; align-items: center; justify-content: flex-end; padding-right: 4px;
-  font-size: 1.4rem; font-weight: 700; color: var(--cor); pointer-events: none; background: linear-gradient(90deg, rgba(244,246,249,0), var(--fundo) 60%); }
 
 /* barra de baixo do celular */
 .barra-inferior { display: none; }
@@ -1019,7 +1008,6 @@ html[data-tema="escuro"] {
 [data-tema="escuro"] .bh-trilho { background: #2c3034; }
 [data-tema="escuro"] .colunas .grade { stroke: #30353a; }
 [data-tema="escuro"] .colunas text, [data-tema="escuro"] svg text { fill: var(--texto-2); }
-[data-tema="escuro"] .abas-caixa.tem-mais::after { background: linear-gradient(90deg, rgba(26,28,30,0), var(--fundo) 60%); }
 [data-tema="escuro"] .quadro-col { background: #202326; } [data-tema="escuro"] .quadro-col.sem { background: #2a2419; }
 [data-tema="escuro"] .prog-barra { background: #30353a; }
 [data-tema="escuro"] .mac-operador.vazio, [data-tema="escuro"] .ini-item.fermento { background: #2d261b; }
@@ -2080,7 +2068,6 @@ html[data-tema="escuro"] {
 .vazio-grande { display: flex; align-items: center; gap: 10px; padding: 18px; border-radius: 12px; background: var(--verde-f); color: var(--verde); font-weight: 700; font-size: 1rem; }
 .pp-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: 10px 0 8px; }
 .pp-topo .btn { max-width: 100%; white-space: normal; text-align: left; }
-.painel-pesagem .abas .aba { font-size: 1rem; min-height: 48px; display: inline-flex; align-items: center; }
 
 /* pop-ups de confirmação */
 .pop { display: flex; flex-direction: column; gap: 10px; font-size: 1rem; }
@@ -2173,13 +2160,6 @@ html[data-tema="escuro"] {
   .diario li { grid-template-columns: 1fr; }
   .passo-btn { width: 60px; height: 60px; }
   .pp-topo .btn { width: 100%; justify-content: center; }
-  /* 3ª revisão dos prints: no celular TODAS as abas da pesagem à vista, sem rolar de lado (grade de 3 por linha) */
-  .painel-pesagem .abas-caixa.tem-mais::after { display: none; }
-  .painel-pesagem .abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; border-bottom: 0; }
-  .painel-pesagem .abas .aba { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 6px 2px; margin: 0;
-    font-size: .86rem; white-space: normal; text-align: center; line-height: 1.15; border: 1px solid var(--borda); border-radius: 10px; background: var(--cartao); }
-  .painel-pesagem .abas .aba.ativa { border: 2px solid var(--cor); background: var(--cor-clara); color: var(--cor-escura); }
-  .painel-pesagem .aba .selo { margin-left: 0; }
 }
 
 /* área dos avisos rápidos: vazia não pode tampar o toque (no celular ficava uma faixa de 8 px sobre as janelas) */
@@ -2242,4 +2222,61 @@ html[data-tema="escuro"] {
 @media (max-width: 600px) {
   .cm-status { flex-direction: row; flex-wrap: wrap; }
   .cm-titulo { font-size: 1.25rem; }
+}
+
+/* =====================================================================================================
+   VERSÃO 2.44 — ABAS EM FORMATO DE PASTA (decisão 004, 15/12/2026)
+   Faixa um pouco mais escura que o fundo; cada aba é uma caixa com cantos de cima arredondados e ícone + nome;
+   a ativa "encaixa" no conteúdo: tema claro = verde-escuro + texto branco + traço laranja de 4 px;
+   tema escuro (opção B) = fundo verde-escuro do tema, contorno e texto verdes + traço laranja.
+   ===================================================================================================== */
+:root { --abas-faixa: #e3e8ee; --aba-texto: var(--texto-2); --aba-icone: #6b7785; }
+html[data-tema="escuro"] { --abas-faixa: #131517; --aba-texto: #d5d9dd; --aba-icone: #98a1aa; }
+.abas-caixa { position: relative; margin-bottom: 14px; background: var(--abas-faixa); border-radius: 10px 10px 0 0;
+  padding: 6px 6px 0; border-bottom: 2px solid var(--borda); }
+.abas { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0; }
+.abas::-webkit-scrollbar { display: none; }
+.aba { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px 10px; margin: 0;
+  font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--aba-texto);
+  background: var(--cartao); border: 1px solid var(--borda); border-bottom: 0; border-radius: 9px 9px 0 0; position: relative; }
+.aba .aba-icone { display: inline-flex; color: var(--aba-icone); }
+.aba:hover:not(.ativa) { color: var(--texto); }
+.aba:hover:not(.ativa) .aba-icone { color: var(--cor); }
+.aba:focus-visible { outline: 3px solid var(--azul); outline-offset: -3px; }
+.aba.ativa { background: var(--cor-escura); border-color: var(--cor-escura); color: #fff; font-weight: 800; box-shadow: inset 0 -4px 0 var(--destaque); }
+.aba.ativa .aba-icone { color: #fff; }
+.aba .selo { margin-left: 0; }
+.aba.ativa .selo { box-shadow: 0 0 0 2px #fff; }
+html[data-tema="escuro"] .aba.ativa { background: var(--cor-clara); border-color: var(--cor); color: var(--cor); }
+html[data-tema="escuro"] .aba.ativa .aba-icone { color: var(--cor); }
+html[data-tema="escuro"] .aba.ativa .selo { box-shadow: 0 0 0 2px var(--cor-clara); }
+/* há mais abas para o lado */
+.abas-caixa.tem-mais::after { content: '›'; position: absolute; right: 0; top: 0; bottom: 0; width: 44px; display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 6px; font-size: 1.5rem; font-weight: 800; color: var(--cor); pointer-events: none; border-radius: 0 10px 0 0;
+  background: linear-gradient(90deg, rgba(227,232,238,0), var(--abas-faixa) 55%); }
+html[data-tema="escuro"] .abas-caixa.tem-mais::after { background: linear-gradient(90deg, rgba(19,21,23,0), var(--abas-faixa) 55%); }
+/* telas da produção e do tablet (quiosque): abas de 56 px, letra maior */
+.painel-pesagem .aba, .conteudo.quiosque .aba { min-height: 56px; font-size: 1.05rem; padding: 10px 16px 12px; }
+.painel-pesagem .aba .aba-icone .icone, .conteudo.quiosque .aba .aba-icone .icone { width: 24px; height: 24px; }
+
+@media (max-width: 640px) {
+  .abas-caixa { max-width: 100%; }
+  /* até 4 abas: grade de 2 por linha (cabe em até 2 linhas, sem rolar); com mais, rolam com a seta › */
+  .abas-poucas { padding: 6px; border-radius: 10px; }
+  .abas-poucas .abas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; overflow: visible; }
+  .abas-poucas .aba { white-space: normal; line-height: 1.15; border: 1px solid var(--borda); border-radius: 9px; justify-content: center; text-align: center; }
+  .abas-poucas .aba:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* pesagem no celular: TODAS as abas à vista, 3 por linha; ícone + número em cima, nome embaixo */
+  .painel-pesagem .abas-caixa { padding: 6px; border-radius: 10px; }
+  .painel-pesagem .abas-caixa.tem-mais::after { display: none; }
+  .painel-pesagem .abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; }
+  .painel-pesagem .aba { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "icone selo" "nome nome";
+    align-items: center; gap: 4px 6px; min-height: 64px; padding: 6px 2px 9px; font-size: .8rem; white-space: normal; text-align: center;
+    line-height: 1.15; border: 1px solid var(--borda); border-radius: 9px; }
+  .painel-pesagem .aba:last-child:nth-child(odd) { grid-column: auto; }
+  .painel-pesagem .aba .aba-icone { grid-area: icone; justify-self: end; }
+  .painel-pesagem .aba .aba-nome { grid-area: nome; }
+  .painel-pesagem .aba .selo { grid-area: selo; justify-self: start; }
+  .painel-pesagem .aba .aba-nome { min-width: 0; hyphens: manual; }
+  .painel-pesagem .aba .aba-icone .icone { width: 22px; height: 22px; }
 }

@@ -16,9 +16,9 @@ export function TelaRelatorios() {
   const periodo = { de, ate, setDe, setAte };
   return html`
     <${Cabecalho} titulo="Relatórios" />
-    <${Abas} abas=${[{ id: 'pedidos', titulo: 'Pedidos de compra' }, { id: 'produtos', titulo: 'Compras por produto' },
-      { id: 'recebimentos', titulo: 'Recebimentos' }, { id: 'producoes', titulo: 'Produções (pesagem)' },
-      { id: 'consumo', titulo: 'Consumo do período' }, { id: 'ajustes', titulo: 'Ajustes e correções' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'pedidos', icone: 'pedidos', titulo: 'Pedidos de compra' }, { id: 'produtos', icone: 'produtos', titulo: 'Compras por produto' },
+      { id: 'recebimentos', icone: 'receber', titulo: 'Recebimentos' }, { id: 'producoes', icone: 'balanca', titulo: 'Produções (pesagem)' },
+      { id: 'consumo', icone: 'saidas', titulo: 'Consumo do período' }, { id: 'ajustes', icone: 'corrigir', titulo: 'Ajustes e correções' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'pedidos' && html`<${RelPedidos} ...${periodo} />`}
     ${aba === 'produtos' && html`<${RelComprasProduto} ...${periodo} />`}
     ${aba === 'recebimentos' && html`<${RelRecebimentos} ...${periodo} />`}

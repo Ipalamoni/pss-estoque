@@ -4,6 +4,7 @@
 import { html, render, useState, useEffect, useRef, useMemo, createContext, useContext } from './vendor/preact-htm.js';
 import { lerNumero, unidadesDoProduto, contem, ordenar, qtd } from './util.js';
 import { usePreferencia, salvarPreferencia } from './preferencias.js';
+import { Icone } from './icones.js';
 
 export { html, render, useState, useEffect, useRef, useMemo, createContext, useContext };
 
@@ -262,18 +263,23 @@ export function celulaVazia(v) {
   return false;
 }
 
+// Abas em formato de pasta (v2.44, decisão 004): cada aba = { id, titulo, icone, selo }. Com até 4 abas, no celular
+// viram uma grade (cabem em até 2 linhas); com mais, rolam para o lado com a seta ›. Setas do teclado trocam de aba.
 export function Abas({ abas, ativa, aoMudar }) {
-  const ref = useRef(null);
-  const [fim, setFim] = useState(true);
+  const ref = useRef(null); const [fim, setFim] = useState(true);
+  const lista = abas.filter(Boolean);
   const medir = () => { const el = ref.current; if (el) setFim(el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); };
-  useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const at = el.querySelector('.aba.ativa'); if (at && at.scrollIntoView) at.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    medir();
-  }, [ativa, abas.length]);
-  return html`<div class=${'abas-caixa' + (fim ? '' : ' tem-mais')}><div class="abas" role="tablist" ref=${ref} onScroll=${medir}>
-    ${abas.filter(Boolean).map((a) => html`<button role="tab" aria-selected=${a.id === ativa} class=${'aba' + (a.id === ativa ? ' ativa' : '')}
-      onClick=${() => aoMudar(a.id)}>${a.titulo}</button>`)}
+  useEffect(() => { const el = ref.current; if (!el) return; const at = el.querySelector('.aba.ativa'); if (at && at.scrollIntoView) at.scrollIntoView({ block: 'nearest', inline: 'nearest' }); medir(); }, [ativa, lista.length]);
+  const teclas = (e) => {
+    const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!k && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault(); const i = lista.findIndex((a) => a.id === ativa);
+    const n = e.key === 'Home' ? 0 : e.key === 'End' ? lista.length - 1 : (i + k + lista.length) % lista.length;
+    aoMudar(lista[n].id); const b = ref.current?.querySelectorAll('.aba')[n]; if (b) b.focus();
+  };
+  return html`<div class=${'abas-caixa' + (lista.length <= 4 ? ' abas-poucas' : '') + (fim ? '' : ' tem-mais')}><div class="abas" role="tablist" ref=${ref} onScroll=${medir} onKeyDown=${teclas}>
+    ${lista.map((a) => html`<button type="button" role="tab" key=${a.id} aria-selected=${a.id === ativa} tabindex=${a.id === ativa ? 0 : -1}
+      class=${'aba' + (a.id === ativa ? ' ativa' : '')} onClick=${() => aoMudar(a.id)}>
+      ${a.icone && html`<span class="aba-icone"><${Icone} nome=${a.icone} tam=${20} /></span>`}<span class="aba-nome">${a.titulo}</span>${a.selo || null}</button>`)}
   </div></div>`;
 }
 

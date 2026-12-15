@@ -11,9 +11,9 @@ export function TelaInventario() {
   const esperando = (dados.ajustesAguardando || []).length;
   const [aba, setAba] = useState(estadoRota?.aba || (conta ? 'contagem' : aprova ? 'aprovar' : 'historico'));
   useEffect(() => { if (estadoRota) setEstadoRota(null); }, []);
-  const abas = [conta && { id: 'contagem', titulo: 'Nova contagem' },
-    aprova && { id: 'aprovar', titulo: esperando ? `Aguardando seu OK (${esperando})` : 'Aguardando seu OK' },
-    { id: 'historico', titulo: 'Contagens anteriores' }].filter(Boolean);
+  const abas = [conta && { id: 'contagem', icone: 'contagem', titulo: 'Nova contagem' },
+    aprova && { id: 'aprovar', icone: 'check', titulo: esperando ? `Aguardando seu OK (${esperando})` : 'Aguardando seu OK' },
+    { id: 'historico', icone: 'historico', titulo: 'Contagens anteriores' }].filter(Boolean);
   return html`
     <${Cabecalho} titulo="Inventário" sub="Conte o que existe fisicamente; o sistema calcula a diferença e registra o ajuste" />
     <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />

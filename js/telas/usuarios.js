@@ -26,7 +26,7 @@ export function TelaUsuarios() {
     <${Cabecalho} titulo="Usuários e acessos" sub="Cada pessoa tem login e senha próprios. Os papéis definem o que ela pode fazer (uma pessoa pode ter mais de um).">
       <button class="btn btn-pri" onClick=${() => setNovo(true)}><${Icone} nome="mais" tam=${18} /> Novo usuário</button>
     </${Cabecalho}>
-    <${Abas} abas=${[{ id: 'usuarios', titulo: 'Usuários' }, { id: 'acessos', titulo: 'Registro de acessos' }, { id: 'papeis', titulo: 'O que cada papel faz' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'usuarios', icone: 'usuarios', titulo: 'Usuários' }, { id: 'acessos', icone: 'chave', titulo: 'Registro de acessos' }, { id: 'papeis', icone: 'auditoria', titulo: 'O que cada papel faz' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'usuarios' && html`
     <${Tabela} linhas=${dados.perfis} chave="user_id" aoClicar=${setEditando} ordemInicial=${{ chave: 'nome', dir: 1 }} colunas=${[
       { chave: 'nome', titulo: 'Nome', render: (p) => html`<b>${p.nome}</b>${p.user_id === eu.user_id ? ' (você)' : ''}` },

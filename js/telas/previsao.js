@@ -151,7 +151,7 @@ export function TelaPrevisao() {
         <${Cartao} titulo="Produtos" valor=${porProduto.length} sub=${umDia ? '' : pl(new Set(linhas.map((l) => l.data)).size, 'dia com produção', 'dias com produção')} />
       </div>
       ${linhas.some((l) => l.previsto === null) && html`<div class="aviso-faixa"><span>⚠ Há receitas sem rendimento cadastrado: a previsão delas não entra no total. A engenharia preenche "rende por receita" na ficha técnica.</span></div>`}
-      <${Abas} abas=${[{ id: 'dia', titulo: 'Dia a dia' }, { id: 'produto', titulo: 'Total por produto' }]} ativa=${aba} aoMudar=${setAba} />
+      <${Abas} abas=${[{ id: 'dia', icone: 'calendario', titulo: 'Dia a dia' }, { id: 'produto', icone: 'produtos', titulo: 'Total por produto' }]} ativa=${aba} aoMudar=${setAba} />
       ${aba === 'dia' ? html`<${Tabela} id="previsao.telaprevisao" linhas=${linhas} chave="chave" vazio="Nada programado neste período."
         colunas=${[
           { chave: 'data', titulo: 'Dia', render: (l) => rotuloDiaPrev(l.data) },

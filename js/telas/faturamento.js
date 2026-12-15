@@ -114,7 +114,7 @@ export function TelaFatPendentes() {
         <option value="0">qualquer tempo</option><option value="1">1 dia ou mais</option><option value="2">2 dias ou mais</option>
         <option value="4">4 dias ou mais</option><option value="7">7 dias ou mais</option></select></label>
     </${Filtros}>
-    <${Abas} abas=${[{ id: 'pedidos', titulo: 'Por pedido' }, { id: 'clientes', titulo: 'Por cliente' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'pedidos', icone: 'pedidos', titulo: 'Por pedido' }, { id: 'clientes', icone: 'usuarios', titulo: 'Por cliente' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'pedidos' ? html`<${Tabela} id="fat.pendentes" linhas=${lista} chave="chave" colunas=${colPed} max=${300} aoClicar=${setAberto}
         ordemInicial=${{ chave: 'dias', dir: -1 }} vazio=${todos.length ? 'Nenhum pedido com esses filtros.' : 'Nenhum pedido pendente.'}
         totais=${{ rotulo: `Total (${pl(tot.pedidos, 'pedido', 'pedidos')})`, pacotes: pac(tot.pacotes), valor: moeda(tot.valor) }} />`
@@ -174,7 +174,7 @@ export function TelaFatHoje() {
     <p class="nota fat-regra">Conta como se tudo o que está programado hoje for finalizado. Massa com marca definida é só daquela marca;
       massa "a definir" pode virar qualquer marca dela. Estoque de pão pronto ainda não entra.</p>
     <${Resumo} r=${calc.resumo} aoVer=${(s) => { setMostrar(s ? [s] : []); setAba('pedidos'); }} np=${calc.naoParam.length} aoNP=${() => setAba('np')} />
-    <${Abas} abas=${[{ id: 'pedidos', titulo: 'Por pedido' }, { id: 'massas', titulo: 'Por massa (pedido × produção)' }, { id: 'np', titulo: `Não parametrizados (${calc.naoParam.length})` }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'pedidos', icone: 'pedidos', titulo: 'Por pedido' }, { id: 'massas', icone: 'masseira', titulo: 'Por massa (pedido × produção)' }, { id: 'np', icone: 'aviso', titulo: `Não parametrizados (${calc.naoParam.length})` }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'pedidos' && html`
       <${Filtros} ativos=${mostrar.length}>
         <${MultiEscolha} todos="Todas as situações" rotulo="Situação" valor=${mostrar} aoMudar=${setMostrar}

@@ -112,11 +112,11 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const qNa = gruposNa.reduce((s, [, ls]) => s + porProgDe(ls).length, 0) + semProgGrupos.length;
   const qTr = gIndo.length + gAgd.length + devolucoes.length + divergencias.length;
   const abas = [
-    { id: 'apesar', titulo: html`A pesar <${Selo} cor="amarelo">${nCards(gruposPesar)}</${Selo}>` },
-    { id: 'na', titulo: html`Na pesagem <${Selo} cor="azul">${qNa}</${Selo}>` },
-    { id: 'transf', titulo: html`Transferências <${Selo} cor=${devolucoes.length || divergencias.length ? 'amarelo' : 'azul'}>${qTr}</${Selo}>` },
-    { id: 'feito', titulo: html`Feito hoje <${Selo} cor="cinza">${feitoHoje.length}</${Selo}>` },
-    gAtras.length > 0 && { id: 'atrasados', titulo: html`Atrasados <${Selo} cor="cinza">${gAtras.length}</${Selo}>` },
+    { id: 'apesar', icone: 'balanca', titulo: 'A pesar', selo: html`<${Selo} cor="amarelo">${nCards(gruposPesar)}</${Selo}>` },
+    { id: 'na', icone: 'caixa', titulo: 'Na pesagem', selo: html`<${Selo} cor="azul">${qNa}</${Selo}>` },
+    { id: 'transf', icone: 'transferencias', titulo: 'Transfe\u00ADrências', selo: html`<${Selo} cor=${devolucoes.length || divergencias.length ? 'amarelo' : 'azul'}>${qTr}</${Selo}>` },
+    { id: 'feito', icone: 'check', titulo: 'Feito hoje', selo: html`<${Selo} cor="cinza">${feitoHoje.length}</${Selo}>` },
+    gAtras.length > 0 && { id: 'atrasados', icone: 'relogio', titulo: 'Atrasados', selo: html`<${Selo} cor="cinza">${gAtras.length}</${Selo}>` },
   ].filter(Boolean);
   const abaAtiva = abas.some((a) => a.id === aba) ? aba : 'apesar';
   // destinos para remarcar/antecipar: programações da mesma massa, de hoje em diante, que ainda faltam pesar

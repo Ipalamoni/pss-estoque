@@ -75,6 +75,14 @@ const P = {
   balde: 'M5 7h14l-1.5 13h-11zM4 7h16M8 7a4 4 0 0 1 8 0',
   calendario: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
   anexo: 'M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5',
+  // v2.44 (decisão 004): ícones das abas
+  balanca: 'M12 3v18M7 21h10M5 7h14M12 3l-1 2h2zM5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z',
+  mapa: 'M1 6v16l7-4 8 4 7-4V2l-7 4-8-4zM8 2v16M16 6v16',
+  grade: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  arvore: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+  historico: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+  lista: 'M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13',
+  linhas: 'M3 6h18M3 12h18M3 18h18M7 4v4M15 10v4M10 16v4',
 };
 
 export function Icone({ nome, tam = 20 }) {

@@ -9,8 +9,8 @@ const virg = (v) => String(Math.round(v * 10000) / 10000).replace('.', ',');
 
 export function TelaSaidas() {
   const { podeFazer, estadoRota, setEstadoRota } = useApp();
-  const abas = [podeFazer('saida_receita') && { id: 'receita', titulo: 'Por receita' }, podeFazer('saida_avulsa') && { id: 'avulsa', titulo: 'Avulsa (matéria-prima)' },
-    podeFazer('saida_almox') && { id: 'almox', titulo: 'Almoxarifado (embalagens e outros)' }].filter(Boolean);
+  const abas = [podeFazer('saida_receita') && { id: 'receita', icone: 'fichas', titulo: 'Por receita' }, podeFazer('saida_avulsa') && { id: 'avulsa', icone: 'balde', titulo: 'Avulsa (matéria-prima)' },
+    podeFazer('saida_almox') && { id: 'almox', icone: 'caixa', titulo: 'Almoxarifado (embalagens e outros)' }].filter(Boolean);
   const [aba, setAba] = useState(estadoRota?.aba && abas.some((a) => a.id === estadoRota.aba) ? estadoRota.aba : abas[0]?.id);
   const [fichaInicial] = useState(estadoRota?.ficha || null);
   const [versao, setVersao] = useState(0);

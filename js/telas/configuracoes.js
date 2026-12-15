@@ -12,7 +12,7 @@ export function TelaConfiguracoes() {
   if (estadoRota) setTimeout(() => setEstadoRota(null), 0);
   return html`
     <${Cabecalho} titulo="Configurações e locais" />
-    <${Abas} abas=${[{ id: 'parametros', titulo: 'Parâmetros' }, { id: 'locais', titulo: 'Unidades e locais' }, { id: 'importar', titulo: 'Importar planilha' }, { id: 'implantacao', titulo: 'Implantação de saldo' }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'parametros', icone: 'configuracoes', titulo: 'Parâmetros' }, { id: 'locais', icone: 'mapa', titulo: 'Unidades e locais' }, { id: 'importar', icone: 'excel', titulo: 'Importar planilha' }, { id: 'implantacao', icone: 'estoque', titulo: 'Implantação de saldo' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'parametros' && html`<${Parametros} />`}
     ${aba === 'locais' && html`<${UnidadesLocais} />`}
     ${aba === 'importar' && html`<${Importar} />`}
