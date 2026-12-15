@@ -33,6 +33,12 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   1. ROTEIRO DE TESTES: criar JUNTO com o dono um roteiro para testar compras, transferências e produção.
   2. DIVIDIR O SISTEMA EM MÓDULOS: definir JUNTO com o dono.
   3. TESTAR O APONTAMENTO DA TEMPERATURA da massa (v2.41) no tablet e nas fichas: teste do dono.
+  Acrescentados pelo dono em 15/12/2026:
+  4. AUTOMATIZAR A DESPESA DE MANUTENÇÃO DA FROTA.
+  5. CHECAR OS RELATÓRIOS DE MANUTENÇÃO DA FROTA.
+  6. CRIAR O MÓDULO DE MANUTENÇÃO.
+  7. CRIAR O MÓDULO DE LOGÍSTICA.
+  8. FAZER ESTÁGIO NA LOGÍSTICA.
   Detalhes no ANDAMENTO.md (pendência "LEMBRETE ATIVO"). Item concluído: tirar daqui e do ANDAMENTO.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.
@@ -363,7 +369,9 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
 - 🔜 Para 15/12 (com o dono): botão "parada de máquina por falta de insumos" nas masseiras (forma, carrinho...);
   conferir por que a masseira batendo não aparecia como "falta finalizar"; cor mais forte na masseira que está batendo.
 - ⏰ Com o dono (lembrete ativo acima): roteiro de testes (compras, transferências, produção); dividir o sistema em
-  módulos; dono testar o apontamento da temperatura.
+  módulos; dono testar o apontamento da temperatura; automatizar a despesa de manutenção da frota; checar os
+  relatórios de manutenção da frota; criar o módulo de manutenção; criar o módulo de logística; fazer estágio na
+  logística (os 5 últimos acrescentados em 15/12/2026).
 - Relatório de temperatura das massas para a Qualidade (futuro; o registro funciona desde v2.41).
 - Tablet: desligar o reinício automático e ligar "permanecer ativo" (atualização automática e bateria 80% já
   feitos); cadastrar operadores reais; usuário do tablet da balança; papéis do engenheiro; fichas por massa e produtos comerciais completos; rendimento em pacotes (2ª etapa).

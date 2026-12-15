@@ -220,6 +220,13 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
    produção, faturamento, frota) para organizar, contratar e vender por partes.
 3. **Testar o apontamento da temperatura** (v2.41, teste do dono): ligar "Controlar temperatura" numa ficha, finalizar
    uma batelada no tablet digitando a temperatura e conferir no Histórico da produção e em Finalizar bateladas.
+
+Acrescentados pelo dono em 15/12/2026 (pedido no chat; escopo de cada um a detalhar com ele):
+4. **Automatizar a despesa de manutenção da frota.**
+5. **Checar os relatórios de manutenção da frota.**
+6. **Criar o módulo de manutenção.**
+7. **Criar o módulo de logística.**
+8. **Fazer estágio na logística.**
 Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
 
 ## ✅ 08/12/2026 · v2.41.0 TEMPERATURA DA MASSA · banco APLICADO em produção (6 × OK) e site publicado
