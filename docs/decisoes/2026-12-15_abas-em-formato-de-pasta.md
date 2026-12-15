@@ -43,4 +43,26 @@ Situação: ver `LISTA_DE_DECISOES.md`. Aprovada pelo dono no chat em 15/12/2026
 - A revisão visual geral (decisão 002) passa a considerar as abas resolvidas por esta decisão.
 
 ## Ajustes durante a execução
-(nenhum até agora)
+
+### 1ª revisão dos prints (15/12/2026, aprovada pelo dono no chat)
+Prints conferidos (Pesagem, Central de Custos, Relatórios, Apontar despesas, Transferências; 3 larguras × 2 temas):
+visual aprovado, fiel à decisão; opção B no escuro ficou boa. Aplicar antes de publicar:
+1. **Selo com zero fica CINZA** em todas as abas (ex.: Pesagem "Transferências 0" hoje aparece azul e parece ter
+   algo a fazer). Zero = nada a fazer = cinza.
+2. **Contagem sempre em SELO, nunca entre parênteses**: trocar "A receber (0)", "Separadas (0)", "Para apontar (2)"
+   etc. pelo mesmo selo da Pesagem em TODAS as telas. Cor: **amarelo** quando há algo para a pessoa fazer naquela
+   aba (ex.: A receber, Para apontar, A pesar); **cinza** quando é zero ou só informação (ex.: Enviadas, Já
+   apontadas). Mantém as cores já combinadas na Pesagem quando o número é maior que zero.
+3. **Nunca cortar aba** (o objetivo da decisão é a pessoa ver que existem outras telas):
+   - **Computador e tablet**: se as abas não couberem numa linha, descem para a SEGUNDA linha (nada de cortar nem
+     de esconder atrás da seta ›). Nos prints, Custos a 800 px escondia "Avulsas e perdas" e Relatórios a 1280 px
+     (com o menu lateral aberto) cortava "Consumo".
+   - **Celular**: grade de **2 por linha** em toda tela com **até 6 abas** (Custos, Relatórios, Faturamento,
+     Cadastros da produção etc.; número ímpar: a última ocupa a linha inteira, como já está na Frota). A Pesagem
+     continua com a grade de 3 por linha. Só tela com **mais de 6 abas** (hoje, a Programação, com 8) continua
+     rolando para o lado com a seta ›.
+4. **Fora das abas, aproveitar a mesma rodada**: na Frota › Apontar despesas, no celular, "Apontar despesas"
+   aparece duas vezes no topo (no caminho e no título). Mostrar só uma vez (regra "sem informação repetida").
+
+Depois: novos prints das mesmas telas (3 larguras × 2 temas) e, se possível, da Programação no celular; o dono
+confere com o chat antes de publicar.
