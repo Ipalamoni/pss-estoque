@@ -263,8 +263,10 @@ export function celulaVazia(v) {
   return false;
 }
 
-// Abas em formato de pasta (v2.44, decisão 004): cada aba = { id, titulo, icone, selo }. Com até 4 abas, no celular
-// viram uma grade (cabem em até 2 linhas); com mais, rolam para o lado com a seta ›. Setas do teclado trocam de aba.
+// Abas em formato de pasta (v2.44, decisão 004): cada aba = { id, titulo, icone, conta, cor }. A contagem vai num selo:
+// zero = cinza; maior que zero = `cor` (amarelo = há algo a fazer; padrão cinza = só informação). Nunca cortam:
+// no computador/tablet descem para a 2ª linha; no celular, grade de 2 por linha até 6 abas; com mais de 6, rolam com a
+// seta ›. Setas do teclado trocam de aba.
 export function Abas({ abas, ativa, aoMudar }) {
   const ref = useRef(null); const [fim, setFim] = useState(true);
   const lista = abas.filter(Boolean);
@@ -276,10 +278,10 @@ export function Abas({ abas, ativa, aoMudar }) {
     const n = e.key === 'Home' ? 0 : e.key === 'End' ? lista.length - 1 : (i + k + lista.length) % lista.length;
     aoMudar(lista[n].id); const b = ref.current?.querySelectorAll('.aba')[n]; if (b) b.focus();
   };
-  return html`<div class=${'abas-caixa' + (lista.length <= 4 ? ' abas-poucas' : '') + (fim ? '' : ' tem-mais')}><div class="abas" role="tablist" ref=${ref} onScroll=${medir} onKeyDown=${teclas}>
+  return html`<div class=${'abas-caixa' + (lista.length > 6 ? ' abas-muitas' : ' abas-poucas') + (fim ? '' : ' tem-mais')}><div class="abas" role="tablist" ref=${ref} onScroll=${medir} onKeyDown=${teclas}>
     ${lista.map((a) => html`<button type="button" role="tab" key=${a.id} aria-selected=${a.id === ativa} tabindex=${a.id === ativa ? 0 : -1}
       class=${'aba' + (a.id === ativa ? ' ativa' : '')} onClick=${() => aoMudar(a.id)}>
-      ${a.icone && html`<span class="aba-icone"><${Icone} nome=${a.icone} tam=${20} /></span>`}<span class="aba-nome">${a.titulo}</span>${a.selo || null}</button>`)}
+      ${a.icone && html`<span class="aba-icone"><${Icone} nome=${a.icone} tam=${20} /></span>`}<span class="aba-nome">${a.titulo}</span>${a.conta != null && html`<span class=${'selo selo-' + (Number(a.conta) > 0 ? a.cor || 'cinza' : 'cinza')}>${a.conta}</span>`}</button>`)}
   </div></div>`;
 }
 
@@ -371,7 +373,7 @@ export function Cabecalho({ titulo, sub, children, aoVoltar, semVoltar, semTrilh
   return html`${trilha && html`<nav class="trilha" aria-label="Você está em">
       <a href="#inicio" onClick=${(e) => { e.preventDefault(); app.ir('inicio'); }}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10" /></svg> Início</a>
       ${t.grupo && html`<span class="trilha-sep" aria-hidden="true">›</span><span>${t.grupo}</span>`}
-      <span class="trilha-sep" aria-hidden="true">›</span><span aria-current="page">${t.titulo}</span></nav>`}
+      <span class="trilha-sep trilha-sep-atual" aria-hidden="true">›</span><span class="trilha-atual" aria-current="page">${t.titulo}</span></nav>`}
   <div class="cabecalho">
     <div class="cabecalho-titulo">
       ${!semVoltar && voltar && html`<button class="btn-voltar" title="Voltar" aria-label="Voltar" onClick=${voltar}><${Seta} /></button>`}

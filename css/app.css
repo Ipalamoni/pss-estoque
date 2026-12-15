@@ -2234,7 +2234,8 @@ html[data-tema="escuro"] {
 html[data-tema="escuro"] { --abas-faixa: #131517; --aba-texto: #d5d9dd; --aba-icone: #98a1aa; }
 .abas-caixa { position: relative; margin-bottom: 14px; background: var(--abas-faixa); border-radius: 10px 10px 0 0;
   padding: 6px 6px 0; border-bottom: 2px solid var(--borda); }
-.abas { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0; }
+/* 1ª revisão (15/12): nunca cortar aba — no computador e no tablet descem para a 2ª linha */
+.abas { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .abas::-webkit-scrollbar { display: none; }
 .aba { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px 10px; margin: 0;
   font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--aba-texto);
@@ -2250,25 +2251,25 @@ html[data-tema="escuro"] { --abas-faixa: #131517; --aba-texto: #d5d9dd; --aba-ic
 html[data-tema="escuro"] .aba.ativa { background: var(--cor-clara); border-color: var(--cor); color: var(--cor); }
 html[data-tema="escuro"] .aba.ativa .aba-icone { color: var(--cor); }
 html[data-tema="escuro"] .aba.ativa .selo { box-shadow: 0 0 0 2px var(--cor-clara); }
-/* há mais abas para o lado */
-.abas-caixa.tem-mais::after { content: '›'; position: absolute; right: 0; top: 0; bottom: 0; width: 44px; display: flex; align-items: center; justify-content: flex-end;
+/* há mais abas para o lado (só no celular, com mais de 6 abas) */
+.abas-muitas.tem-mais::after { content: '›'; position: absolute; right: 0; top: 0; bottom: 0; width: 44px; display: flex; align-items: center; justify-content: flex-end;
   padding-right: 6px; font-size: 1.5rem; font-weight: 800; color: var(--cor); pointer-events: none; border-radius: 0 10px 0 0;
   background: linear-gradient(90deg, rgba(227,232,238,0), var(--abas-faixa) 55%); }
-html[data-tema="escuro"] .abas-caixa.tem-mais::after { background: linear-gradient(90deg, rgba(19,21,23,0), var(--abas-faixa) 55%); }
+html[data-tema="escuro"] .abas-muitas.tem-mais::after { background: linear-gradient(90deg, rgba(19,21,23,0), var(--abas-faixa) 55%); }
 /* telas da produção e do tablet (quiosque): abas de 56 px, letra maior */
 .painel-pesagem .aba, .conteudo.quiosque .aba { min-height: 56px; font-size: 1.05rem; padding: 10px 16px 12px; }
 .painel-pesagem .aba .aba-icone .icone, .conteudo.quiosque .aba .aba-icone .icone { width: 24px; height: 24px; }
 
 @media (max-width: 640px) {
   .abas-caixa { max-width: 100%; }
-  /* até 4 abas: grade de 2 por linha (cabe em até 2 linhas, sem rolar); com mais, rolam com a seta › */
+  /* até 6 abas: grade de 2 por linha (sem rolar); com mais de 6, rolam para o lado com a seta › */
+  .abas-muitas .abas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .abas-poucas { padding: 6px; border-radius: 10px; }
   .abas-poucas .abas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; overflow: visible; }
   .abas-poucas .aba { white-space: normal; line-height: 1.15; border: 1px solid var(--borda); border-radius: 9px; justify-content: center; text-align: center; }
   .abas-poucas .aba:last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* pesagem no celular: TODAS as abas à vista, 3 por linha; ícone + número em cima, nome embaixo */
   .painel-pesagem .abas-caixa { padding: 6px; border-radius: 10px; }
-  .painel-pesagem .abas-caixa.tem-mais::after { display: none; }
   .painel-pesagem .abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; }
   .painel-pesagem .aba { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "icone selo" "nome nome";
     align-items: center; gap: 4px 6px; min-height: 64px; padding: 6px 2px 9px; font-size: .8rem; white-space: normal; text-align: center;
@@ -2279,4 +2280,9 @@ html[data-tema="escuro"] .abas-caixa.tem-mais::after { background: linear-gradie
   .painel-pesagem .aba .selo { grid-area: selo; justify-self: start; }
   .painel-pesagem .aba .aba-nome { min-width: 0; hyphens: manual; }
   .painel-pesagem .aba .aba-icone .icone { width: 22px; height: 22px; }
+}
+
+/* trilha no celular: a tela atual já é o título logo abaixo — não repetir (1ª revisão da decisão 004) */
+@media (max-width: 640px) {
+  .trilha .trilha-atual, .trilha .trilha-sep-atual { display: none; }
 }

@@ -14,7 +14,7 @@ import { EntrarOperador } from '../entrar-operador.js';
 import { useFluxo, localTipo } from '../producao-util.js';
 import { AvisoPesagem } from './ordem-pesagem.js';
 import { ModalBaixa, ModalBaixaGrupo, useProducoes } from './producao.js';
-import { FaixaGrupo, CardMistura, Numeros, Selo, Marca, MaisAcoes, ModalUsar, ModalEnviar, ModalRemarcar, ModalCancelarEnvio, ModalReceberDevolucao,
+import { FaixaGrupo, CardMistura, Numeros, Marca, MaisAcoes, ModalUsar, ModalEnviar, ModalRemarcar, ModalCancelarEnvio, ModalReceberDevolucao,
   ModalDescartar, faixaDaData, diaTexto, diaSem, diaCurto, paraQuando, haQuanto, diasDesde, ddmm, diaBr, pesadasQuando, bases, concorda, umSo, nq, hora } from '../misturas.js';
 
 export function TelaPesagemTablet() {
@@ -112,11 +112,11 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const qNa = gruposNa.reduce((s, [, ls]) => s + porProgDe(ls).length, 0) + semProgGrupos.length;
   const qTr = gIndo.length + gAgd.length + devolucoes.length + divergencias.length;
   const abas = [
-    { id: 'apesar', icone: 'balanca', titulo: 'A pesar', selo: html`<${Selo} cor="amarelo">${nCards(gruposPesar)}</${Selo}>` },
-    { id: 'na', icone: 'caixa', titulo: 'Na pesagem', selo: html`<${Selo} cor="azul">${qNa}</${Selo}>` },
-    { id: 'transf', icone: 'transferencias', titulo: 'Transfe\u00ADrências', selo: html`<${Selo} cor=${devolucoes.length || divergencias.length ? 'amarelo' : 'azul'}>${qTr}</${Selo}>` },
-    { id: 'feito', icone: 'check', titulo: 'Feito hoje', selo: html`<${Selo} cor="cinza">${feitoHoje.length}</${Selo}>` },
-    gAtras.length > 0 && { id: 'atrasados', icone: 'relogio', titulo: 'Atrasados', selo: html`<${Selo} cor="cinza">${gAtras.length}</${Selo}>` },
+    { id: 'apesar', icone: 'balanca', titulo: 'A pesar', conta: nCards(gruposPesar), cor: 'amarelo' },
+    { id: 'na', icone: 'caixa', titulo: 'Na pesagem', conta: qNa, cor: 'azul' },
+    { id: 'transf', icone: 'transferencias', titulo: 'Transfe\u00ADrências', conta: qTr, cor: devolucoes.length || divergencias.length ? 'amarelo' : 'azul' },
+    { id: 'feito', icone: 'check', titulo: 'Feito hoje', conta: feitoHoje.length },
+    gAtras.length > 0 && { id: 'atrasados', icone: 'relogio', titulo: 'Atrasados', conta: gAtras.length },
   ].filter(Boolean);
   const abaAtiva = abas.some((a) => a.id === aba) ? aba : 'apesar';
   // destinos para remarcar/antecipar: programações da mesma massa, de hoje em diante, que ainda faltam pesar

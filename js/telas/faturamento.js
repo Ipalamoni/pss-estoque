@@ -174,7 +174,7 @@ export function TelaFatHoje() {
     <p class="nota fat-regra">Conta como se tudo o que está programado hoje for finalizado. Massa com marca definida é só daquela marca;
       massa "a definir" pode virar qualquer marca dela. Estoque de pão pronto ainda não entra.</p>
     <${Resumo} r=${calc.resumo} aoVer=${(s) => { setMostrar(s ? [s] : []); setAba('pedidos'); }} np=${calc.naoParam.length} aoNP=${() => setAba('np')} />
-    <${Abas} abas=${[{ id: 'pedidos', icone: 'pedidos', titulo: 'Por pedido' }, { id: 'massas', icone: 'masseira', titulo: 'Por massa (pedido × produção)' }, { id: 'np', icone: 'aviso', titulo: `Não parametrizados (${calc.naoParam.length})` }]} ativa=${aba} aoMudar=${setAba} />
+    <${Abas} abas=${[{ id: 'pedidos', icone: 'pedidos', titulo: 'Por pedido' }, { id: 'massas', icone: 'masseira', titulo: 'Por massa (pedido × produção)' }, { id: 'np', icone: 'aviso', titulo: 'Não parametrizados', conta: calc.naoParam.length, cor: 'amarelo' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'pedidos' && html`
       <${Filtros} ativos=${mostrar.length}>
         <${MultiEscolha} todos="Todas as situações" rotulo="Situação" valor=${mostrar} aoMudar=${setMostrar}

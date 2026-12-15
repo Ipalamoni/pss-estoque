@@ -66,3 +66,10 @@ visual aprovado, fiel à decisão; opção B no escuro ficou boa. Aplicar antes 
 
 Depois: novos prints das mesmas telas (3 larguras × 2 temas) e, se possível, da Programação no celular; o dono
 confere com o chat antes de publicar.
+
+**Execução da 1ª revisão (15/12/2026, Claude Code; ainda não publicado, prints enviados ao dono):** os 4 ajustes
+aplicados. Contagem pelo próprio componente `Abas` (`conta` + `cor`; zero = cinza). Amarelo: A receber, Separadas
+(falta enviar — interpretação a confirmar), A atender, Para apontar, Não parametrizados, Aguardando seu OK; cinza:
+Enviadas, Pedidas em aberto, Feito hoje, Atrasados. A seta › só fica para tela com mais de 6 abas no celular; hoje
+nenhuma passa de 6 (a Programação tem 4 abas por vista). O item 4 foi aplicado em todas as telas: no celular o caminho
+não repete o nome da tela (é o título logo abaixo).

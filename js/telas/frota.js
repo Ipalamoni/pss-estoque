@@ -219,7 +219,7 @@ export function TelaFrotaApontar() {
   const mostrar = lista.slice(0, max);
   return html`
     <${Cabecalho} titulo="Apontar despesas" sub=${`Notas com entrada a partir de ${data(ini)} precisam do tipo de manutenção (pelo menos um); as de antes podem ser apontadas se quiser. Observação e km são opcionais.`} />
-    <${Abas} abas=${[{ id: 'pendentes', icone: 'lapis', titulo: `Para apontar (${pend.length})` }, { id: 'antigas', icone: 'calendario', titulo: `Antes de ${data(ini).slice(0, 5)} (opcional)` }, { id: 'feitas', icone: 'check', titulo: 'Já apontadas' }]} ativa=${aba} aoMudar=${(a) => { setAba(a); setMarcados(new Set()); setMax(60); }} />
+    <${Abas} abas=${[{ id: 'pendentes', icone: 'lapis', titulo: 'Para apontar', conta: pend.length, cor: 'amarelo' }, { id: 'antigas', icone: 'calendario', titulo: `Antes de ${data(ini).slice(0, 5)} (opcional)` }, { id: 'feitas', icone: 'check', titulo: 'Já apontadas' }]} ativa=${aba} aoMudar=${(a) => { setAba(a); setMarcados(new Set()); setMax(60); }} />
     <${Filtros} ativos=${[veics.length, grupos.length].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Placa, fornecedor, nº da nota ou observação" />`}
       acoes=${html`<span class="nota">${pl(lista.length, 'nota', 'notas')} · ${moeda(lista.reduce((t, s) => t + s.total, 0))}</span>
         ${paraApontar && lista.length > 0 && html`<button class="btn btn-pri btn-peq" onClick=${() => setApontar({ fila: lista, i: 0 })}>Apontar em sequência</button>`}

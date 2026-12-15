@@ -22,8 +22,8 @@ export function TelaRequisicoes() {
   const atender = dados.requisicoes.filter((r) => admin || meus.has(r.origem_id)).map(comItens);
   const minhas = dados.requisicoes.filter((r) => podePedir || meus.has(r.destino_id)).map(comItens);
   const abas = [
-    ...(atender.length || !podePedir ? [{ id: 'atender', icone: 'requisicoes', titulo: `A atender (${atender.length})` }] : []),
-    ...(podePedir ? [{ id: 'minhas', icone: 'relogio', titulo: `Pedidas em aberto (${minhas.length})` }] : []),
+    ...(atender.length || !podePedir ? [{ id: 'atender', icone: 'requisicoes', titulo: 'A atender', conta: atender.length, cor: 'amarelo' }] : []),
+    ...(podePedir ? [{ id: 'minhas', icone: 'relogio', titulo: 'Pedidas em aberto', conta: minhas.length }] : []),
     ...(podeConsumir ? [{ id: 'consumo', icone: 'saidas', titulo: 'Consumo no setor' }] : []),
     { id: 'historico', icone: 'historico', titulo: 'Histórico' },
   ];

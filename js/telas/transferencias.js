@@ -33,9 +33,9 @@ export function TelaTransferencias() {
   const receber = dados.transferencias.filter((t) => t.situacao === 'enviada' && paraMim(t)).map(comItens);
   const podeCriar = meus.size > 0;
   const abas = [
-    { id: 'receber', icone: 'receber', titulo: `A receber (${receber.length})` },
-    { id: 'separadas', icone: 'caixa', titulo: `Separadas (${separadas.length})` },
-    { id: 'enviadas', icone: 'caminhao', titulo: `Enviadas (${enviadas.length})` },
+    { id: 'receber', icone: 'receber', titulo: 'A receber', conta: receber.length, cor: 'amarelo' },
+    { id: 'separadas', icone: 'caixa', titulo: 'Separadas', conta: separadas.length, cor: 'amarelo' },
+    { id: 'enviadas', icone: 'caminhao', titulo: 'Enviadas', conta: enviadas.length },
     { id: 'historico', icone: 'historico', titulo: 'Histórico' },
   ];
   const lista = aba === 'receber' ? receber : aba === 'separadas' ? separadas : enviadas;
