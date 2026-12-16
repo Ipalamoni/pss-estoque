@@ -270,6 +270,17 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   formulário seguro do chat fechou sozinho de novo; funcionou pelo "Adicionar segredo" do ambiente.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
+⏸ EM ESPERA (pedido do dono em 16/12/2026: "deixa em stand-by, depois eu volto aqui"):
+- DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no
+  modo demonstração, no ramo `claude/pensive-edison-fo9lp8` (fora da `main`; nada publicado, banco real intocado).
+  Prints (47) e o texto de revisão já entregues ao dono. PRÓXIMO PASSO DO DONO: mandar os prints + o texto ao chat e
+  trazer a resposta ("OK nos prints da Decisão 005, pode seguir para o banco real" ou os ajustes).
+  Depois do OK: passo a passo do token novo do Supabase (o atual venceu) → backup completo → ensaio numa cópia com os
+  dados reais (PARAR se alguma masseira tiver 2 linhas) → aplicar banco v2.45 → levar o ramo para a `main` e publicar
+  → CHANGELOG, ANDAMENTO e lista de decisões (🟢 IMPLEMENTADO 2.45.0).
+  Os itens 1 (parada por falta de insumos) e 3 (cor da masseira batendo) da lista de 15/12 abaixo entram nesta v2.45;
+  o item 2 (masseira batendo sem aparecer) conferir depois dela.
+
 🔜 PARA FAZER AMANHÃ, 15/12/2026 (pedido do dono em 14/12; fazer JUNTO com ele):
 1. Masseiras: botão PARADA DE MÁQUINA por FALTA DE INSUMOS: quando o padeiro não consegue finalizar a massa por
    falta de forma, de carrinho para os pães e coisas assim. Registrar quem, quando, motivo e quanto tempo ficou parada.
