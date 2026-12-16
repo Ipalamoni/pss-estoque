@@ -21,11 +21,11 @@ export function QuadroMaceiras({ dia, setDia, SeletorDia }) {
   // v2.45 (decisão 005): uma coluna por LINHA (as masseiras da linha puxam a mesma fila); "Sem linha" no fim
   const macsDa = (lid) => dados.maceiras.filter((m) => m.ativa && (m.linhas || [])[0] === lid);
   const linhasAtivas = (dados.linhas || []).filter((l) => l.ativo !== false && (macsDa(l.id).length || progs.some((p) => p.linha_id === l.id)));
-  const cols = [...linhasAtivas, { id: null, nome: 'Sem linha' }];
   const daCol = (id) => progs.filter((p) => (p.linha_id || null) === id).sort((a, b) => (a.prioridade ?? 999) - (b.prioridade ?? 999) || a.id - b.id);
   const eventos = useEventos(progs.map((p) => p.id));
   const travada = (p) => { const f = fx.get(p.id); return f && f.iniciado > 0 && f.iniciado >= Number(p.quantidade) - 0.0001; };
   const semLinha = daCol(null);
+  const cols = [...linhasAtivas, ...(semLinha.length ? [{ id: null, nome: 'Sem linha' }] : [])];   // "Sem linha" só aparece quando tem produção nela
   const fichasSemLinha = dados.fichas.filter((f) => f.ativo && !f.linha_id && dados.programacoes.some((p) => p.ficha_id === f.id && p.situacao === 'ativa' && !p.finalizada_em));
 
   async function mover(pid, linId, pos) {
@@ -86,7 +86,7 @@ export function QuadroMaceiras({ dia, setDia, SeletorDia }) {
               <button class="btn-icone" title="Subir" aria-label="Subir na fila" disabled=${ocupado || i === 0} onClick=${() => mover(p.id, l.id, i - 1)}>▲</button>
               <button class="btn-icone" title="Descer" aria-label="Descer na fila" disabled=${ocupado || i === itens.length - 1} onClick=${() => mover(p.id, l.id, i + 1)}>▼</button>
               <select class="entrada qc-mover" value=${l.id ?? ''} disabled=${ocupado || trav} title="Mudar de linha" aria-label="Mudar de linha" onChange=${(e) => mover(p.id, e.target.value ? Number(e.target.value) : null, 999)}>
-                ${cols.map((c) => html`<option value=${c.id ?? ''}>${c.id ? `Linha ${c.nome}` : c.nome}</option>`)}</select>
+                ${cols.map((c) => html`<option value=${c.id ?? ''}>${c.nome}</option>`)}</select>
             </div>
           </div>`; })}
         ${!itens.length && html`<div class="quadro-vazio">${l.id ? 'Solte aqui' : 'Nenhuma produção sem linha'}</div>`}

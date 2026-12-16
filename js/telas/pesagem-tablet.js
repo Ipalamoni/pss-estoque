@@ -52,7 +52,7 @@ function AvisosPesagem({ difEnvio, devolucoes, naoRecebidos, passouNa, eng, irPa
   const qPas = somar(passouNa);
   const chips = [
     difEnvio.length > 0 && { id: 'dif', cor: 'vermelho', txt: `${bases(qDif)} com diferença no recebimento`, bt: 'Resolver', ir: 'transf' },
-    devolucoes.length > 0 && { id: 'dev', cor: 'vermelho', txt: `${devolucoes.length === 1 ? '1 devolução' : `${devolucoes.length} devoluções`} da masseira para receber`, bt: 'Receber', ir: 'transf' },
+    devolucoes.length > 0 && { id: 'dev', cor: 'vermelho', txt: `${devolucoes.length === 1 ? '1 devolução' : `${devolucoes.length} devoluções`} para receber`, bt: 'Receber', ir: 'transf' },
     passouNa.length > 0 && { id: 'pas', cor: eng ? 'vermelho' : 'cinza', txt: `${bases(qPas)} de dia que passou: ${eng ? 'remarque' : 'esperando a engenharia remarcar'}`, bt: eng ? 'Remarcar' : 'Ver', ir: 'na' },
     naoRecebidos.length > 0 && { id: 'nr', cor: 'cinza', txt: `${naoRecebidos.length === 1 ? '1 envio liberado' : `${naoRecebidos.length} envios liberados`} e não ${naoRecebidos.length === 1 ? 'recebido' : 'recebidos'}`, bt: 'Ver' },
   ].filter(Boolean);

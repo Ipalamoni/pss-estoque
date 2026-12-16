@@ -1,22 +1,30 @@
 // =====================================================================
-// PRODUÇÃO MACEIRAS — tela do padeiro (pensada para tablet)
-// Quadrados grandes por maceira, semáforo, fila por prioridade,
-// receber bases da pesagem, iniciar 1 batelada por vez, saída avulsa.
-// v2.27.1: cada AÇÃO pede o padeiro (nome + senha de 6 números) e ele SAI sozinho depois da ação.
-// Olhar a tela (masseiras, fila, o que está batendo) é livre, sem senha.
+// PRODUÇÃO MASSEIRAS — tela do padeiro (pensada para tablet)
+// v2.45 (decisão 005): um BLOCO por LINHA (as masseiras da mesma linha puxam a MESMA fila), um quadrado por
+// masseira com o estado (verde batendo · azul livre · amarelo livre há muito tempo com base esperando ·
+// cinza aguardando · vermelho parada). Paradas (manutenção / sem carrinho ou forma) e massa de outra linha
+// (empréstimo) ficam registradas no banco, com o padeiro (nome + senha de 6 números).
+// v2.27.1: cada AÇÃO pede o padeiro e ele SAI sozinho depois da ação. Olhar a tela é livre, sem senha.
 // =====================================================================
 import { html, useState, useEffect, useRef, useApp, Cabecalho, Modal, Campo, Numero, Escolher, Etiqueta, Carregando, Vazio, useAcao, confirmar, avisar, n } from '../ui.js';
-import { qtd, num, qu, hojeISO, mensagemErro } from '../util.js';
+import { qtd, num, qu, hojeISO, mensagemErro, pl } from '../util.js';
 import { Icone } from '../icones.js';
 import { EntrarOperador } from '../entrar-operador.js';
 import { itensDaMasseira, emCascata } from '../estrutura.js';
-import { FaixaAviso, useAlertaSonoro, avisosPendentes } from '../aviso-producao.js';
-import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, saldoLocal, localTipo, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
+import { FaixaAviso, useAlertaSonoro, avisosPendentes, linhaDoAviso } from '../aviso-producao.js';
+import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, linhaDaMasseira, saldoLocal, localTipo, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
 import { ModalDevolver, ModalPerderMassa, diaTexto, bases, nq } from '../misturas.js';
 
 const ehFermento = (p) => /ferment/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
 const ehFarinha = (p) => /farinha/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
 const SAIR_APOS_MIN = 2;   // rede de segurança: ninguém fica identificado parado no tablet
+const ICONE_ESTADO = { parada: null, batendo: 'play', livre: 'finalizar', livre_atencao: 'aviso', aguardando: 'relogio', concluida: 'check', sem_programacao: 'relogio' };
+const iconeMasseira = (s) => (s.estado === 'parada' ? (s.parada?.tipo === 'manutencao' ? 'masseira-quebrada' : 'carrinho') : 'masseira');
+// título da masseira: "Pão de forma · Masseira 1" (sem repetir quando o nome já começa pela linha)
+const tituloMasseira = (dados, m) => {
+  const l = dados.mapa.linha.get(linhaDaMasseira(m))?.nome;
+  return !l || m.nome.toLowerCase().startsWith(l.toLowerCase()) ? m.nome : `${l} · ${m.nome}`;
+};
 
 export function TelaMaceiras() {
   const { dados, podeFazer, papeis, api, recarregar } = useApp();
@@ -35,32 +43,40 @@ export function TelaMaceiras() {
     const t = setInterval(() => { if (operador && Date.now() - ultimo.current > SAIR_APOS_MIN * 60000 && !document.querySelector('.modal-fundo')) setOperador(null); }, 30000);
     return () => { clearInterval(t); ['click', 'touchstart', 'keydown'].forEach((e) => document.removeEventListener(e, marcar)); };
   }, [operador]);
-  const [aberta, setAberta] = useState(null);
+  const [aberta, setAberta] = useState(null);           // id da masseira aberta
   const [iniciar, setIniciar] = useState(null);
-  const [finalizar, setFinalizar] = useState(null);   // { b, depois? }
+  const [finalizar, setFinalizar] = useState(null);   // { bs, depois? }
   const [receber, setReceber] = useState(false);
   const [avulsa, setAvulsa] = useState(false);
   const [devolver, setDevolver] = useState(null);   // v2.43: { programacaoId, nome, data, sobra }
   const [perder, setPerder] = useState(null);       // v2.43: batelada que está batendo
+  const [parar, setParar] = useState(null);         // v2.45: { m, tipo }
+  const [voltar, setVoltar] = useState(null);       // v2.45: { m, parada }
+  const [emprestar, setEmprestar] = useState(null); // v2.45: masseira
+  const [pararEmp, setPararEmp] = useState(null);   // v2.45: { m, emprestimo }
   const [ciente, setCiente] = useState(false);   // "Entendi" do aviso: escolher nome + senha
   const sobras = useSobras();
   const avisos = avisosPendentes(dados, 'masseira');
   useAlertaSonoro(opera ? avisos.length : 0);
   const mac = localTipo(dados, 'maceiras');
-  const maceiras = dados.maceiras.filter((m) => m.ativa);
+  const maceiras = dados.maceiras.filter((m) => m.ativa).sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || a.id - b.id);
   if (!mac) return html`<${Vazio} texto="Cadastre o local Produção Masseiras em Configurações." />`;
   if (!fluxo) return html`<${Carregando} texto="Carregando a produção de hoje…" />`;
 
+  const hoje = hojeISO();
   // v2.43: envio AGENDADO só aparece a partir das 00:00 do dia da produção (o banco também só deixa receber nesse dia)
-  const chegando = dados.transferencias.filter((t) => t.situacao === 'enviada' && t.destino_id === mac.id && (!t.liberar_em || t.liberar_em <= hojeISO()));
+  const chegando = dados.transferencias.filter((t) => t.situacao === 'enviada' && t.destino_id === mac.id && (!t.liberar_em || t.liberar_em <= hoje));
   const qChegando = dados.transfItens.filter((i) => chegando.some((t) => t.id === i.transferencia_id)).reduce((s, i) => s + Number(i.quantidade), 0);
-  const hoje = fluxo.fluxo.filter((l) => l.data === hojeISO());
   // bateladas batendo agora (as de hoje e as esquecidas de ontem)
   const emProd = fluxo.bateladas.filter((b) => b.situacao === 'em_producao').sort((a, b) => String(a.iniciada_em).localeCompare(String(b.iniciada_em)));
   const resumoChegando = [...dados.transfItens.filter((i) => chegando.some((t) => t.id === i.transferencia_id))
     .reduce((m, i) => { const d = dados.mapa.produto.get(i.produto_id)?.descricao || 'Base'; return m.set(d, (m.get(d) || 0) + Number(i.quantidade)); }, new Map()).entries()];
   const sair = () => setOperador(null);   // depois de cada ação o padeiro sai (a próxima pede a senha de novo)
   const exigir = (f) => () => { if (!opera) return avisar('Só o padeiro (ou o PCP) opera esta tela.', 'aviso'); if (!operador) { pendente.current = f; return setTrocar(true); } f(); };
+  const exigirAcao = (f) => exigir2(opera, operador, setTrocar, f, pendente);
+  const sems = new Map(maceiras.map((m) => [m.id, semaforo(dados, m, fluxo.fluxo, fluxo.bateladas, agora)]));
+  const blocos = blocosDasLinhas(dados, maceiras, fluxo.fluxo.filter((l) => l.data === hoje));
+  const mAberta = aberta && dados.mapa.maceira.get(aberta);
 
   return html`<${Cabecalho} titulo="Produção Masseiras" semVoltar=${soPadeiro} semTrilha=${soPadeiro} />
   <div class="maceiras-tela">
@@ -86,64 +102,41 @@ export function TelaMaceiras() {
         return html`<div class="ep-item" key=${b.id}>
           <div class="ep-info"><small class="ep-mac"><${Icone} nome="masseira" tam=${18} /> ${m?.nome || 'Masseira'}</small>
             <b class="ep-receita">${dados.mapa.ficha.get(b.ficha_id)?.nome}</b>
+            ${b.emprestimo_id && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> Emprestada — ${dados.mapa.linha.get(linhaDaProg(dados, b.programacao_id))?.nome || 'outra linha'}</span>`}
             <span class="ep-comecou">começou ${hora(b.iniciada_em)}${b.operador_id ? ` · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}` : ''}</span>
             <${SeloTempo} estado=${estadoTempo(min, prazoBatelada(dados, b.ficha_id, m))} min=${min} grande />
-</div>
+          </div>
           <div class="ep-botoes">
             <button class="ep-botao" disabled=${!opera} onClick=${exigir(() => setFinalizar({ bs: [b] }))}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>
-            ${/* 3ª revisão dos prints: "Perda da massa" ABAIXO do Finalizar, pequeno e afastado */ ''}
-            <button type="button" class="ep-perdi" disabled=${!opera} onClick=${exigir(() => setPerder(b))}><${Icone} nome="lixeira" tam=${16} /> Perda da massa</button>
+            <button type="button" class="btn btn-discreto" disabled=${!opera} onClick=${exigir(() => setPerder(b))}><${Icone} nome="lixeira" tam=${16} /> Perda da massa</button>
           </div>
         </div>`;
       })}</div>
     </section>`}
-    <div class="mac-topo">
-      <div class="mac-quem">
-        ${opera ? html`<div class="mac-operador vazio mac-info" role="note">
-          <span class="mac-avatar"><${Icone} nome="chave" tam=${22} /></span>
-          <span><small>Como usar</small><b>Toque no que vai fazer</b><small>Cada ação pede o seu nome e a sua senha. Depois a tela fica livre de novo.</small></span></div>`
-        : html`<div class="alerta">Visualização: só o padeiro (ou o PCP) inicia bateladas nesta tela.</div>`}
-      </div>
-      <div class="mac-contadores">
-        <div class="mac-cont"><small>Prontas para iniciar</small><b>${num(somar(hoje, 'pronto'), 0)}</b></div>
-        <div class="mac-cont"><small>Em produção</small><b>${num(somar(hoje, 'em_producao'), 0)}</b></div>
-        <button class=${'mac-cont botao' + (qChegando > 0 ? ' chegando' : '')} onClick=${exigir(() => setReceber(true))} disabled=${!chegando.length}>
-          <small>Chegando da pesagem</small><b>${num(qChegando, 0)}</b>${chegando.length > 0 && html`<span class="mac-acao">Receber</span>`}</button>
-        <button class="mac-cont botao" onClick=${exigir(() => setAvulsa(true))}><small>Farinha para máquina, óleo…</small><b class="mac-txt">Saída avulsa</b></button>
-      </div>
+    <div class="lm-atalhos">
+      ${!opera && html`<div class="alerta">Visualização: só o padeiro (ou o PCP) inicia bateladas nesta tela.</div>`}
+      <button class=${'btn btn-discreto lm-atalho' + (qChegando > 0 ? ' chegando' : '')} disabled=${!chegando.length} onClick=${exigir(() => setReceber(true))}>
+        <${Icone} nome="caminhao" tam=${20} /> Chegando da pesagem: <b>${num(qChegando, 0)}</b>${chegando.length > 0 ? ' · Receber' : ''}</button>
+      <button class="btn btn-discreto lm-atalho" onClick=${exigir(() => setAvulsa(true))}><${Icone} nome="saidas" tam=${20} /> Saída avulsa (farinha para máquina, óleo…)</button>
     </div>
 
+    ${!maceiras.length && html`<${Vazio} texto="Nenhuma masseira cadastrada. Cadastre em Cadastros › Masseiras e operadores." />`}
+    <div class="lm-blocos">${blocos.map((bl) => html`<${BlocoLinha} key=${bl.l?.id || 'sem'} bl=${bl} sems=${sems} fluxo=${fluxo} agora=${agora}
+      mudou=${avisos.some((a) => linhaDoAviso(dados, a) === (bl.l?.id ?? null))} aoAbrir=${(m) => setAberta(m.id)} />`)}</div>
+    <p class="nota lm-legenda"><span class="leg s-verde">batendo</span><span class="leg s-azul">livre, pode iniciar</span><span class="leg s-amarelo">livre há muito tempo, com base esperando</span><span class="leg s-cinza">aguardando</span><span class="leg s-vermelho">parada</span><span>Toque na masseira para ver a fila.</span></p>
 
-    <h2 class="faixa-secao">Masseiras e programação</h2>
-    <div class="mac-grade">
-      ${maceiras.map((m) => {
-        const s = semaforo(dados, m, fluxo.fluxo, fluxo.bateladas, agora);
-        const prox = filaReal(s.progs).find((l) => etapaFila(l) < 3);
-        const nomesOp = (m.operadores || []).map((id) => dados.mapa.operador.get(id)?.nome).filter(Boolean);
-        return html`<button class=${'mac-tile s-' + s.cor} key=${m.id} onClick=${() => setAberta(m)}>
-          ${avisos.some((a) => a.maceira_id === m.id) && html`<div class="mac-mudou"><${Icone} nome="aviso" tam=${18} /> MUDANÇA</div>`}
-          <div class="mac-tile-topo"><span class="mac-ico" aria-hidden="true"><${Icone} nome="masseira" tam=${38} /></span><b class="mac-nome">${m.nome}</b></div>
-          ${m.capacidade_kg && html`<span class="mac-cap">${num(m.capacidade_kg, 0)} kg</span>`}
-          <div class="mac-linhas">${(m.linhas || []).map((id) => dados.mapa.linha.get(id)?.nome).filter(Boolean).join(' · ') || 'sem linha definida'}</div>
-          ${nomesOp.length > 0 && html`<div class="mac-ops"><span aria-hidden="true">👤</span> ${nomesOp.join(' · ')}</div>`}
-          <div class="mac-status"><b><span class="mac-luz"></span>${s.rotulo}</b>${s.min !== null && s.cor !== 'cinza' && !s.batendo ? html`<small>${tempoTexto(s.min)} sem iniciar</small>` : ''}</div>
-          ${s.batendo && html`<div class="mac-batendo">${dados.mapa.ficha.get(s.batendo.ficha_id)?.nome}</div>`}
-          <div class="mac-prox">${prox ? html`<span>Próxima: <b>${dados.mapa.ficha.get(prox.ficha_id)?.nome}</b></span>
-              <span class="mac-num">${num(prox.pronto, 0)} pronta${prox.pronto === 1 ? '' : 's'} · ${num(somar(s.progs, 'pronto'), 0)} na fila</span>`
-            : html`<span class="mac-sem">Sem nada programado para hoje</span>`}</div>
-        </button>`;
+    ${mAberta && html`<${MaceiraAberta} m=${mAberta} s=${sems.get(mAberta.id)} fluxo=${fluxo} agora=${agora} opera=${opera} aoFechar=${() => setAberta(null)}
+      aoIniciar=${exigirAcao((p) => {
+        const abertas = emProd.filter((b) => b.maceira_id === mAberta.id);
+        if (abertas.length) setFinalizar({ bs: abertas, depois: () => setIniciar({ prog: p, maceira: mAberta }) });
+        else setIniciar({ prog: p, maceira: mAberta });
       })}
-    </div>
-    <p class="nota">Semáforo: <span class="leg s-azul"></span> pronta para começar · <span class="leg s-verde"></span> no ritmo · <span class="leg s-laranja"></span> tempo médio em atraso · <span class="leg s-vermelho"></span> produção em atraso · <span class="leg s-cinza"></span> aguardando. É só um sinal: nada fica travado.</p>
-
-    ${aberta && html`<${MaceiraAberta} m=${aberta} fluxo=${fluxo} agora=${agora} opera=${opera} aoFechar=${() => setAberta(null)}
-      aoIniciar=${exigir2(opera, operador, setTrocar, (p) => {
-        const abertas = emProd.filter((b) => b.maceira_id === aberta.id);
-        if (abertas.length) setFinalizar({ bs: abertas, depois: () => setIniciar({ prog: p, maceira: aberta }) });
-        else setIniciar({ prog: p, maceira: aberta });
-      }, pendente)}
-      aoFinalizar=${exigir2(opera, operador, setTrocar, (bs) => setFinalizar({ bs }), pendente)} operador=${operador}
-      exigirAcao=${(f) => exigir2(opera, operador, setTrocar, f, pendente)} aoTerminarAcao=${sair} />`}
+      aoFinalizar=${exigirAcao((bs) => setFinalizar({ bs }))} aoPerder=${exigirAcao((b) => setPerder(b))}
+      aoParar=${(tipo) => exigirAcao(() => setParar({ m: mAberta, tipo }))()}
+      aoVoltar=${(parada) => exigirAcao(() => setVoltar({ m: mAberta, parada }))()}
+      aoEmprestar=${() => exigirAcao(() => setEmprestar(mAberta))()}
+      aoPararEmprestimo=${(e) => exigirAcao(() => setPararEmp({ m: mAberta, emprestimo: e }))()}
+      operador=${operador} exigirAcao=${exigirAcao} aoTerminarAcao=${sair} />`}
     ${finalizar && html`<${FinalizarBatelada} bs=${finalizar.bs} operador=${operador} antes=${!!finalizar.depois}
       aoFechar=${(ok) => { const d = finalizar.depois; setFinalizar(null); if (ok && d) d(); else sair(); }} />`}
     ${iniciar && html`<${IniciarBatelada} prog=${iniciar.prog} maceira=${iniciar.maceira} operador=${operador} fluxo=${fluxo} agora=${agora}
@@ -153,6 +146,11 @@ export function TelaMaceiras() {
     ${devolver && html`<${ModalDevolver} ...${devolver} operador=${operador} aoFechar=${() => { setDevolver(null); sair(); }} />`}
     ${perder && html`<${ModalPerderMassa} batelada=${perder} nome=${dados.mapa.ficha.get(perder.ficha_id)?.nome} masseira=${dados.mapa.maceira.get(perder.maceira_id)?.nome || 'masseira'}
       operador=${operador} aoFechar=${() => { setPerder(null); sair(); }} />`}
+    ${parar && html`<${ModalParada} m=${parar.m} tipo=${parar.tipo} sems=${sems} operador=${operador} aoFechar=${() => { setParar(null); sair(); }} />`}
+    ${voltar && html`<${ModalVoltar} m=${voltar.m} parada=${voltar.parada} operador=${operador} aoFechar=${() => { setVoltar(null); sair(); }} />`}
+    ${emprestar && html`<${ModalEmprestimo} m=${emprestar} fluxo=${fluxo} operador=${operador}
+      aoFechar=${(prog) => { const m = emprestar; setEmprestar(null); if (prog) setIniciar({ prog: { ...prog, maceira_destino: m.id }, maceira: m }); else sair(); }} />`}
+    ${pararEmp && html`<${ModalPararEmprestimo} ...${pararEmp} operador=${operador} aoFechar=${() => { setPararEmp(null); sair(); }} />`}
     ${/* telas de nome + senha por ÚLTIMO: abrem por cima de qualquer janela */''}
     ${trocar && html`<${EntrarOperador} aoFechar=${() => { pendente.current = null; setTrocar(false); }}
       aoEntrar=${(o) => { setOperador(o); setTrocar(false); ultimo.current = Date.now(); const f = pendente.current; pendente.current = null; if (f) setTimeout(f, 0); }} />`}
@@ -160,6 +158,84 @@ export function TelaMaceiras() {
       aoEntrar=${async (o) => { const r = await confirmarAvisos({ api, recarregar }, o, avisos); if (r !== null) setCiente(false); }} />`}
   </div>`;
 }
+
+const linhaDaProg = (dados, progId) => dados.programacoes.find((p) => p.id === progId)?.linha_id ?? null;
+// blocos: um por linha ativa que tem masseira (ou programação hoje); por último "Sem linha"
+function blocosDasLinhas(dados, maceiras, hoje) {
+  const r = [];
+  const ordemLinha = (l) => Math.min(...maceiras.filter((m) => linhaDaMasseira(m) === l.id).map((m) => m.ordem ?? 999), 999);
+  [...dados.linhas].filter((l) => maceiras.some((m) => linhaDaMasseira(m) === l.id) || hoje.some((x) => x.linha_id === l.id))
+    .sort((a, b) => ordemLinha(a) - ordemLinha(b) || a.id - b.id)
+    .forEach((l) => r.push({ l, macs: maceiras.filter((m) => linhaDaMasseira(m) === l.id), progs: hoje.filter((x) => x.linha_id === l.id) }));
+  const semMac = maceiras.filter((m) => linhaDaMasseira(m) == null); const semProg = hoje.filter((x) => x.linha_id == null);
+  if (semMac.length || semProg.length) r.push({ l: null, macs: semMac, progs: semProg });
+  return r;
+}
+// quantas bateladas cada masseira bateu destas programações hoje: [[masseira, n], …]
+function porMasseira(dados, bateladas, progIds) {
+  const hoje = hojeISO(); const m = new Map();
+  bateladas.filter((b) => progIds.has(b.programacao_id) && b.situacao !== 'cancelada' && diaDe(b.iniciada_em) === hoje)
+    .forEach((b) => m.set(b.maceira_id, (m.get(b.maceira_id) || 0) + 1));
+  return [...m.entries()].map(([id, q]) => [dados.mapa.maceira.get(id), q]).sort((a, b) => (a[0]?.ordem ?? 999) - (b[0]?.ordem ?? 999));
+}
+
+function BlocoLinha({ bl, sems, fluxo, agora, mudou, aoAbrir }) {
+  const { dados } = useApp();
+  const programado = somar(bl.progs, 'programado');
+  const batido = somar(bl.progs, 'iniciado');
+  const naFila = Math.max(programado - batido, 0);
+  const pct = programado > 0 ? Math.min(Math.round((batido / programado) * 100), 100) : 0;
+  const quem = porMasseira(dados, fluxo.bateladas, new Set(bl.progs.map((x) => x.programacao_id)));
+  const deFora = quem.some(([m]) => m && linhaDaMasseira(m) !== (bl.l?.id ?? null));
+  const nome = bl.l ? bl.l.nome : 'Sem linha';
+  return html`<section class=${'lm-bloco' + (bl.l ? '' : ' sem')} aria-labelledby=${'lm-tit-' + (bl.l?.id || 'sem')}>
+    <header class="lm-cab">
+      <h2 class="lm-nome" id=${'lm-tit-' + (bl.l?.id || 'sem')}><${Icone} nome="linhas" tam=${24} /> ${nome}</h2>
+      ${mudou && html`<span class="lm-mudou"><${Icone} nome="aviso" tam=${16} /> MUDANÇA</span>`}
+      ${!bl.l && html`<p class="lm-sem-txt">Masseira ou produção sem linha: avise o PCP.</p>`}
+      ${programado > 0 ? html`
+        <p class="lm-prog">Programado <b>${nq(programado)}</b></p>
+        <div class="lm-barra" role="img" aria-label=${`${pct}% já batido`}><i style=${{ width: `${pct}%` }}></i></div>
+        <p class="lm-pct">${pct}% já batido</p>
+        <div class="lm-nums">
+          <div class="lm-num verde"><small>Já batido</small><b>${nq(batido)}</b></div>
+          <div class="lm-num"><small>Na fila</small><b>${nq(naFila)}</b></div>
+        </div>
+        ${deFora && html`<p class="lm-quem">${quem.map(([m, q]) => `${m?.nome || 'Masseira'}: ${q}`).join(' · ')}</p>`}`
+      : html`<p class="lm-prog">Nada programado hoje</p>`}
+    </header>
+    ${bl.macs.length ? html`<div class="lm-grade">${bl.macs.map((m) => html`<${Quadrado} key=${m.id} m=${m} s=${sems.get(m.id)} agora=${agora} aoAbrir=${aoAbrir} />`)}</div>`
+      : html`<p class="nota lm-sem-mac">Nenhuma masseira nesta linha.</p>`}
+  </section>`;
+}
+
+// texto do quadrado em 3 linhas curtas: estado · detalhe · tempo
+function textoEstado(dados, s) {
+  switch (s.estado) {
+    case 'batendo': return ['Batendo', dados.mapa.ficha.get(s.batendo.ficha_id)?.nome, `há ${tempoTexto(s.min)}`];
+    case 'livre': return ['Livre', 'pode iniciar', `livre há ${tempoTexto(s.min)}`];
+    case 'livre_atencao': return ['Livre', 'tem base esperando', `livre há ${tempoTexto(s.min)}`];
+    case 'parada': return ['Parada', s.parada?.tipo === 'manutencao' ? 'manutenção' : 'sem carrinho ou forma', `há ${tempoTexto(s.min)}`];
+    case 'aguardando': return ['Aguardando', 'a pesagem', ''];
+    case 'concluida': return ['Concluída', 'tudo batido', ''];
+    default: return [s.linha == null ? 'Sem linha' : 'Sem programação', s.linha == null ? 'avise o PCP' : 'hoje', ''];
+  }
+}
+function Quadrado({ m, s, aoAbrir }) {
+  const { dados } = useApp();
+  const fEmp = s.emprestimo && dados.mapa.ficha.get(s.emprestimo.ficha_id)?.nome;
+  const icoEstado = ICONE_ESTADO[s.estado];
+  const [t, sub, tempo] = textoEstado(dados, s);
+  return html`<button type="button" class=${'lm-mac s-' + s.cor} onClick=${() => aoAbrir(m)} aria-label=${`${m.nome}: ${t}, ${sub}${tempo ? ', ' + tempo : ''}. Toque para ver a fila.`}>
+    <span class="lm-mac-ico" aria-hidden="true"><${Icone} nome=${iconeMasseira(s)} tam=${40} /></span>
+    <b class="lm-mac-nome">${m.nome}</b>
+    <span class="lm-mac-estado">${icoEstado && html`<${Icone} nome=${icoEstado} tam=${18} />`}<span>${t}</span></span>
+    ${sub && html`<span class="lm-mac-massa">${sub}</span>`}
+    ${tempo && html`<span class="lm-mac-tempo">${tempo}</span>`}
+    ${fEmp && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> Emprestada — ${fEmp}</span>`}
+  </button>`;
+}
+
 // v2.43: o que a masseira recebeu e não bateu nem devolveu, de dia que passou (ou de programação cancelada)
 function useSobras() {
   const { api, dados } = useApp();
@@ -188,91 +264,130 @@ async function confirmarAvisos({ api, recarregar }, o, avisos) {
 }
 // Ordem que vale NA PRÁTICA no tablet: primeiro o que já tem a BASE aqui na masseira (na ordem do PCP),
 // depois o que está chegando, depois o que ainda está na pesagem; o que já foi todo iniciado vai para o fim.
-// Assim uma produção urgente que ainda não chegou não trava o padeiro: ela passa na frente sozinha
-// quando a base for recebida.
 const etapaFila = (l) => (l.iniciado >= l.programado ? 3 : l.pronto > 0 ? 0 : l.a_caminho > 0 ? 1 : 2);
 const pri = (l) => l.prioridade ?? 999;
 // junta lançamentos da mesma massa (e mesma receita) da fila, na posição do 1º
 const agruparFila = (fila, dados) => { const m = new Map(); fila.forEach((l) => { const pg = dados.programacoes.find((x) => x.id === l.programacao_id) || l; const k = `${pg.ficha_id}|${JSON.stringify(pg.itens_alterados || null)}`; m.set(k, [...(m.get(k) || []), l]); }); return [...m.values()]; };
-const CAMPOS_SOMA = ['programado', 'pronto', 'a_caminho', 'a_pesar', 'na_pesagem', 'finalizado', 'devolvido', 'perdido', 'iniciado'];
+const CAMPOS_SOMA = ['programado', 'pronto', 'a_caminho', 'a_pesar', 'na_pesagem', 'finalizado', 'devolvido', 'perdido', 'iniciado', 'recebido'];
 const somarFila = (g) => (g.length === 1 ? g[0] : { ...g[0], ...Object.fromEntries(CAMPOS_SOMA.map((c) => [c, g.reduce((t, x) => t + (Number(x[c]) || 0), 0)])) });
 const filaReal = (progs) => progs.filter((l) => !l.finalizada).sort((a, b) => etapaFila(a) - etapaFila(b) || pri(a) - pri(b));
 
 const exigir2 = (opera, operador, setTrocar, f, pendente) => (...a) => { if (!opera) return avisar('Só o padeiro (ou o PCP) opera esta tela.', 'aviso'); if (!operador) { if (pendente) pendente.current = () => f(...a); return setTrocar(true); } return f(...a); };
 
-// (a tela de nome + senha de 6 números mudou para ../entrar-operador.js: a balança usa a mesma)
-
-// ------------------------- maceira aberta: fila por prioridade -------------------------
-function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinalizar, operador, exigirAcao, aoTerminarAcao }) {
+// ------------------------- masseira aberta: fila da LINHA -------------------------
+function MaceiraAberta({ m, s, fluxo, agora, opera, aoFechar, aoIniciar, aoFinalizar, aoPerder, aoParar, aoVoltar, aoEmprestar, aoPararEmprestimo, operador, exigirAcao, aoTerminarAcao }) {
   const { dados } = useApp();
   const nomeOp = (id) => dados.mapa.operador.get(id)?.nome || '';
   const [acao, setAcao] = useState(null);
   const [foraOrdem, setForaOrdem] = useState(null);   // produção escolhida que não é a 1ª da fila
-  const s = semaforo(dados, m, fluxo.fluxo, fluxo.bateladas, agora);
   const hoje = hojeISO();
+  const parada = s.parada;
   const fila = filaReal(s.progs);
-  // "FAZER AGORA" = a 1ª (ordem do PCP) que já tem a base aqui na masseira (a mesma regra do banco)
+  const filaEmp = filaReal(s.progsEmp).filter((l) => etapaFila(l) < 3);
+  const fEmp = s.emprestimo && dados.mapa.ficha.get(s.emprestimo.ficha_id);
+  // "FAZER AGORA" = a 1ª (ordem do PCP) que já tem a base aqui (a mesma regra do banco)
   const primeira = fila.find((l) => etapaFila(l) === 0);
-  // receber e iniciar uma que está chegando e é mais prioritária também está na ordem
   const naOrdem = (l) => !primeira || l.programacao_id === primeira.programacao_id || (etapaFila(l) === 1 && pri(l) < pri(primeira));
-  const iniciar = (l, extra) => (naOrdem(l) ? aoIniciar({ ...l, maceira_destino: m.id, ...extra }) : setForaOrdem({ l, extra }));
-  const batidas = fluxo.bateladas.filter((b) => b.maceira_id === m.id && b.situacao !== 'cancelada' && diaDe(b.iniciada_em) === hoje).sort((a, b) => String(b.iniciada_em).localeCompare(String(a.iniciada_em)));
-  return html`<${Modal} titulo=${m.nome} icone=${html`<${Icone} nome="masseira" tam=${28} />`} aoFechar=${aoFechar} largo>
-    <div class=${'mac-faixa s-' + s.cor}><span class="mac-luz"></span><b>${s.rotulo}</b>
-      <span>${!s.batendo && s.min !== null && s.cor !== 'cinza' ? `${tempoTexto(s.min)} sem iniciar · ` : ''}tempo médio ${s.T} min</span></div>
-    <div class="titulo-com-acao"><h3>Fila desta masseira</h3></div>
-    <p class="nota">Primeiro o que já tem a base aqui, na ordem do PCP. Quando uma base chega, ela entra no lugar dela sozinha.</p>
-    ${!fila.length ? html`<${Vazio} texto="Nada programado para esta masseira hoje." />`
-      : html`<div class="fila">${agruparFila(fila, dados).map((g, i) => {
-        // v2.29: lançamentos da MESMA massa (ex.: uma marca + "a definir") aparecem somados para o padeiro;
-        // as ações usam o lançamento certo (o 1º da fila que tem a base pronta / a caminho)
-        const l = somarFila(g);
-        const f = dados.mapa.ficha.get(l.ficha_id);
-        const podeIniciar = l.pronto > 0;
-        const comPronto = g.find((x) => x.pronto > 0); const comCaminho = g.find((x) => x.a_caminho > 0);
-        const agora = primeira && g.some((x) => x.programacao_id === primeira.programacao_id);
-        const ids = new Set(g.map((x) => x.programacao_id));
-        const bsP = fluxo.bateladas.filter((b) => ids.has(b.programacao_id) && b.situacao !== 'cancelada');
-        const ultIni = bsP.reduce((u, b) => (!u || String(b.iniciada_em) > String(u.iniciada_em) ? b : u), null);
-        const ultFin = bsP.filter((b) => b.finalizada_em).reduce((u, b) => (!u || String(b.finalizada_em) > String(u.finalizada_em) ? b : u), null);
-        const batendoAqui = bsP.filter((b) => b.situacao === 'em_producao' && b.maceira_id === m.id);
-        const passaNaFrente = !!primeira && etapaFila(l) > 0 && etapaFila(l) < 3 && pri(l) < pri(primeira);
-        return html`<div class=${'fila-item' + (podeIniciar ? ' pronto' : '') + (agora ? ' agora' : '')} key=${l.programacao_id}>
-          <div class="fila-pos">${i + 1}º</div>
-          <div class="fila-info">${agora && html`<span class="fila-agora"><${Icone} nome="play" tam=${16} /> FAZER AGORA</span>`}<b>${f?.nome}</b>
-            ${passaNaFrente && html`<span class="fila-prioridade"><${Icone} nome="aviso" tam=${16} /> PRIORIDADE: quando a base chegar, faça antes</span>`}
-            <div class="fila-nums">
-              <span>Programado <b>${nq(l.programado)}</b></span>
-              <span>Recebido <b>${nq(l.recebido)}</b></span>
-              <span>Produzido <b>${nq(l.iniciado)}</b></span>
-              <span class="n-pronto">Sobrando <b>${nq(l.pronto)}</b></span>
-              ${l.a_caminho > 0 && html`<span>A caminho <b>${nq(l.a_caminho)}</b></span>`}
-              ${l.a_pesar + l.na_pesagem > 0 && html`<span>Na pesagem <b>${nq(l.a_pesar + l.na_pesagem)}</b></span>`}
-              ${l.devolvido > 0 && html`<span class="n-perda">Devolvidos <b>${nq(l.devolvido)}</b></span>`}
-              ${Number(l.perdidas || 0) > 0 && html`<span class="n-perda">Massas perdidas <b>${nq(l.perdidas)}</b></span>`}
-            </div>
-            ${(ultIni || ultFin) && html`<div class="fila-ult">
-              ${ultIni && html`<span>Últ. iniciada <b>${hora(ultIni.iniciada_em)}</b> · ${nomeOp(ultIni.operador_id)}</span>`}
-              ${ultFin && html`<span>Últ. finalizada <b>${hora(ultFin.finalizada_em)}</b> · ${nomeOp(ultFin.finalizada_operador_id || ultFin.operador_id)}</span>`}
-            </div>`}
-            ${l.operador_id && html`<small>Padeiro sugerido: ${dados.mapa.operador.get(l.operador_id)?.nome}</small>`}
-          </div>
-          <div class="fila-acoes">
-            ${podeIniciar ? html`<button class="btn btn-pri btn-gigante" disabled=${!opera} onClick=${() => iniciar(comPronto, {})}><${Icone} nome="play" tam=${18} /> Iniciar 1 batelada</button>`
-              : l.a_caminho > 0 ? html`<button class="btn btn-destaque btn-gigante" disabled=${!opera} onClick=${() => iniciar(comCaminho, { receber: true })}>Receber e iniciar</button>`
-              : html`<span class="fila-espera">${l.iniciado >= l.programado ? 'Tudo iniciado ✔' : 'Aguardando a pesagem'}</span>`}
-            ${(batendoAqui.length > 0 || (opera && l.pronto > 0)) && html`<div class="fila-acoes2">
-              ${batendoAqui.length > 0 && html`<button class="btn-afinalizar" disabled=${!opera} onClick=${() => aoFinalizar(batendoAqui)}
-                title="Bateladas desta receita que começaram e ainda não foram finalizadas"><${Icone} nome="aviso" tam=${15} /> ${batendoAqui.length} a finalizar</button>`}
-              ${opera && l.pronto > 0 && html`<button type="button" class="btn btn-contorno btn-devolver" onClick=${exigirAcao(() => setAcao(comPronto))}><${Icone} nome="devolver" tam=${18} /> Devolver</button>`}
-            </div>`}
-          </div>
-        </div>`;
-      })}</div>`}
-    <h3>Bateladas de hoje nesta masseira</h3>
-    ${batidas.length ? html`<div class="batidas">${batidas.slice(0, 12).map((b, i) => html`<span class=${'batida ' + b.situacao}>
-      <b>${batidas.length - i}ª</b> · ${dados.mapa.ficha.get(b.ficha_id)?.nome} · ${hora(b.iniciada_em)}${b.finalizada_em ? ` → ${hora(b.finalizada_em)}` : ' → batendo'} · ${dados.mapa.operador.get(b.operador_id)?.nome || ''}
-      <${SeloTempo} estado=${estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, m))} min=${duracaoBatelada(b, agora)} /></span>`)}</div>` : html`<p class="nota">Nenhuma batelada iniciada hoje.</p>`}
+  const iniciar = (l, extra, emp) => (emp || naOrdem(l) ? aoIniciar({ ...l, maceira_destino: m.id, ...extra }) : setForaOrdem({ l, extra }));
+  const linhaNome = dados.mapa.linha.get(s.linha)?.nome;
+  const icoEstado = ICONE_ESTADO[s.estado];
+  const detalhe = s.estado === 'batendo' ? `há ${tempoTexto(s.min)}` : s.estado === 'parada' ? `desde ${hora(parada.inicio)} (há ${tempoTexto(s.min)})`
+    : s.estado === 'livre' || s.estado === 'livre_atencao' ? `livre há ${tempoTexto(s.min)}` : '';
+
+  const itemFila = (g, i, emp) => {
+    // lançamentos da MESMA massa aparecem somados; as ações usam o lançamento certo
+    const l = somarFila(g);
+    const f = dados.mapa.ficha.get(l.ficha_id);
+    const podeIniciar = l.pronto > 0 && !parada;
+    const comPronto = g.find((x) => x.pronto > 0); const comCaminho = g.find((x) => x.a_caminho > 0);
+    const agoraEsta = !emp && primeira && g.some((x) => x.programacao_id === primeira.programacao_id);
+    const ids = new Set(g.map((x) => x.programacao_id));
+    const quem = porMasseira(dados, fluxo.bateladas, ids);
+    const naFila = Math.max(l.programado - l.iniciado, 0);
+    const passaNaFrente = !emp && !!primeira && etapaFila(l) > 0 && etapaFila(l) < 3 && pri(l) < pri(primeira);
+    return html`<div class=${'lm-fila-item' + (podeIniciar ? ' pronto' : '') + (agoraEsta ? ' agora' : '') + (emp ? ' emp' : '')} key=${(emp ? 'e' : '') + l.programacao_id}>
+      <div class="lm-fila-pos" aria-label=${emp ? 'Massa de outra linha' : `${i + 1}º da fila`}>${emp ? html`<${Icone} nome="trocar" tam=${22} />` : `${i + 1}º`}</div>
+      <div class="lm-fila-info">
+        ${emp && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> Emprestada — ${dados.mapa.linha.get(l.linha_id)?.nome || 'outra linha'}</span>`}
+        ${agoraEsta && html`<span class="fila-agora"><${Icone} nome="play" tam=${16} /> FAZER AGORA</span>`}
+        <b class="lm-fila-nome">${f?.nome}</b>
+        ${passaNaFrente && html`<span class="fila-prioridade"><${Icone} nome="aviso" tam=${16} /> PRIORIDADE: quando a base chegar, faça antes</span>`}
+        <p class="lm-fila-nums">Programado <b>${nq(l.programado)}</b> · Já batido <b>${nq(l.iniciado)}</b>${quem.length ? html` <small>(${quem.map(([mm, q]) => `${mm?.nome || 'Masseira'}: ${q}`).join(' · ')})</small>` : ''} · Na fila <b>${nq(naFila)}</b></p>
+        <p class="lm-fila-base">${l.pronto > 0 ? html`<span class="lm-base aqui">${bases(l.pronto)} aqui</span>` : ''}
+          ${l.a_caminho > 0 ? html`<span class="lm-base">${nq(l.a_caminho)} a caminho</span>` : ''}
+          ${l.a_pesar + l.na_pesagem > 0 ? html`<span class="lm-base">${nq(l.a_pesar + l.na_pesagem)} na pesagem</span>` : ''}
+          ${l.devolvido > 0 ? html`<span class="lm-base perda">${nq(l.devolvido)} devolvidas</span>` : ''}</p>
+      </div>
+      <div class="lm-fila-acoes">
+        ${podeIniciar ? html`<button class="btn btn-azul btn-gigante" disabled=${!opera} onClick=${() => iniciar(comPronto, {}, emp)}><${Icone} nome="play" tam=${20} /> Iniciar</button>`
+          : !parada && l.a_caminho > 0 ? html`<button class="btn btn-azul-contorno btn-gigante" disabled=${!opera} onClick=${() => iniciar(comCaminho, { receber: true }, emp)}>Receber e iniciar</button>`
+          : html`<span class="fila-espera">${l.iniciado >= l.programado ? 'Tudo batido ✔' : parada ? 'Masseira parada' : 'Aguardando a pesagem'}</span>`}
+        ${opera && l.pronto > 0 && !emp && html`<button type="button" class="btn btn-discreto" onClick=${exigirAcao(() => setAcao(comPronto))}><${Icone} nome="devolver" tam=${18} /> Devolver</button>`}
+      </div>
+    </div>`;
+  };
+
+  // "Hoje nesta masseira": bateladas, paradas e massas de outra linha, do mais novo para o mais antigo
+  const bats = fluxo.bateladas.filter((b) => b.maceira_id === m.id && b.situacao !== 'cancelada' && diaDe(b.iniciada_em) === hoje)
+    .sort((a, b) => String(a.iniciada_em).localeCompare(String(b.iniciada_em)));
+  const eventos = [
+    ...bats.map((b, i) => ({ k: `b${b.id}`, t: b.iniciada_em, tipo: 'batelada', b, n: i + 1 })),
+    ...(dados.paradas || []).filter((p) => p.maceira_id === m.id && (diaDe(p.inicio) === hoje || !p.fim)).map((p) => ({ k: `p${p.id}`, t: p.inicio, tipo: 'parada', p })),
+    ...(dados.emprestimos || []).filter((e) => e.maceira_id === m.id && (diaDe(e.inicio) === hoje || !e.fim)).map((e) => ({ k: `e${e.id}`, t: e.inicio, tipo: 'emp', e })),
+  ].sort((a, b) => String(b.t).localeCompare(String(a.t)));
+
+  return html`<${Modal} titulo=${tituloMasseira(dados, m)} icone=${html`<${Icone} nome=${iconeMasseira(s)} tam=${28} />`} aoFechar=${aoFechar} largo>
+    <div class=${'lm-faixa s-' + s.cor}>${icoEstado ? html`<${Icone} nome=${icoEstado} tam=${22} />` : html`<${Icone} nome=${iconeMasseira(s)} tam=${22} />`}
+      <b>${s.estado === 'batendo' ? 'Batendo' : s.rotulo}</b>${detalhe ? html`<span>${detalhe}</span>` : ''}</div>
+
+    ${parada && html`<div class="lm-parada">
+      <p><b>${parada.tipo === 'manutencao' ? 'Parada para manutenção.' : 'Parada por falta de carrinho ou forma.'}</b>
+        ${parada.tipo === 'manutencao' ? (parada.sabe_motivo ? ` O que aconteceu: ${parada.motivo_texto}` : ' A máquina parou (sem motivo informado).') : ' É só esperar liberar.'}</p>
+      <p>Ninguém inicia batelada nesta masseira até ela voltar.</p>
+      ${opera && html`<button class="btn btn-pri btn-gigante btn-bloco" onClick=${() => aoVoltar(parada)}><${Icone} nome="finalizar" tam=${24} />
+        ${parada.tipo === 'manutencao' ? 'A máquina voltou a funcionar' : 'Voltar a produzir'}</button>`}
+    </div>`}
+
+    ${s.abertas.length > 0 && html`<div class="lm-batendo">
+      ${s.abertas.map((b) => html`<div class="lm-batendo-item" key=${b.id}><span><b>${dados.mapa.ficha.get(b.ficha_id)?.nome}</b>${b.emprestimo_id ? ' (emprestada)' : ''}
+        <small>começou ${hora(b.iniciada_em)}${b.operador_id ? ` · ${nomeOp(b.operador_id)}` : ''}</small></span>
+        <${SeloTempo} estado=${estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, m))} min=${duracaoBatelada(b, agora)} /></div>`)}
+      <button class="ep-botao" disabled=${!opera} onClick=${() => aoFinalizar(s.abertas)}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>
+      <button type="button" class="btn btn-discreto" disabled=${!opera} onClick=${() => aoPerder(s.abertas[0])}><${Icone} nome="lixeira" tam=${16} /> Perda da massa</button>
+    </div>`}
+
+    ${s.emprestimo && html`<section class="lm-emp" aria-label="Massa de outra linha">
+      <h3><${Icone} nome="trocar" tam=${20} /> Massa de outra linha: ${fEmp?.nome}</h3>
+      ${filaEmp.length ? html`<div class="lm-fila">${agruparFila(filaEmp, dados).map((g, i) => itemFila(g, i, true))}</div>`
+        : html`<p class="nota">Esta massa não tem mais nada para bater hoje.</p>`}
+      ${opera && html`<button type="button" class="btn btn-discreto" onClick=${() => aoPararEmprestimo(s.emprestimo)}><${Icone} nome="voltar" tam=${18} /> Parar de fazer esta massa</button>`}
+    </section>`}
+
+    <h3 class="lm-sub">Fila da linha ${linhaNome || ''}</h3>
+    ${s.linha == null ? html`<p class="nota">Esta masseira está sem linha no cadastro: avise o PCP.</p>`
+      : !fila.length ? html`<${Vazio} texto="Nada programado para esta linha hoje." />`
+      : html`<div class="lm-fila">${agruparFila(fila, dados).map((g, i) => itemFila(g, i, false))}</div>`}
+
+    <h3 class="lm-sub">Hoje nesta masseira</h3>
+    ${eventos.length ? html`<ul class="lm-hoje">${eventos.slice(0, 20).map((ev) => {
+      if (ev.tipo === 'batelada') {
+        const b = ev.b;
+        return html`<li key=${ev.k} class=${'lm-ev ' + b.situacao}><b>Batelada ${ev.n}</b> · ${hora(b.iniciada_em)}–${b.finalizada_em ? hora(b.finalizada_em) : 'batendo'} · ${dados.mapa.ficha.get(b.ficha_id)?.nome}${b.emprestimo_id ? html` · <span class="lm-emp-tag peq">emprestada</span>` : ''} · ${nomeOp(b.operador_id)}</li>`;
+      }
+      if (ev.tipo === 'parada') {
+        const p = ev.p;
+        return html`<li key=${ev.k} class="lm-ev parada"><b>${p.tipo === 'manutencao' ? 'Parada: manutenção' : 'Parada: sem carrinho ou forma'}</b> · ${hora(p.inicio)}–${p.fim ? hora(p.fim) : 'agora'}${p.motivo_texto ? ` · ${p.motivo_texto}` : ''}${p.aberta_operador_id ? ` · ${nomeOp(p.aberta_operador_id)}` : ''}</li>`;
+      }
+      const e = ev.e;
+      return html`<li key=${ev.k} class="lm-ev emp"><b>Massa de outra linha</b> · ${dados.mapa.ficha.get(e.ficha_id)?.nome} · ${hora(e.inicio)}–${e.fim ? hora(e.fim) : 'agora'} · ${MOTIVO_EMP[e.motivo_codigo] || ''}${e.motivo_codigo === 'outro' && e.motivo_texto ? `: ${e.motivo_texto}` : ''}</li>`;
+    })}</ul>` : html`<p class="nota">Nada feito hoje nesta masseira.</p>`}
+
+    ${opera && !parada && html`<div class="lm-rodape" role="group" aria-label="Outras ações">
+      ${!s.emprestimo && html`<button type="button" class="btn btn-discreto" onClick=${aoEmprestar}><${Icone} nome="trocar" tam=${20} /> Fazer massa de outra linha</button>`}
+      <button type="button" class="btn btn-discreto" onClick=${() => aoParar('falta_carrinho_forma')}><${Icone} nome="carrinho" tam=${20} /> Parada: sem carrinho ou forma</button>
+      <button type="button" class="btn btn-discreto" onClick=${() => aoParar('manutencao')}><${Icone} nome="masseira-quebrada" tam=${20} /> Parada: manutenção</button>
+    </div>`}
+
     ${acao && operador && html`<${ModalDevolver} programacaoId=${acao.programacao_id} nome=${dados.mapa.ficha.get(acao.ficha_id)?.nome} data=${acao.data} sobra=${Number(acao.pronto)}
       operador=${operador} aoFechar=${() => { setAcao(null); aoTerminarAcao(); }} />`}
     ${foraOrdem && html`<${Modal} semProtecao titulo="Atenção: esta não é a 1ª da fila" aoFechar=${() => setForaOrdem(null)}>
@@ -287,6 +402,151 @@ function MaceiraAberta({ m, fluxo, agora, opera, aoFechar, aoIniciar, aoFinaliza
       </div></${Modal}>`}
   </${Modal}>`;
 }
+const MOTIVO_EMP = { quebrou: 'outra masseira quebrou', aumentar: 'aumentar a produção', outro: 'outro motivo' };
+
+// ------------------------- PARADA (manutenção / sem carrinho ou forma) -------------------------
+function ModalParada({ m, tipo, sems, operador, aoFechar }) {
+  const { dados, api, recarregar } = useApp();
+  const [ocupado, executar] = useAcao();
+  const manut = tipo === 'manutencao';
+  const [sabe, setSabe] = useState(null);       // manutenção: true = vai escrever, false = não sabe
+  const [texto, setTexto] = useState('');
+  const linha = linhaDaMasseira(m);
+  const daLinha = dados.maceiras.filter((x) => x.ativa && (x.id === m.id || (linha != null && linhaDaMasseira(x) === linha)) && sems.get(x.id)?.estado !== 'parada')
+    .sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999));
+  const [marcadas, setMarcadas] = useState(() => daLinha.map((x) => x.id));
+  const agoraTxt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  async function ok() {
+    if (manut && sabe === null) return avisar('Diga se você sabe o que aconteceu.', 'erro');
+    if (manut && sabe && texto.trim().length < 3) return avisar('Escreva o que aconteceu.', 'erro');
+    if (!manut && !marcadas.length) return avisar('Marque as masseiras que vão parar.', 'erro');
+    const r = await executar(() => api.rpc('abrir_parada_masseira', { p: { maceiras: manut ? [m.id] : marcadas, tipo, sabe_motivo: manut ? sabe : null,
+      motivo_texto: manut && sabe ? texto.trim() : null, operador_id: operador.id, pin: operador.pin } }),
+      manut ? `${m.nome} parada para manutenção. A engenharia foi avisada.` : `${pl(marcadas.length, 'masseira parada', 'masseiras paradas')} por falta de carrinho ou forma.`);
+    if (r !== null) { await recarregar(true); aoFechar(); }
+  }
+  return html`<${Modal} semProtecao titulo=${manut ? `Parar a masseira ${m.nome} para manutenção?` : 'Parar por falta de carrinho ou forma?'}
+    icone=${html`<${Icone} nome=${manut ? 'masseira-quebrada' : 'carrinho'} tam=${28} />`} aoFechar=${aoFechar}>
+    <div class="lm-pop">
+      ${manut ? html`<p class="lm-pop-txt">A parada começa agora, às <b>${agoraTxt}</b>. Ninguém inicia batelada nesta masseira até ela voltar.</p>
+        <fieldset class="lm-escolha"><legend>Você sabe o que aconteceu?</legend>
+          <button type="button" class=${'btn btn-gigante btn-bloco ' + (sabe === true ? 'btn-azul' : 'btn-sec')} aria-pressed=${sabe === true} onClick=${() => setSabe(true)}>Sim, vou escrever</button>
+          <button type="button" class=${'btn btn-gigante btn-bloco ' + (sabe === false ? 'btn-azul' : 'btn-sec')} aria-pressed=${sabe === false} onClick=${() => setSabe(false)}>Não sei, a máquina parou</button>
+        </fieldset>
+        ${sabe === true && html`<${Campo} rotulo="O que aconteceu?"><textarea class="entrada" rows="3" maxlength="300" value=${texto} onInput=${(e) => setTexto(e.target.value)}
+          placeholder="Ex.: correia soltou, barulho no motor"></textarea></${Campo}>`}`
+      : html`<p class="lm-pop-txt">Use quando a massa não tem para onde ir. Não precisa chamar ninguém: é só esperar liberar.</p>
+        <fieldset class="lm-escolha"><legend>Quais masseiras vão parar?</legend>
+          ${daLinha.map((x) => html`<label class="lm-check" key=${x.id}><input type="checkbox" checked=${marcadas.includes(x.id)}
+            onChange=${(e) => setMarcadas((l) => (e.target.checked ? [...l, x.id] : l.filter((i) => i !== x.id)))} /> <span>${x.nome}</span></label>`)}
+        </fieldset>`}
+      <div class="lm-pop-botoes">
+        <button class="btn btn-sec btn-gigante" disabled=${ocupado} onClick=${aoFechar}>Não, voltar</button>
+        <button class="btn btn-perigo btn-gigante" disabled=${ocupado} onClick=${ok}>${manut ? 'Sim, parar a masseira' : 'Sim, parar'}</button>
+      </div>
+      <p class="nota">Fica registrado quem parou, o dia e a hora.</p>
+    </div></${Modal}>`;
+}
+
+// fim da parada: "A máquina voltou a funcionar" (manutenção) / "Voltar a produzir" (sem carrinho; volta todas as do mesmo grupo)
+function ModalVoltar({ m, parada, operador, aoFechar }) {
+  const { dados, api, recarregar } = useApp();
+  const [ocupado, executar] = useAcao();
+  const manut = parada.tipo === 'manutencao';
+  const grupo = manut ? [parada] : (dados.paradas || []).filter((p) => !p.fim && (p.id === parada.id || (parada.grupo && p.grupo === parada.grupo)));
+  const nomes = grupo.map((p) => dados.mapa.maceira.get(p.maceira_id)?.nome).filter(Boolean);
+  async function ok() {
+    for (const p of grupo) {
+      const r = await executar(() => api.rpc('encerrar_parada_masseira', { p: { parada_id: p.id, operador_id: operador.id, pin: operador.pin } }));
+      if (r === null) { await recarregar(true); return; }
+    }
+    avisar(manut ? `${m.nome} voltou a funcionar.` : `${nomes.join(' e ')} ${nomes.length > 1 ? 'voltaram' : 'voltou'} a produzir.`);
+    await recarregar(true); aoFechar();
+  }
+  return html`<${Modal} semProtecao titulo=${manut ? 'A máquina voltou a funcionar?' : 'Voltar a produzir?'} aoFechar=${aoFechar}>
+    <div class="lm-pop">
+      <p class="lm-pop-txt">${manut ? html`A <b>${m.nome}</b> está parada desde as ${hora(parada.inicio)}.` : html`Parada desde as ${hora(parada.inicio)}: <b>${nomes.join(', ')}</b>.`}</p>
+      <div class="lm-pop-botoes">
+        <button class="btn btn-sec btn-gigante" disabled=${ocupado} onClick=${aoFechar}>Não, voltar</button>
+        <button class="btn btn-pri btn-gigante" disabled=${ocupado} onClick=${ok}><${Icone} nome="finalizar" tam=${22} /> ${manut ? 'Sim, voltou a funcionar' : 'Sim, voltar a produzir'}</button>
+      </div>
+    </div></${Modal}>`;
+}
+
+// ------------------------- MASSA DE OUTRA LINHA (3 passos) -------------------------
+const MOTIVOS_EMP = [['quebrou', 'Outra masseira quebrou'], ['aumentar', 'Aumentar a produção'], ['outro', 'Outro (escrever)']];
+function ModalEmprestimo({ m, fluxo, operador, aoFechar }) {
+  const { dados, api, recarregar } = useApp();
+  const [ocupado, executar] = useAcao();
+  const [passo, setPasso] = useState(1);
+  const [motivo, setMotivo] = useState(null);
+  const [texto, setTexto] = useState('');
+  const [massa, setMassa] = useState(null);   // { ficha_id, linha_id, progs }
+  const minha = linhaDaMasseira(m);
+  // massas de OUTRA linha programadas hoje que já têm base aqui
+  const opcoes = [...fluxo.fluxo.filter((l) => l.data === hojeISO() && l.linha_id != null && l.linha_id !== minha && !l.finalizada && l.pronto > 0)
+    .reduce((mp, l) => { const k = `${l.ficha_id}|${l.linha_id}`; return mp.set(k, [...(mp.get(k) || []), l]); }, new Map()).values()]
+    .map((g) => ({ ficha_id: g[0].ficha_id, linha_id: g[0].linha_id, progs: g, pronto: somar(g, 'pronto') }));
+  const nomeF = (id) => dados.mapa.ficha.get(id)?.nome || 'Massa';
+  async function ok() {
+    const r = await executar(() => api.rpc('emprestar_massa', { p: { maceira_id: m.id, ficha_id: massa.ficha_id, motivo_codigo: motivo,
+      motivo_texto: motivo === 'outro' ? texto.trim() : null, operador_id: operador.id, pin: operador.pin } }),
+      `${m.nome} vai bater ${nomeF(massa.ficha_id)}. A engenharia foi avisada.`);
+    if (r === null) return;
+    await recarregar(true);
+    const prog = [...massa.progs].sort((a, b) => pri(a) - pri(b)).find((l) => l.pronto > 0);
+    aoFechar(prog || null);   // já abre o "Iniciar" com o mesmo padeiro
+  }
+  const titulo = passo === 1 ? 'Por que fazer massa de outra linha?' : passo === 2 ? 'Qual massa?' : 'Confirme';
+  return html`<${Modal} semProtecao titulo=${titulo} icone=${html`<${Icone} nome="trocar" tam=${28} />`} aoFechar=${() => aoFechar(null)}>
+    <div class="lm-pop">
+      <p class="lm-passos" aria-label=${`Passo ${passo} de 3`}>${[1, 2, 3].map((x) => html`<span class=${x <= passo ? 'feito' : ''}>${x}</span>`)}</p>
+      ${passo === 1 && html`<fieldset class="lm-escolha"><legend>Escolha o motivo</legend>
+        ${MOTIVOS_EMP.map(([k, t]) => html`<button type="button" key=${k} class=${'btn btn-gigante btn-bloco ' + (motivo === k ? 'btn-azul' : 'btn-sec')} aria-pressed=${motivo === k} onClick=${() => setMotivo(k)}>${t}</button>`)}
+        </fieldset>
+        ${motivo === 'outro' && html`<${Campo} rotulo="Qual o motivo?"><input class="entrada" maxlength="300" value=${texto} onInput=${(e) => setTexto(e.target.value)} /></${Campo}>`}
+        <div class="lm-pop-botoes">
+          <button class="btn btn-sec btn-gigante" onClick=${() => aoFechar(null)}>Não, voltar</button>
+          <button class="btn btn-azul btn-gigante" disabled=${!motivo || (motivo === 'outro' && texto.trim().length < 3)} onClick=${() => setPasso(2)}>Continuar</button>
+        </div>`}
+      ${passo === 2 && html`${opcoes.length ? html`<div class="lm-opcoes">${opcoes.map((o) => html`<button type="button" key=${`${o.ficha_id}|${o.linha_id}`}
+          class=${'lm-opcao' + (massa && massa.ficha_id === o.ficha_id && massa.linha_id === o.linha_id ? ' ativo' : '')} aria-pressed=${!!(massa && massa.ficha_id === o.ficha_id && massa.linha_id === o.linha_id)} onClick=${() => setMassa(o)}>
+          <b>${nomeF(o.ficha_id)}</b><small>Linha ${dados.mapa.linha.get(o.linha_id)?.nome || ''} · ${bases(o.pronto)} aqui</small></button>`)}</div>`
+        : html`<${Vazio} texto="Nenhuma massa de outra linha tem base aqui agora." />`}
+        <div class="lm-pop-botoes">
+          <button class="btn btn-sec btn-gigante" onClick=${() => setPasso(1)}>Voltar</button>
+          <button class="btn btn-azul btn-gigante" disabled=${!massa} onClick=${() => setPasso(3)}>Continuar</button>
+        </div>`}
+      ${passo === 3 && massa && html`<div class="lm-confirma" role="alert">
+          <${Icone} nome="aviso" tam=${30} />
+          <p>Você vai bater <b>${nomeF(massa.ficha_id).toUpperCase()}</b> na masseira <b>${m.nome.toUpperCase()}</b>.</p>
+        </div>
+        <p class="nota">A engenharia é avisada. Quando a massa acabar, a masseira volta sozinha para a fila da linha dela.</p>
+        <div class="lm-pop-botoes">
+          <button class="btn btn-sec btn-gigante" disabled=${ocupado} onClick=${() => setPasso(2)}>Não, voltar</button>
+          <button class="btn btn-amarelo btn-gigante" disabled=${ocupado} onClick=${ok}>Sim, vou bater</button>
+        </div>`}
+    </div></${Modal}>`;
+}
+function ModalPararEmprestimo({ m, emprestimo, operador, aoFechar }) {
+  const { dados, api, recarregar } = useApp();
+  const [ocupado, executar] = useAcao();
+  const nome = dados.mapa.ficha.get(emprestimo.ficha_id)?.nome;
+  async function ok() {
+    const r = await executar(() => api.rpc('parar_emprestimo', { p: { emprestimo_id: emprestimo.id, operador_id: operador.id, pin: operador.pin } }),
+      `${m.nome} voltou para a fila da linha dela.`);
+    if (r !== null) { await recarregar(true); aoFechar(); }
+  }
+  return html`<${Modal} semProtecao titulo="Parar de fazer esta massa?" aoFechar=${aoFechar}>
+    <div class="lm-pop">
+      <p class="lm-pop-txt">A <b>${m.nome}</b> deixa de bater <b>${nome}</b> e volta para a fila da linha dela.</p>
+      <div class="lm-pop-botoes">
+        <button class="btn btn-sec btn-gigante" disabled=${ocupado} onClick=${aoFechar}>Não, voltar</button>
+        <button class="btn btn-azul btn-gigante" disabled=${ocupado} onClick=${ok}>Sim, parar esta massa</button>
+      </div>
+    </div></${Modal}>`;
+}
+
 
 // ------------------------- iniciar 1 batelada -------------------------
 function IniciarBatelada({ prog, maceira, operador, fluxo, agora, aoFechar }) {

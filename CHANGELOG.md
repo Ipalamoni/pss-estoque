@@ -7,6 +7,24 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 16/12/2026 · v2.45.0 (app + banco) · EM TESTE NO MODO DEMONSTRAÇÃO (não publicada; aguarda o OK do dono nos prints)
+- Decisão 005 do chat. **Banco v2.45** (`banco/atualizar-banco-v2.45.sql`): a programação vai para a LINHA (`linha_id`);
+  as masseiras da mesma linha puxam a MESMA fila e cada batelada guarda a masseira que bateu; cada masseira atende uma
+  linha só (para se houver masseira com duas linhas); sai o "Dividir". Tabelas novas **paradas de masseira**
+  (manutenção / sem carrinho ou forma) e **massa de outra linha** (empréstimo), só inclusão + fechamento, com auditoria;
+  masseira parada não inicia batelada. Pesagem resolve a **diferença no recebimento** (enviar de novo ou apontar perda).
+  Remarcar base de dia que passou é só da engenharia. **Brecha fechada**: a baixa dos pós de uma pesagem não se corrige
+  mais (nem pelo administrador); o acerto é por AJUSTE DE ESTOQUE do pó no Inventário, com motivo.
+- **Produção Masseiras**: um bloco por linha (Programado, barra "% já batido", Já batido e Na fila) e um quadrado por
+  masseira com o estado (verde batendo, azul livre, amarelo livre há muito tempo com base esperando, cinza aguardando,
+  vermelho parada, com ícones novos de masseira quebrada e carrinho). Pop-up com a fila da linha (quem bateu quanto),
+  Iniciar / Receber e iniciar, FINALIZAR, "Hoje nesta masseira" e 3 botões discretos: massa de outra linha (3 passos),
+  parada sem carrinho ou forma, parada para manutenção. Sai a faixa "Como usar".
+- **Pesagem**: sai "Mais ações"; "Apontar perda" direto no cartão (todo "Descartar" virou "Apontar perda"); quantidade
+  começa em 1 e pode ser digitada; avisos compactos que dizem o que fazer (vermelho só o que a pesagem resolve).
+- Quadro do PCP, programação, painel e histórico por linha (o histórico mostra paradas, massa de outra linha e a marca
+  "emprestada"). Botão discreto padrão no app inteiro (contorno fino, texto cinza; nada de texto sublinhado).
+
 ## 15/12/2026 · v2.44.0 (só app) · PUBLICADA · Decisão 004: abas em formato de pasta
 - **Todas as abas do sistema** (19 telas) viram pastas: faixa um pouco mais escura que o fundo, cada aba uma caixa com
   **ícone + nome** (7 ícones novos no mesmo traço: balança, mapa, lista, grade, árvore, histórico, linhas).
