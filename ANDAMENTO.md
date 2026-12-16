@@ -104,7 +104,13 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   mudar o dia só engenharia, base pesada nunca volta a matéria-prima, fila por LINHA, blocos por linha no tablet, paradas
   de masseira, massa de outra linha). Gravada em `docs/decisoes/2026-12-16_ajustes-pesagem-masseiras.md` com a PROPOSTA
   TÉCNICA (banco v2.45 + telas v2.45.0) e 7 perguntas ao dono. 16/12: OK do dono + respostas (no arquivo da decisão).
-  🔵 EM ANDAMENTO no modo demonstração; NÃO publicar nem mexer no banco real antes do OK nos prints. Achado: brecha na correção de
+  🔵 EM ANDAMENTO no modo demonstração; NÃO publicar nem mexer no banco real antes do OK nos prints.
+  16/12: banco v2.45 + telas v2.45.0 prontos no ramo `claude/pensive-edison-fo9lp8` (NÃO na `main`): 83 testes das regras
+  pelo banco + ataque (sem login, sem perfil, padeiro, pesagem, diretoria) todos OK; banco aplicado 2× sem erro; limpeza
+  da fase de testes ajustada às tabelas novas. Prints entregues ao dono (tablet em pé/deitado, celular, PC, claro/escuro,
+  nomes longos e números de 4 dígitos). AGUARDANDO o OK do dono nos prints. Depois do OK: token novo do Supabase,
+  backup completo, ensaio numa cópia com os dados reais (parar se houver masseira com 2 linhas), aplicar, publicar.
+  Achado: brecha na correção de
   lançamento (a baixa dos pós da pesagem podia ser corrigida em até 1 h, devolvendo pós ao saldo): entra na v2.45.
   Token do Supabase dos segredos de rede recusado (401) em 16/12: renovar antes de aplicar o banco.
 - 15/12/2026 · DECISÃO 004 (abas em formato de pasta, `docs/decisoes/`) + 1ª revisão dos prints: aplicada e publicada
