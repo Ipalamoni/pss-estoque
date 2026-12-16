@@ -8,7 +8,7 @@
 //    (gerado por ferramentas-dev/montar_demo.py a partir da pasta sql/).
 // =====================================================================
 
-const NOME_BANCO = 'idb://pss-estoque-demo-v4';   // v4: banco novo com a v2.43 (lotes de mistura, diário da produção)
+const NOME_BANCO = 'idb://pss-estoque-demo-v5';   // v5: banco novo com a v2.45 (fila por linha, paradas, massa de outra linha)
 const CHAVE_SESSAO = 'pss-estoque-demo-v2-sessao';
 let db = null;            // PGlite
 let preparando = null;    // promessa da carga inicial
@@ -173,6 +173,6 @@ export const apiDemo = {
     try { localStorage.removeItem(CHAVE_SESSAO); } catch { /* ignora */ }
     try { if (db) await db.close(); } catch { /* ignora */ }
     db = null; preparando = null;
-    await new Promise((ok) => { const r = indexedDB.deleteDatabase('/pglite/pss-estoque-demo-v2'); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+    await new Promise((ok) => { const r = indexedDB.deleteDatabase(NOME_BANCO.replace('idb://', '/pglite/')); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
   },
 };

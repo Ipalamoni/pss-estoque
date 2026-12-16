@@ -5,7 +5,8 @@
 -- (schema demo_base, fora da API do site: demo_base.estoque/produtos/movimentos_base/inventarios_base/info).
 -- Apaga o operacional feito depois do ponto de partida (lançamentos de estoque, programações, pesagens, bateladas,
 -- transferências, requisições, recebimentos, inventários, avisos da produção e, desde a v2.43, as bases pesadas
--- `misturas_lotes` e o Diário da produção `producao_diario`) e recoloca saldos e custos do ponto de
+-- `misturas_lotes` e o Diário da produção `producao_diario`; desde a v2.45, as paradas de masseira `paradas_masseira` e
+-- as massas de outra linha `masseira_emprestimos`) e recoloca saldos e custos do ponto de
 -- partida (schema demo_base). NUNCA mexe em: cadastros, usuários, padeiros, pedidos de compra, frota, ERP, auditoria.
 -- PARA sem apagar nada se houver registro de usuário PROTEGIDO (demo_base.info › usuarios_protegidos). Cópia de tudo em backup_demo_<data>.
 -- =====================================================================
@@ -27,6 +28,10 @@ begin
        + (select count(*) from public.avisos_producao where criado_por = any(iv))
        + (select count(*) from public.producao_diario where usuario_id = any(iv))
     into n;
+  if to_regclass('public.paradas_masseira') is not null then   -- v2.45
+    execute 'select (select count(*) from public.paradas_masseira where aberta_por = any($1) or fechada_por = any($1))
+                  + (select count(*) from public.masseira_emprestimos where aberto_por = any($1) or fechado_por = any($1)) + $2' into n using iv, n;
+  end if;
   if n > 0 then raise exception 'PARE: % registro(s) de usuário protegido no que seria apagado. Nada foi apagado.', n; end if;
 
   -- cópia de segurança (para desfazer)
@@ -40,6 +45,10 @@ begin
   execute format('create table %I.batelada_custos as select * from public.batelada_custos', bk);
   execute format('create table %I.correcoes_producao as select * from public.correcoes_producao', bk);
   execute format('create table %I.bateladas as select * from public.bateladas', bk);
+  if to_regclass('public.paradas_masseira') is not null then   -- v2.45
+    execute format('create table %I.paradas_masseira as select * from public.paradas_masseira', bk);
+    execute format('create table %I.masseira_emprestimos as select * from public.masseira_emprestimos', bk);
+  end if;
   execute format('create table %I.producoes as select * from public.producoes', bk);
   execute format('create table %I.avisos_producao as select * from public.avisos_producao', bk);
   execute format('create table %I.transferencia_itens as select * from public.transferencia_itens', bk);
@@ -73,6 +82,12 @@ delete from public.misturas_lotes where true;      -- v2.43 (bases pesadas; apon
 delete from public.batelada_custos where true;
 delete from public.correcoes_producao where true;
 delete from public.bateladas where true;
+do $$ begin
+  if to_regclass('public.paradas_masseira') is not null then   -- v2.45 (só inclusão: liberado aqui pela proteção desligada)
+    delete from public.masseira_emprestimos where true;
+    delete from public.paradas_masseira where true;
+  end if;
+end $$;
 delete from public.producoes where true;
 delete from public.avisos_producao where true;
 delete from public.transferencia_itens where true;
@@ -112,4 +127,7 @@ select 'Produção (inclusive bases e Diário), transferências e recebimentos z
        case when (select count(*) from public.programacoes) + (select count(*) from public.producoes) + (select count(*) from public.bateladas)
                + (select count(*) from public.transferencias) + (select count(*) from public.requisicoes) + (select count(*) from public.recebimentos)
                + (select count(*) from public.avisos_producao) + (select count(*) from public.misturas_lotes)
-               + (select count(*) from public.producao_diario) = 0 then 'OK' else 'ATENÇÃO' end;
+               + (select count(*) from public.producao_diario)
+               + case when to_regclass('public.paradas_masseira') is null then 0 else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.paradas_masseira', false, true, '')))[1]::text::int end
+               + case when to_regclass('public.masseira_emprestimos') is null then 0 else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.masseira_emprestimos', false, true, '')))[1]::text::int end
+               = 0 then 'OK' else 'ATENÇÃO' end;
