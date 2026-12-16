@@ -24,9 +24,11 @@ com o texto completo. O Code executa a partir daqui; o chat lê daqui o que já 
 | 002 | 13/12/2026 | Revisão visual geral de todas as telas (só proposta, sem alterar) | ⚪ AGUARDANDO: pode começar (a 001 foi publicada em 14/12); só proposta | [2026-12-13_pesagem-maceiras.md](2026-12-13_pesagem-maceiras.md) (Bloco 2) |
 | 003 | 13/12/2026 | Publicar as decisões da homologação de 09/12 (pedido, nota fiscal, inventário com OK do comprador, R$ escondido, diretoria só consulta, pesagem acima do programado, requisição só de embalagem, grafia Masseira) como v2.42 · EXECUTAR ANTES DE TERMINAR A 001 | 🟢 IMPLEMENTADO (v2.42.0, publicada junto com a v2.43 em 14/12/2026; pop-up Acima do programado com motivos em botões) | [2026-12-13_homologacao-09-12.md](2026-12-13_homologacao-09-12.md) |
 | 004 | 15/12/2026 | Abas em formato de pasta em todo o sistema (ícone + nome; aba ativa verde-escura com traço laranja no tema claro; opção B no tema escuro; prints antes de publicar) | 🟢 IMPLEMENTADO (v2.44.0, 15/12/2026) | [2026-12-15_abas-em-formato-de-pasta.md](2026-12-15_abas-em-formato-de-pasta.md) |
+| 005 | 16/12/2026 | Ajustes da Pesagem (Apontar perda, avisos que dizem o que fazer, mudar o dia só engenharia), base pesada nunca volta a matéria-prima, fila compartilhada por LINHA (sai o Dividir), Produção Masseiras em blocos por linha, paradas de masseira (manutenção e sem carrinho/forma) e massa de outra linha | 🟡 PENDENTE: proposta técnica entregue em 16/12 (no arquivo); aguardando o OK do dono e 5 respostas | [2026-12-16_ajustes-pesagem-masseiras.md](2026-12-16_ajustes-pesagem-masseiras.md) |
 
 ## A decidir no chat (ainda não são decisões)
-- Bug na visualização das masseiras: o dono vai mandar print ao chat. Vira a próxima decisão quando a correção for combinada.
+- Bug na visualização das masseiras: o dono vai mandar print ao chat. Vira a próxima decisão quando a correção for combinada
+  (a 005 refaz a tela Produção Masseiras; conferir se o bug continua depois dela).
 
 ## Melhorias futuras
 Ideias que o dono deixou para depois: [MELHORIAS_FUTURAS.md](MELHORIAS_FUTURAS.md) (não executar sem decisão nova).

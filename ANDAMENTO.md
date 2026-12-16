@@ -100,6 +100,12 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   (feito: data do pedido até hoje), R14 (tolerância de peso), R17 (sobra de bases do dia: decidir com o engenheiro).
 
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
+- 16/12/2026 · DECISÃO 005 (ajustes da Pesagem + Produção Masseiras: Apontar perda, avisos da pesagem com o que fazer,
+  mudar o dia só engenharia, base pesada nunca volta a matéria-prima, fila por LINHA, blocos por linha no tablet, paradas
+  de masseira, massa de outra linha). Gravada em `docs/decisoes/2026-12-16_ajustes-pesagem-masseiras.md` com a PROPOSTA
+  TÉCNICA (banco v2.45 + telas v2.45.0) e 5 perguntas ao dono. 🟡 AGUARDANDO O OK. Achado: brecha na correção de
+  lançamento (a baixa dos pós da pesagem podia ser corrigida em até 1 h, devolvendo pós ao saldo): entra na v2.45.
+  Token do Supabase dos segredos de rede recusado (401) em 16/12: renovar antes de aplicar o banco.
 - 15/12/2026 · DECISÃO 004 (abas em formato de pasta, `docs/decisoes/`) + 1ª revisão dos prints: aplicada e publicada
   na v2.44.0 (🟢 IMPLEMENTADO).
 - 13/12/2026 · VERSÃO FINAL 4 + PALETA (substitui as decisões anteriores do dia sobre pesagem/maceiras): data de
