@@ -103,7 +103,7 @@ com pouca familiaridade com informática.
 **H) EXTRA**
 22. Tela Produção Masseiras: REMOVER a faixa amarela inteira "Como usar — Toque no que vai fazer" (não precisa).
 
-## Proposta técnica do Code (16/12/2026) · AGUARDANDO OK DO DONO
+## Proposta técnica do Code (16/12/2026) · APROVADA pelo dono em 16/12 (respostas em "Ajustes durante a execução")
 Versão: site **v2.45.0** e banco **v2.45** (`banco/atualizar-banco-v2.45.sql`, idempotente, com CONFERÊNCIA; mesmo
 conteúdo no fim de `js/demo/banco-demo.sql`). Nada de cadastro ou movimentação real é apagado.
 
@@ -232,4 +232,35 @@ conteúdo no fim de `js/demo/banco-demo.sql`). Nada de cadastro ou movimentaçã
 5. Correção da baixa dos pós da pesagem: bloquear para todos, inclusive o administrador?
 
 ## Ajustes durante a execução
-(nenhum ainda)
+
+### Respostas do dono às dúvidas (16/12/2026, com o OK na proposta)
+O Code mandou 7 dúvidas (as 5 da proposta + 2: em que bloco conta a massa emprestada e o texto do cancelar batelada).
+1. Cada masseira atende UMA linha só: Pão de forma 1 e 2, Hambúrguer 1 e 2, Hot e bisnaguinha 1 e 2. Pão de alho é
+   receita da linha Hot e bisnaguinha (não é linha nova). Se no banco real alguma masseira tiver 2 linhas: PARAR e
+   mostrar ao dono.
+2. Manter o FINALIZAR no topo do tablet (como hoje) e também no pop-up da masseira. Ele marca o fim da batida e
+   alimenta o contador "livre há N min".
+3. Manter "Receber e iniciar" no pop-up.
+4. Base de dia que passou: pesagem vê "Esperando a engenharia remarcar" + "Apontar perda"; engenharia recebe aviso
+   vermelho com "Remarcar".
+5. Bloquear a correção da baixa dos pós da pesagem para TODOS, inclusive administrador. Erro de digitação na
+   quantidade do pó (pesou certo, lançou errado) se corrige com AJUSTE DE ESTOQUE do pó, com motivo obrigatório.
+   Confirmar que esse caminho existe e é fácil de achar.
+6. Batelada de massa emprestada conta no "Já batido" do bloco da linha DONA da massa, mostrando a masseira que bateu
+   (ex.: bloco Hambúrguer → "Hambúrguer 2: 30 · Pão de forma 1: 5"). O bloco da masseira que emprestou não muda.
+7. Texto do cancelar batelada: "Use só se a batelada foi iniciada por engano: a base volta para a fila da masseira".
+
+### Complemento do dono (16/12/2026)
+8. Batelada emprestada aparece no HISTÓRICO DA MASSA/PROGRAMAÇÃO dona, com a masseira que bateu e a marca
+   "emprestada" (ex.: programação de hambúrguer → "Batelada 12 · 03:10–03:50 · Pão de forma 1 · emprestada · João").
+   Também no "Hoje nesta masseira" de quem bateu, no relatório do dia e no Diário da produção.
+
+### Antes de publicar (pedido do dono)
+- Testes das regras pelo banco + ataque de teste (sem login, sem perfil, padeiro, pesagem, diretoria) no modo
+  demonstração.
+- Prints: tablet em pé e deitado, celular e PC, claro e escuro, números de 3–4 dígitos e nomes longos. Incluir:
+  Produção Masseiras com uma masseira de cada estado (batendo, livre azul, livre amarelo, aguardando, parada
+  manutenção, parada sem carrinho), o pop-up da fila nas duas masseiras da mesma linha, os pop-ups das duas paradas e
+  do empréstimo, o card "Na pesagem" com "Apontar perda", os avisos da pesagem e o quadro das masseiras do PCP.
+- NÃO publicar nem mexer no banco real antes do OK nos prints. Antes do banco real: token novo do Supabase (o Code
+  avisa e diz exatamente o que gerar), BACKUP COMPLETO + ensaio numa cópia com os dados reais; CHANGELOG e ANDAMENTO.
