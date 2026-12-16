@@ -213,7 +213,7 @@ function ProgramacaoDia({ dia, setDia, engenharia, pesagem }) {
           ${p.observacao && html`<br /><small>${p.observacao}</small>`}` },
         { chave: 'destino', titulo: 'Destino (marca)', valor: (p) => nomePa(p.produto_comercial_id) || 'a definir',
           render: (p) => (p.produto_comercial_id ? nomePa(p.produto_comercial_id) || '–' : html`<${Etiqueta} cor="laranja">a definir</${Etiqueta}>`) },
-        { chave: 'mac', titulo: 'Masseira', valor: (p) => dados.mapa.maceira.get(p.maceira_id)?.nome || '', render: (p) => html`${dados.mapa.maceira.get(p.maceira_id)?.nome || html`<small class="texto-cinza">sem masseira</small>`}` },
+        { chave: 'mac', titulo: 'Linha', valor: (p) => dados.mapa.linha?.get(p.linha_id)?.nome || '', render: (p) => html`${dados.mapa.linha?.get(p.linha_id)?.nome || html`<${Etiqueta} cor="vermelho">sem linha</${Etiqueta}>`}` },
         { chave: 'padeiro', titulo: 'Padeiro', valor: (p) => dados.mapa.operador.get(p.operador_id)?.nome || '', render: (p) => dados.mapa.operador.get(p.operador_id)?.nome || '–' },
         { chave: 'quantidade', titulo: 'Programado', num: true, valor: (p) => Number(p.quantidade), render: (p) => num(p.quantidade, 3) },
         { chave: 'feito', titulo: 'Pesado', num: true, render: (p) => html`<b>${num(p.feito, 3)}</b>` },
@@ -338,7 +338,8 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
   const [q, setQ] = useState(pg ? virg(pg.quantidade) : '');
   const [obs, setObs] = useState(pg?.observacao || '');
   const [alterar, setAlterar] = useState(!!(pg?.itens_alterados || inicial.alterar));
-  const [mac, setMac] = useState(pg ? pg.maceira_id || '' : inicial.maceira_id || '');
+  // v2.45 (decisão 005): programa-se para a LINHA (as masseiras dela puxam a mesma fila)
+  const [mac, setMac] = useState(pg ? pg.linha_id || '' : inicial.linha_id || '');
   const [op, setOp] = useState(pg?.operador_id || '');
   const pas = useProdutosComerciais();
   const [pa, setPa] = useState(pg?.produto_comercial_id || inicial.produto_comercial_id || '');
@@ -359,7 +360,7 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
     if (!(n(q) > 0)) return avisar('Informe quantas receitas.', 'erro');
     if (alterar && !resumoAlt) return avisar('Você marcou "alterar a receita" mas não mudou nenhum ingrediente.', 'aviso');
     const r = await executar(() => api.rpc('salvar_programacao', { p: { id: pg?.id || null, data: dia, ficha_id: fichaId, quantidade: n(q), observacao: obs,
-      itens: alterar ? prov.itens_alterados : [], ...(mac !== '' || pg ? { maceira_id: mac || null } : {}), operador_id: op || null } }), pg ? 'Programação atualizada.' : 'Programação criada.');
+      itens: alterar ? prov.itens_alterados : [], ...(mac !== '' || pg ? { linha_id: mac || null } : {}), operador_id: op || null } }), pg ? 'Programação atualizada.' : 'Programação criada.');
     const id = pg?.id || r;
     if (r && (pa || null) !== (pg?.produto_comercial_id || null)) await executar(() => api.rpc('definir_destino_programacao', { p_id: id, p_produto: pa || null }));
     if (r) { await recarregar(); aoFechar(); }
@@ -386,8 +387,9 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
         <select class="entrada" value=${pa} disabled=${!fichaId} onChange=${(e) => setPa(e.target.value ? Number(e.target.value) : '')}>
           <option value="">A definir</option>${pasDaMassa.map((x) => html`<option value=${x.id}>${x.codigo} · ${x.nome}</option>`)}</select></${Campo}>
       <${Campo} rotulo="Quantas receitas" obrigatorio ajuda=${travado ? `mínimo ${num(feito, 3)} (já feitas)` : ''}><${Numero} valor=${q} aoMudar=${setQ} /></${Campo}>
-      <${Campo} rotulo="Masseira" ajuda=${pg ? '' : 'Vazio = o sistema sugere pela linha da receita.'}><select class="entrada" value=${mac} onChange=${(e) => setMac(e.target.value ? Number(e.target.value) : '')}>
-        <option value="">${pg ? 'Sem masseira' : 'Sugerir automaticamente'}</option>${dados.maceiras.filter((m) => m.ativa).map((m) => html`<option value=${m.id}>${m.nome}</option>`)}</select></${Campo}>
+      <${Campo} rotulo="Linha" ajuda=${pg ? 'As masseiras da linha fazem a mesma fila.' : 'Vazio = a linha da receita (ficha técnica).'}><select class="entrada" value=${mac} onChange=${(e) => setMac(e.target.value ? Number(e.target.value) : '')}>
+        <option value="">${pg ? 'Sem linha' : `Linha da receita${dados.mapa.linha?.get(dados.mapa.ficha.get(fichaId)?.linha_id) ? ` (${dados.mapa.linha.get(dados.mapa.ficha.get(fichaId).linha_id).nome})` : ''}`}</option>
+        ${(dados.linhas || []).filter((l) => l.ativo !== false || l.id === mac).map((l) => html`<option value=${l.id}>${l.nome}${(() => { const ms = dados.maceiras.filter((m) => m.ativa && (m.linhas || [])[0] === l.id).map((m) => m.nome); return ms.length ? ` · ${ms.join(', ')}` : ''; })()}</option>`)}</select></${Campo}>
       <${Campo} rotulo="Padeiro sugerido (opcional)"><select class="entrada" value=${op} onChange=${(e) => setOp(e.target.value ? Number(e.target.value) : '')}>
         <option value="">Qualquer padeiro</option>${dados.operadores.filter((o) => o.ativo).map((o) => html`<option value=${o.id}>${o.nome}</option>`)}</select></${Campo}>
     </div>

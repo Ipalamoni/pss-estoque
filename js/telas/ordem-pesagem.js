@@ -35,24 +35,25 @@ export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar, somar }
     gravar(ids, 'Ordem da pesagem mudada. A pesagem recebe o aviso.');
   }
   async function urgente(p) {
-    const mac = dados.mapa.maceira.get(p.maceira_id)?.nome;
+    const lin = dados.mapa.linha?.get(p.linha_id)?.nome;
+    const mac = lin ? `fila da linha ${lin}` : null;
     if (!(await confirmar({ titulo: `URGENTE: ${ficha(p)?.nome}`, ok: 'Sim, é urgente', cancelar: 'Voltar',
       mensagem: html`<p>Vai para o <b>1º lugar na pesagem</b>${mac ? html` e o <b>1º lugar na ${mac}</b>` : ''}.</p>
         <p>A pesagem e o padeiro recebem o aviso. O padeiro termina o que já tem a base na mão e faz esta assim que a base chegar.</p>` }))) return;
     if (await executar(() => api.rpc('programacao_urgente', { p_id: p.id }), 'Marcada como urgente. Pesagem e masseira avisadas.')) await recarregar(true);
   }
-  // cada masseira: primeiro o que já foi pesado (mantém a ordem atual), depois na ordem da pesagem
+  // cada LINHA (v2.45): primeiro o que já foi pesado (mantém a ordem atual), depois na ordem da pesagem
   async function aplicarNasMasseiras() {
     const porMac = new Map();
-    doDia.filter((p) => p.maceira_id).forEach((p) => porMac.set(p.maceira_id, [...(porMac.get(p.maceira_id) || []), p]));
+    doDia.filter((p) => p.linha_id).forEach((p) => porMac.set(p.linha_id, [...(porMac.get(p.linha_id) || []), p]));
     const itens = [];
     porMac.forEach((l, mac) => {
       l.sort((a, b) => (falta(a) > 0.0001) - (falta(b) > 0.0001) || (falta(a) > 0.0001 ? ordemP(a, b) : (a.prioridade ?? 999) - (b.prioridade ?? 999) || a.id - b.id))
-        .forEach((p, i) => itens.push({ id: p.id, maceira_id: mac, prioridade: i + 1 }));
+        .forEach((p, i) => itens.push({ id: p.id, prioridade: i + 1 }));
     });
     if (!itens.length) return;
     if (!(await confirmar({ titulo: 'Montar a ordem das masseiras', ok: 'Montar a ordem', cancelar: 'Voltar',
-      mensagem: html`<p>Cada masseira fica na mesma sequência da pesagem (o que já foi pesado continua na frente).</p>
+      mensagem: html`<p>A fila de cada linha fica na mesma sequência da pesagem (o que já foi pesado continua na frente).</p>
         <p>O padeiro recebe o aviso. Depois você ainda pode ajustar no <b>Quadro das masseiras</b>.</p>` }))) return;
     if (await executar(() => api.rpc('reordenar_programacao', { p: itens }), 'Ordem das masseiras montada pela pesagem.')) await recarregar(true);
   }
@@ -65,19 +66,19 @@ export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar, somar }
       ${engenharia && naoVistos > 0 && html` <b class="texto-laranja">A pesagem ainda não confirmou ${pl(naoVistos, 'aviso', 'avisos')}.</b>`}</p>
     ${!lista.length ? html`<p class="nota">Nada para pesar neste dia.</p>` : somar ? html`<ol class="op-lista">${grupos(lista).map((g, i) => {
       const p = g[0]; const tot = g.reduce((t, x) => t + falta(x), 0);
-      const macs = [...new Set(g.map((x) => dados.mapa.maceira.get(x.maceira_id)?.nome).filter(Boolean))];
+      const macs = [...new Set(g.map((x) => dados.mapa.linha?.get(x.linha_id)?.nome).filter(Boolean))].map((x) => `Linha ${x}`);
       return html`<li class=${'op-item' + (i === 0 ? ' primeiro' : '')} key=${p.id}>
         <span class="fila-pos" aria-label=${`${i + 1}º da pesagem`}>${i + 1}º</span>
         <div class="op-info"><b>${ficha(p)?.nome_base || ficha(p)?.nome}</b>
-          <small>${macs.length ? macs.join(' · ') : 'sem masseira'} · falta pesar <b>${num(tot, tot % 1 ? 1 : 0)}</b> ${tot === 1 ? 'base' : 'bases'}</small></div>
+          <small>${macs.length ? macs.join(' · ') : 'sem linha'} · falta pesar <b>${num(tot, tot % 1 ? 1 : 0)}</b> ${tot === 1 ? 'base' : 'bases'}</small></div>
         <div class="op-acoes"><button class="btn btn-pri op-pesar" onClick=${() => aoPesar(g)}>Pesar</button></div>
       </li>`;
     })}</ol>` : html`<ol class="op-lista">${lista.map((p, i) => {
-      const mac = dados.mapa.maceira.get(p.maceira_id);
+      const mac = dados.mapa.linha?.get(p.linha_id);
       return html`<li class=${'op-item' + (i === 0 ? ' primeiro' : '')} key=${p.id}>
         <span class="fila-pos" aria-label=${`${i + 1}º da pesagem`}>${i + 1}º</span>
         <div class="op-info"><b>${!engenharia && ficha(p)?.nome_base ? ficha(p).nome_base : ficha(p)?.nome}</b>   ${''/* v2.29: a balança vê o nome da BASE */}
-          <small>${mac ? `${mac.nome} · ${p.prioridade ?? '–'}º na masseira` : 'sem masseira'} · falta pesar <b>${num(falta(p), falta(p) % 1 ? 1 : 0)}</b> ${falta(p) === 1 ? 'receita' : 'receitas'}</small></div>
+          <small>${mac ? `Linha ${mac.nome} · ${p.prioridade ?? '–'}º na fila` : 'sem linha'} · falta pesar <b>${num(falta(p), falta(p) % 1 ? 1 : 0)}</b> ${falta(p) === 1 ? 'receita' : 'receitas'}</small></div>
         <div class="op-acoes">
           ${engenharia && html`<button class="btn-icone op-seta" title="Subir" aria-label=${`Subir ${ficha(p)?.nome}`} disabled=${ocupado || i === 0} onClick=${() => mover(i, -1)}>▲</button>
             <button class="btn-icone op-seta" title="Descer" aria-label=${`Descer ${ficha(p)?.nome}`} disabled=${ocupado || i === lista.length - 1} onClick=${() => mover(i, 1)}>▼</button>

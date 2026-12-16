@@ -176,8 +176,26 @@ function AvisoPrazoCorrecao({ mov, aoFechar }) {
   </${Modal}>`;
 }
 
+// v2.45 (decisão 005, regra C): a baixa dos PÓS de uma pesagem nunca se corrige (nem o administrador): os pós já
+// viraram a base. Pesou certo e lançou errado = AJUSTE DE ESTOQUE do pó (Inventário, local Pesagem, com o motivo).
+function AvisoPosDaPesagem({ mov, aoFechar }) {
+  const { ir, podeFazer, dados } = useApp();
+  const p = dados.mapa.produto.get(mov.produto_id);
+  return html`<${Modal} titulo="A baixa dos pós não se corrige" aoFechar=${() => aoFechar(false)} semProtecao
+    rodape=${html`<button class="btn btn-sec" onClick=${() => aoFechar(false)}>Entendi</button>
+      ${podeFazer('inventario') && html`<button class="btn btn-pri" onClick=${() => { aoFechar(false); ir('inventario', { aba: 'contagem', local_id: mov.local_id, busca: p?.descricao || '' }); }}>
+        <${Icone} nome="contagem" tam=${18} /> Fazer o ajuste de estoque</button>`}`}>
+    <div class="aviso-faixa aviso-prazo" role="alert"><span><${Icone} nome="aviso" tam=${22} /> <b>Este lançamento é a baixa dos pós de uma pesagem: eles já viraram a base.</b></span></div>
+    <p><b>Pesou certo e lançou errado?</b> Faça um <b>ajuste de estoque</b> do pó em <b>Estoque › Inventário</b>, no local <b>${dados.mapa.local.get(mov.local_id)?.nome || 'Pesagem'}</b>:
+      conte o que existe, escolha o motivo e escreva o que aconteceu. O sistema lança o ajuste e guarda quem fez.</p>
+    <p><b>A base não vai ser usada?</b> Na tela da Pesagem, toque em <b>Apontar perda</b> no card da base.</p>
+    ${!podeFazer('inventario') && html`<p class="nota">O ajuste de estoque é feito pelo almoxarifado ou pelo administrador.</p>`}
+  </${Modal}>`;
+}
+
 export function CorrigirMovimento({ mov, aoFechar }) {
   const { papeis } = useApp();
+  if (mov.producao_id && mov.tipo === 'saida_receita') return html`<${AvisoPosDaPesagem} mov=${mov} aoFechar=${aoFechar} />`;
   if (!correcaoNoPrazo(mov, papeis) && !['implantacao', 'inventario'].includes(mov.tipo)) return html`<${AvisoPrazoCorrecao} mov=${mov} aoFechar=${aoFechar} />`;
   return html`<${FormCorrecao} mov=${mov} aoFechar=${aoFechar} />`;
 }

@@ -5,10 +5,10 @@
 import { html, useState, useMemo, useApp, Cabecalho, Carregando, Vazio, Etiqueta, Modal } from '../ui.js';
 import { num, hojeISO, somarDias, data, pl, qtd } from '../util.js';
 import { Colunas, BarrasH } from '../graficos.js';
-import { useFluxo, ETAPAS, somar, semaforo, tempoTexto, tempoMedio, useRelogio, diaDe, minutos, hora, prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, ESTADO_TEMPO } from '../producao-util.js';
+import { useFluxo, ETAPAS, somar, semaforo, linhaDaMasseira, tempoTexto, tempoMedio, useRelogio, diaDe, minutos, hora, prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, ESTADO_TEMPO } from '../producao-util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
-import { avisosPendentes } from '../aviso-producao.js';
+import { avisosPendentes, linhaDoAviso } from '../aviso-producao.js';
 
 const DIAS = [{ id: -1, t: 'Ontem' }, { id: 0, t: 'Hoje' }, { id: 1, t: 'Amanhã' }];
 
@@ -23,23 +23,26 @@ export function TelaPainelProducao() {
   if (!fluxo) return html`<${Cabecalho} titulo="Painel de Produção" /><${Carregando} texto="Carregando a produção…" />`;
 
   const fichaLinha = (fid) => dados.mapa.ficha.get(fid)?.linha_id;
-  const linhas = fluxo.fluxo.filter((l) => l.data === dia && (!linha || String(fichaLinha(l.ficha_id)) === linha));
+  const linhaDe = (l) => l.linha_id ?? fichaLinha(l.ficha_id);
+  const linhas = fluxo.fluxo.filter((l) => l.data === dia && (!linha || String(linhaDe(l)) === linha));
   const tot = Object.fromEntries(['programado', ...ETAPAS.map((e) => e.id), 'iniciado', 'produzido'].map((c) => [c, somar(linhas, c)]));
   const previsto = linhas.reduce((s, l) => s + l.programado * Number(dados.mapa.ficha.get(l.ficha_id)?.rendimento_qtd || 0), 0);
   const pct = tot.programado ? (tot.finalizado / tot.programado) * 100 : 0;
   const pctIni = tot.programado ? (tot.iniciado / tot.programado) * 100 : 0;
-  const maceiras = dados.maceiras.filter((m) => m.ativa);
+  const maceiras = dados.maceiras.filter((m) => m.ativa && (!linha || String(linhaDaMasseira(m)) === linha));
   const sems = maceiras.map((m) => ({ m, s: semaforo(dados, m, fluxo.fluxo, fluxo.bateladas, agora) }));
-  const atrasadas = desloc === 0 ? sems.filter((x) => ['laranja', 'vermelho'].includes(x.s.cor)) : [];
-  // previsão de término: o que falta iniciar em cada maceira × tempo médio (a maceira mais carregada define)
+  const atrasadas = desloc === 0 ? sems.filter((x) => x.s.cor === 'amarelo') : [];
+  const paradas = desloc === 0 ? sems.filter((x) => x.s.estado === 'parada') : [];
+  // previsão de término: o que falta iniciar em cada LINHA × tempo médio ÷ masseiras da linha (a linha mais carregada define)
   const fim = desloc === 0 ? (() => {
     let maxMin = 0;
-    maceiras.forEach((m) => {
-      const falta = linhas.filter((l) => l.maceira_id === m.id).reduce((s, l) => s + Math.max(l.programado - l.iniciado, 0) * tempoMedio(dados, l.ficha_id, m), 0);
-      maxMin = Math.max(maxMin, falta);
+    const porLinha = new Map();
+    linhas.forEach((l) => { const k = linhaDe(l) ?? 0; porLinha.set(k, [...(porLinha.get(k) || []), l]); });
+    porLinha.forEach((ls, k) => {
+      const macs = dados.maceiras.filter((m) => m.ativa && linhaDaMasseira(m) === k);
+      const falta = ls.reduce((s, l) => s + Math.max(l.programado - l.iniciado, 0) * tempoMedio(dados, l.ficha_id, macs[0]), 0);
+      maxMin = Math.max(maxMin, falta / Math.max(macs.length, 1));
     });
-    const semMac = linhas.filter((l) => !l.maceira_id).reduce((s, l) => s + Math.max(l.programado - l.iniciado, 0) * tempoMedio(dados, l.ficha_id), 0);
-    maxMin = Math.max(maxMin, semMac);
     return maxMin > 0 ? new Date(agora + maxMin * 60000) : null;
   })() : null;
   const bats = fluxo.bateladas.filter((b) => b.situacao !== 'cancelada' && diaDe(b.iniciada_em) === dia);
@@ -48,7 +51,7 @@ export function TelaPainelProducao() {
   const batendoAtrasadas = desloc === 0 ? fluxo.bateladas.filter((b) => b.situacao === 'em_producao'
     && estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, dados.mapa.maceira.get(b.maceira_id))) === 'atraso') : [];
   // avisos de mudança que o tablet ainda não confirmou (por masseira)
-  const naoVistos = desloc === 0 ? [...avisosPendentes(dados).reduce((m, a) => { const k = a.setor === 'pesagem' ? 'pesagem' : a.maceira_id; return m.set(k, [...(m.get(k) || []), a]); }, new Map()).entries()] : [];
+  const naoVistos = desloc === 0 ? [...avisosPendentes(dados).reduce((m, a) => { const k = a.setor === 'pesagem' ? 'pesagem' : linhaDoAviso(dados, a); return m.set(k, [...(m.get(k) || []), a]); }, new Map()).entries()] : [];
 
   function alternarTela() { const v = !tela; setTela(v); try { localStorage.setItem('pss-painel-tv', v ? '1' : '0'); } catch { /* ignora */ } }
 
@@ -67,9 +70,10 @@ export function TelaPainelProducao() {
       <div class="kpi laranja"><small>Em produção</small><b>${num(tot.em_producao, 0)}</b><span>iniciadas, aguardando finalizar</span></div>
       <div class="kpi"><small>Andamento</small><b>${num(pct, 0)}%</b><span class="kpi-barra" role="img" aria-label=${`${num(pct, 0)}% finalizado`}><i style=${{ width: `${Math.min(pct, 100)}%` }}></i></span><span>finalizado · ${num(pctIni, 0)}% iniciado</span></div>
       <div class="kpi azul"><small>Previsão de término</small><b>${fim ? fim.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : desloc === 0 ? 'Concluído' : '–'}</b><span>${fim ? 'no ritmo do tempo médio' : ''}</span></div>
-      <div class=${'kpi ' + (atrasadas.length || batendoAtrasadas.length ? 'vermelho' : 'verde')}><small>Atrasos</small><b>${atrasadas.length + batendoAtrasadas.length}</b>
-        <span>${!atrasadas.length && !batendoAtrasadas.length ? 'tudo no ritmo' : [batendoAtrasadas.length ? pl(batendoAtrasadas.length, 'batelada atrasada', 'bateladas atrasadas') : '',
-          atrasadas.length ? `${atrasadas.map((x) => x.m.nome).join(', ')} parada${atrasadas.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span></div>
+      <div class=${'kpi ' + (atrasadas.length || batendoAtrasadas.length || paradas.length ? 'vermelho' : 'verde')}><small>Atrasos e paradas</small><b>${atrasadas.length + batendoAtrasadas.length + paradas.length}</b>
+        <span>${!atrasadas.length && !batendoAtrasadas.length && !paradas.length ? 'tudo no ritmo' : [batendoAtrasadas.length ? pl(batendoAtrasadas.length, 'batelada atrasada', 'bateladas atrasadas') : '',
+          atrasadas.length ? `${atrasadas.map((x) => x.m.nome).join(', ')} livre com base esperando` : '',
+          paradas.length ? `${paradas.map((x) => x.m.nome).join(', ')} parada${paradas.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span></div>
     </div>
 
     <section class="painel">
@@ -80,25 +84,28 @@ export function TelaPainelProducao() {
     <section class="painel">
         <h2>Masseiras</h2>
         <div class="tabela-rolagem"><table class="tabela tabela-mac">
-          <thead><tr><th>Masseira</th><th>Situação</th><th>Padeiro</th><th>Agora</th><th class="n">Programado</th><th class="n">Iniciado</th><th class="n">Pronto</th><th class="n">Na pesagem</th><th>Horários</th></tr></thead>
+          <thead><tr><th>Masseira</th><th>Linha</th><th>Situação</th><th>Padeiro</th><th>Agora</th><th class="n">Batidas hoje</th><th class="n">Base na fila da linha</th><th>Horários</th></tr></thead>
           <tbody>${sems.map(({ m, s }) => {
             const ult = s.ultima;
             return html`<tr key=${m.id}><td data-rotulo="Masseira"><b class="com-ico"><${Icone} nome="masseira" tam=${20} />${m.nome}</b></td>
+              <td data-rotulo="Linha">${dados.mapa.linha.get(s.linha)?.nome || html`<${Etiqueta} cor="vermelho">sem linha</${Etiqueta}>`}</td>
               <td data-rotulo="Situação"><span class=${'semaf s-' + s.cor}><i></i>${desloc === 0 ? s.rotulo : '–'}</span></td>
               <td data-rotulo="Padeiro">${ult ? dados.mapa.operador.get(ult.operador_id)?.nome : '–'}</td>
-              <td data-rotulo="Agora">${s.batendo ? html`${dados.mapa.ficha.get(s.batendo.ficha_id)?.nome} <small>há ${tempoTexto(s.batendo.min)}</small>` : s.min !== null && desloc === 0 && s.cor !== 'cinza' ? html`<small>${tempoTexto(s.min)} sem iniciar</small>` : '–'}</td>
-              <td class="n" data-rotulo="Programado">${num(somar(s.progs, 'programado'), 0)}</td><td class="n" data-rotulo="Iniciado">${num(somar(s.progs, 'iniciado'), 0)}</td>
-              <td class="n" data-rotulo="Pronto">${num(somar(s.progs, 'pronto'), 0)}</td><td class="n" data-rotulo="Na pesagem">${num(somar(s.progs, 'a_pesar') + somar(s.progs, 'na_pesagem'), 0)}</td>
-              <td data-rotulo="Horários" class="horarios">${s.primeira || ult ? html`${s.primeira ? html`<small>1ª: <b>${hora(s.primeira.iniciada_em)}</b></small>` : ''}${ult ? html`<small>última: <b>${hora(ult.iniciada_em)}</b> (${s.iniciadasHoje} no dia)</small>` : ''}` : '–'}</td></tr>`;
+              <td data-rotulo="Agora">${desloc !== 0 ? '–' : s.batendo ? html`${dados.mapa.ficha.get(s.batendo.ficha_id)?.nome}${s.batendo.b?.emprestimo_id ? ' (emprestada)' : ''} <small>há ${tempoTexto(s.batendo.min)}</small>`
+                : s.estado === 'parada' ? html`<small>parada há ${tempoTexto(s.min)}</small>` : s.min !== null ? html`<small>livre há ${tempoTexto(s.min)}</small>` : '–'}</td>
+              <td class="n" data-rotulo="Batidas hoje">${num(s.iniciadasHoje, 0)}</td>
+              <td class="n" data-rotulo="Base na fila da linha">${num(s.pronto, 0)}</td>
+              <td data-rotulo="Horários" class="horarios">${ult ? html`<small>última: <b>${hora(ult.iniciada_em)}</b></small>` : '–'}</td></tr>`;
           })}</tbody></table></div>
       </section>
     <section class="painel">
         <h2>Ritmo do dia</h2>
         <${Ritmo} bats=${bats} linhas=${linhas} />
-        ${(semFinalizar.length > 0 || atrasadas.length > 0 || misturaParada.length > 0 || naoVistos.length > 0 || batendoAtrasadas.length > 0) && html`<h3>Alertas</h3><ul class="alertas-lista">
+        ${(semFinalizar.length > 0 || atrasadas.length > 0 || paradas.length > 0 || misturaParada.length > 0 || naoVistos.length > 0 || batendoAtrasadas.length > 0) && html`<h3>Alertas</h3><ul class="alertas-lista">
           ${batendoAtrasadas.map((b) => { const pz = prazoBatelada(dados, b.ficha_id, dados.mapa.maceira.get(b.maceira_id)); return html`<li class="al-vermelho"><b>${dados.mapa.maceira.get(b.maceira_id)?.nome || 'Masseira'}${b.operador_id ? ` (${dados.mapa.operador.get(b.operador_id)?.nome || ''})` : ''}</b>: batelada de ${dados.mapa.ficha.get(b.ficha_id)?.nome} ATRASADA — ${tempoTexto(duracaoBatelada(b, agora))} (prazo ${pz.tempo} + ${pz.tol} min)</li>`; })}
-          ${naoVistos.map(([mid, l]) => html`<li class="al-laranja"><b>${mid === 'pesagem' ? 'Pesagem' : dados.mapa.maceira.get(mid)?.nome || 'Produção'}</b>: ${l.length === 1 ? 'mudança na programação ainda não vista' : `${l.length} mudanças ainda não vistas`} ${mid === 'pesagem' ? 'pela pesagem' : 'no tablet'} (desde ${hora(l[0].criado_em)})</li>`)}
-          ${atrasadas.map((x) => html`<li class=${'al-' + x.s.cor}><b>${x.m.nome}</b>: ${x.s.rotulo.toLowerCase()} (${tempoTexto(x.s.min)} sem iniciar)</li>`)}
+          ${paradas.map((x) => html`<li class="al-vermelho"><b>${x.m.nome}</b>: ${x.s.rotulo.toLowerCase()} há ${tempoTexto(x.s.min)}${x.s.parada?.motivo_texto ? ` · ${x.s.parada.motivo_texto}` : ''}</li>`)}
+          ${naoVistos.map(([mid, l]) => html`<li class="al-laranja"><b>${mid === 'pesagem' ? 'Pesagem' : mid ? `Linha ${dados.mapa.linha.get(mid)?.nome || ''}` : 'Produção'}</b>: ${l.length === 1 ? 'mudança na programação ainda não vista' : `${l.length} mudanças ainda não vistas`} ${mid === 'pesagem' ? 'pela pesagem' : 'no tablet'} (desde ${hora(l[0].criado_em)})</li>`)}
+          ${atrasadas.map((x) => html`<li class="al-laranja"><b>${x.m.nome}</b>: livre há ${tempoTexto(x.s.min)} com base esperando</li>`)}
           ${semFinalizar.length > 0 && html`<li class="al-laranja"><b>${pl(semFinalizar.length, 'batelada', 'bateladas')}</b> em produção há mais de ${dados.params.producao_prazo_finalizar_h || 12} h sem finalizar</li>`}
           ${misturaParada.map((l) => html`<li class="al-cinza"><b>${num(l.na_pesagem, 0)} base(s) de ${dados.mapa.ficha.get(l.ficha_id)?.nome}</b> pesadas e ainda não enviadas</li>`)}
         </ul>`}
@@ -107,7 +114,7 @@ export function TelaPainelProducao() {
     <section class="painel">
       <div class="painel-topo"><h2>Programações na ordem de prioridade</h2>
         <${Exportar} titulo="Painel de Produção" filtros=${data(dia)} arquivo=${`painel-producao-${dia}`} linhas=${linhas} colunas=${[
-          { titulo: 'Masseira', valor: (l) => dados.mapa.maceira.get(l.maceira_id)?.nome || 'Sem masseira' }, { titulo: 'Prioridade', valor: (l) => l.prioridade },
+          { titulo: 'Linha', valor: (l) => dados.mapa.linha.get(l.linha_id)?.nome || 'Sem linha' }, { titulo: 'Nº na fila', valor: (l) => l.prioridade },
           { titulo: 'Receita', valor: (l) => dados.mapa.ficha.get(l.ficha_id)?.nome, largura: 30 }, { titulo: 'Programado', valor: (l) => l.programado, num: true },
           ...ETAPAS.map((e) => ({ titulo: e.titulo, valor: (l) => l[e.id], num: true })), { titulo: 'Produzido (un.)', valor: (l) => l.produzido, num: true }]} /></div>
       <${ProgPrioridade} linhas=${linhas} dados=${dados} />
@@ -129,10 +136,11 @@ function Funil({ tot }) {
 
 function ProgPrioridade({ linhas, dados }) {
   const grupos = new Map();
-  [...linhas].sort((a, b) => (dados.mapa.maceira.get(a.maceira_id)?.ordem ?? 999) - (dados.mapa.maceira.get(b.maceira_id)?.ordem ?? 999) || a.prioridade - b.prioridade)
-    .forEach((l) => { const k = l.maceira_id || 0; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(l); });
-  return html`<div class="prog-grupos">${[...grupos.entries()].map(([mid, ls]) => html`<div class="prog-grupo">
-    <h3 class="com-ico">${mid ? html`<${Icone} nome="masseira" tam=${22} />` : ''}${dados.mapa.maceira.get(mid)?.nome || 'Sem masseira definida'}</h3>
+  [...linhas].sort((a, b) => (a.linha_id ?? 9e9) - (b.linha_id ?? 9e9) || a.prioridade - b.prioridade)
+    .forEach((l) => { const k = l.linha_id || 0; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(l); });
+  return html`<div class="prog-grupos">${[...grupos.entries()].map(([lid, ls]) => html`<div class="prog-grupo">
+    <h3 class="com-ico">${lid ? html`<${Icone} nome="linhas" tam=${22} />` : ''}${lid ? `Linha ${dados.mapa.linha.get(lid)?.nome || ''}` : 'Sem linha definida'}
+      ${lid ? html`<small class="pg-macs">${dados.maceiras.filter((m) => m.ativa && linhaDaMasseira(m) === lid).map((m) => m.nome).join(' · ')}</small>` : ''}</h3>
     ${ls.map((l) => {
       const f = dados.mapa.ficha.get(l.ficha_id);
       const sit = l.finalizada ? ['verde', 'Finalizada'] : l.finalizado >= l.programado ? ['verde', 'Pronta para fechar'] : l.em_producao > 0 || l.iniciado > 0 ? ['laranja', 'Em produção'] : l.pronto > 0 ? ['roxo', 'Aguardando a masseira'] : l.pesado > 0 ? ['azul', 'Na pesagem / a caminho'] : ['cinza', 'A pesar'];

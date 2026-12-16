@@ -69,50 +69,53 @@ export function SeloTempo({ estado, min, grande }) {
   return html`<span class=${'selo-tempo t-' + e.cor + (grande ? ' grande' : '')}><${IconeTempo} nome=${e.icone} /> ${e.rotulo}${min !== undefined && min !== null ? html` · <b>${tempoTexto(min)}</b>` : ''}</span>`;
 }
 
-// SEMÁFORO da maceira (só sinalização, nunca trava):
-//  verde até 1,5 × T sem iniciar outra · laranja até 2 × T · vermelho acima
-//  o relógio começa 10 min (tolerância) depois da 1ª base recebida no dia e recomeça a cada batelada iniciada
+// v2.45 (decisão 005): ESTADO de cada masseira. A fila é da LINHA (as masseiras da mesma linha puxam a mesma fila).
+// Só sinalização, nunca trava (menos a PARADA, que o banco também impede):
+//  vermelho = parada (manutenção ou sem carrinho/forma) · verde = batendo · azul = livre, pode iniciar
+//  amarelo = livre há mais de 1,5 × T com base esperando · cinza = aguardando (pesagem, programação)
+// "Livre há": desde a última batelada finalizada NESTA masseira hoje, o fim da última parada, o início do turno
+// ou a chegada da 1ª base (o que for mais tarde).
+export const linhaDaMasseira = (m) => (m?.linhas || [])[0] ?? null;
+export const paradaAberta = (dados, maceiraId) => (dados.paradas || []).find((p) => p.maceira_id === maceiraId && !p.fim) || null;
+export const emprestimoAberto = (dados, maceiraId) => (dados.emprestimos || []).find((e) => e.maceira_id === maceiraId && !e.fim) || null;
+export const TIPO_PARADA = { manutencao: 'Parada · manutenção', falta_carrinho_forma: 'Parada · sem carrinho ou forma' };
 export function semaforo(dados, maceira, fluxo, bateladas, agora = Date.now()) {
   const hoje = hojeISO();
-  const progs = fluxo.filter((l) => l.maceira_id === maceira.id && l.data === hoje);
-  const pronto = somar(progs, 'pronto');
-  const resto = somar(progs, 'a_pesar') + somar(progs, 'na_pesagem') + somar(progs, 'a_caminho');
+  const linha = linhaDaMasseira(maceira);
+  const progs = linha == null ? [] : fluxo.filter((l) => l.linha_id === linha && l.data === hoje);
+  const emprestimo = emprestimoAberto(dados, maceira.id);
+  const progsEmp = emprestimo ? fluxo.filter((l) => l.data === hoje && l.ficha_id === emprestimo.ficha_id && l.linha_id === emprestimo.linha_id) : [];
+  const todas = [...progsEmp, ...progs];
+  const pronto = somar(todas, 'pronto');
+  const resto = somar(todas, 'a_pesar') + somar(todas, 'na_pesagem') + somar(todas, 'a_caminho');
   const minhas = bateladas.filter((b) => b.maceira_id === maceira.id && b.situacao !== 'cancelada' && diaDe(b.iniciada_em) === hoje)
     .sort((a, b) => String(b.iniciada_em).localeCompare(String(a.iniciada_em)));
+  // batendo = batelada aberta nesta masseira (as de hoje e as esquecidas de ontem)
+  const abertas = bateladas.filter((b) => b.maceira_id === maceira.id && b.situacao === 'em_producao')
+    .sort((a, b) => String(a.iniciada_em).localeCompare(String(b.iniciada_em)));
   const ultima = minhas[0];
-  const recebimentos = fluxo.filter((l) => l.data === hoje && l.primeiro_recebimento).map((l) => l.primeiro_recebimento).sort();
-  const tol = Number(dados.params.producao_tolerancia_min || 10);
-  const proxima = progs.filter((l) => l.pronto > 0).sort((a, b) => a.prioridade - b.prioridade)[0];
-  const T = tempoMedio(dados, ultima?.ficha_id || proxima?.ficha_id || progs[0]?.ficha_id, maceira);
-  const base = { progs, pronto, resto, ultima, primeira: minhas[minhas.length - 1], T, batendo: null, iniciadasHoje: minhas.length };
-  const desdeUltima = ultima ? minutos(ultima.iniciada_em, agora) : null;
-  if (ultima && desdeUltima < T) base.batendo = { ficha_id: ultima.ficha_id, min: desdeUltima };
-  if (!pronto) {
-    if (resto > 0) return { ...base, cor: 'cinza', rotulo: 'Aguardando pesagem', min: desdeUltima };
-    if (progs.length && somar(progs, 'iniciado') >= somar(progs, 'programado') - 0.0005) return { ...base, cor: 'cinza', rotulo: 'Programação concluída', min: desdeUltima, concluida: true };
-    return { ...base, cor: 'cinza', rotulo: 'Aguardando programação', min: null };
-  }
-  // O relógio só corre depois da 1ª batelada do dia nesta maceira (a pesagem costuma deixar pronto na véspera/madrugada).
-  // Antes disso: azul "Pronta para começar"; passou do início do turno + tolerância sem iniciar: laranja "Ainda não iniciou".
+  const proxima = todas.filter((l) => l.pronto > 0).sort((a, b) => (a.prioridade ?? 999) - (b.prioridade ?? 999))[0];
+  const T = tempoMedio(dados, abertas[0]?.ficha_id || proxima?.ficha_id || ultima?.ficha_id || progs[0]?.ficha_id, maceira);
+  const parada = paradaAberta(dados, maceira.id);
+  const base = { linha, progs, progsEmp, emprestimo, pronto, resto, ultima, T, parada, abertas, iniciadasHoje: minhas.length,
+    batendo: abertas.length ? { ficha_id: abertas[0].ficha_id, min: minutos(abertas[0].iniciada_em, agora), b: abertas[0] } : null };
+  if (parada) return { ...base, cor: 'vermelho', estado: 'parada', rotulo: TIPO_PARADA[parada.tipo] || 'Parada', min: minutos(parada.inicio, agora) };
+  if (abertas.length) return { ...base, cor: 'verde', estado: 'batendo', rotulo: 'Batendo', min: base.batendo.min };
+  // livre desde quando
   const [hh, mm] = String(dados.params.producao_inicio_turno || '04:00').split(':').map(Number);
-  const turno = new Date(); turno.setHours(hh || 0, mm || 0, 0, 0);
-  const chegadas = progs.filter((l) => l.pronto > 0 && l.primeiro_recebimento).map((l) => new Date(l.primeiro_recebimento).getTime());
-  if (!ultima) {
-    const desde = Math.max(turno.getTime(), ...(chegadas.length ? [Math.min(...chegadas)] : [0]));
-    const m = Math.round((agora - desde) / 60000);
-    if (agora > desde + tol * 60000) return { ...base, cor: 'laranja', rotulo: 'Ainda não iniciou', min: m, semIniciar: true };
-    return { ...base, cor: 'azul', rotulo: 'Pronta para começar', min: null };
+  const turno = new Date(agora); turno.setHours(hh || 0, mm || 0, 0, 0);
+  const fins = minhas.filter((b) => b.finalizada_em).map((b) => new Date(b.finalizada_em).getTime());
+  const fimParada = (dados.paradas || []).filter((p) => p.maceira_id === maceira.id && p.fim && diaDe(p.fim) === hoje).map((p) => new Date(p.fim).getTime());
+  const chegadas = todas.filter((l) => l.primeiro_recebimento).map((l) => new Date(l.primeiro_recebimento).getTime());
+  const desde = Math.max(turno.getTime(), ...fins, ...fimParada, chegadas.length && !fins.length ? Math.min(...chegadas) : 0);
+  const livreMin = agora >= desde ? Math.round((agora - desde) / 60000) : 0;
+  if (pronto > 0) {
+    if (livreMin > 1.5 * T) return { ...base, cor: 'amarelo', estado: 'livre_atencao', rotulo: 'Livre · tem base esperando', min: livreMin };
+    return { ...base, cor: 'azul', estado: 'livre', rotulo: 'Livre · pode iniciar', min: livreMin };
   }
-  // Já começou: conta do início da última batelada até a próxima. Se a fila tinha acabado e chegou base depois,
-  // conta a partir da chegada (com a tolerância).
-  let ref = new Date(ultima.iniciada_em).getTime();
-  const chegouDepois = chegadas.filter((c) => c > ref + T * 60000);
-  if (chegouDepois.length) ref = Math.max(ref, Math.min(...chegouDepois) + tol * 60000);
-  const m = Math.max(0, Math.round((agora - ref) / 60000));
-  if (base.batendo) return { ...base, cor: 'verde', rotulo: `Batendo há ${tempoTexto(desdeUltima)}`, min: m };
-  if (m <= 1.5 * T) return { ...base, cor: 'verde', rotulo: 'No ritmo', min: m };
-  if (m <= 2 * T) return { ...base, cor: 'laranja', rotulo: 'Tempo médio em atraso', min: m };
-  return { ...base, cor: 'vermelho', rotulo: 'Produção em atraso', min: m };
+  if (resto > 0) return { ...base, cor: 'cinza', estado: 'aguardando', rotulo: 'Aguardando a pesagem', min: null };
+  if (todas.length && somar(todas, 'iniciado') >= somar(todas, 'programado') - 0.0005) return { ...base, cor: 'cinza', estado: 'concluida', rotulo: 'Programação concluída', min: null, concluida: true };
+  return { ...base, cor: 'cinza', estado: 'sem_programacao', rotulo: linha == null ? 'Sem linha no cadastro' : 'Nada programado hoje', min: null };
 }
 export function diaDe(ts) {
   if (!ts) return null;
@@ -160,10 +163,10 @@ export function useRelogio(seg = 30) {
 
 // Locais que a pessoa opera (admin: todos) e um seletor simples
 export const meusLocais = (dados, papeis) => dados.locais.filter((l) => l.ativo && operaLocal(papeis, l));
-export function useLocalInicial(preferido) {
+export function useLocalInicial(preferido, localId = null) {
   const { dados, papeis } = useApp();
   const meus = meusLocais(dados, papeis);
-  const pref = preferido && meus.find((l) => l.tipo === preferido);
+  const pref = (localId && meus.find((l) => l.id === localId)) || (preferido && meus.find((l) => l.tipo === preferido));
   return useState((pref || meus[0])?.id || null);
 }
 export function SeletorLocal({ valor, aoMudar, rotulo = 'Local' }) {

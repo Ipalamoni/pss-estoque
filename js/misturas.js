@@ -10,6 +10,7 @@
 import { html, useState, useEffect, useApp, Modal, useAcao, avisar } from './ui.js';
 import { num, hojeISO, somarDias, mensagemErro } from './util.js';
 import { Icone } from './icones.js';
+import { useFluxo } from './producao-util.js';
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 export const diaSem = (iso) => DIAS[new Date(iso + 'T12:00:00').getDay()];
@@ -96,15 +97,27 @@ export function Numeros({ itens }) {
 }
 
 // passo − / + com o número grande (28px) na cor do aviso
+// v2.45 (decisão 005): o número também é um CAMPO para digitar (validado de "min" até "max"); − e + continuam
 export function Passo({ valor, aoMudar, max, min = 1, cor = 'amarelo', rotulo }) {
   const v = Number(valor) || 0;
   const minimo = Math.min(min, max);
-  const ajustar = (x) => aoMudar(Math.round(Math.max(minimo, Math.min(max, x)) * 10) / 10);
+  const [txt, setTxt] = useState(null);           // o que está sendo digitado (null = mostra o valor)
+  const ajustar = (x) => { setTxt(null); aoMudar(Math.round(Math.max(minimo, Math.min(max, x)) * 10) / 10); };
+  const lido = txt === null ? v : Number(String(txt).replace(',', '.'));
+  const fora = txt !== null && (txt.trim() === '' || !Number.isFinite(lido) || lido < minimo - 0.00001 || lido > max + 0.00001);
+  function digitar(t) {
+    setTxt(t);
+    const x = Number(String(t).replace(',', '.'));
+    if (t.trim() !== '' && Number.isFinite(x) && x >= minimo - 0.00001 && x <= max + 0.00001) aoMudar(Math.round(x * 10) / 10);
+  }
   return html`<div class=${'passo passo-' + cor} role="group" aria-label=${rotulo || 'Quantidade'}>
     <button type="button" class="passo-btn" aria-label="Menos 1" disabled=${v <= minimo + 0.00001} onClick=${() => ajustar(v % 1 ? Math.floor(v) : v - 1)}>−</button>
-    <span class="passo-num" aria-live="polite">${nq(v)}</span>
+    <input class="passo-num" type="text" inputmode="decimal" aria-label=${(rotulo || 'Quantidade') + ` (de ${nq(minimo)} a ${nq(max)})`} aria-invalid=${fora}
+      value=${txt === null ? nq(v) : txt} onFocus=${(e) => e.target.select()} onInput=${(e) => digitar(e.target.value)}
+      onBlur=${() => setTxt(null)} onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} />
     <button type="button" class="passo-btn" aria-label="Mais 1" disabled=${v >= max - 0.00001} onClick=${() => ajustar(v % 1 ? Math.ceil(v) : v + 1)}>+</button>
-  </div>`;
+  </div>
+  ${fora && html`<p class="erro-campo passo-erro" role="alert"><${Icone} nome="aviso" tam=${16} /> Digite de ${nq(minimo)} a ${nq(max)}.</p>`}`;
 }
 
 // motivos em botões grandes (escolher um); "outro" abre o texto obrigatório
@@ -353,32 +366,74 @@ export function ModalDevolver({ programacaoId, nome, data, sobra, operador, aoFe
   </${Pop}>`;
 }
 
-// ------------------------------ 8) DESCARTAR a base (só na pesagem) ------------------------------
+// ------------------------------ 8) APONTAR PERDA da base (só na pesagem; antes "Descartar") ------------------------------
+// v2.45 (decisão 005): botão direto no card, quantidade começa em 1 (− / + e campo para digitar)
 export const MOTIVOS_DESCARTE = [['contaminacao', 'Contaminação'], ['caiu', 'Caiu ou derramou'], ['sujeira', 'Sujeira ou corpo estranho'],
   ['tempo', 'Passou do tempo de uso'], ['outro', 'Outro motivo (escrever)']];
 export function ModalDescartar({ lotes, nome, padrao, operador, aoFechar }) {
   const { api, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
   const total = somar(lotes);
-  const [q, setQ] = useState(Math.min(padrao || total, total));
+  const [q, setQ] = useState(Math.min(padrao || 1, total));
   const [mot, setMot] = useState('');
   const [txt, setTxt] = useState('');
   const [erro, setErro] = useState('');
   async function ok() {
-    if (!mot) return setErro('Escolha o motivo do descarte.');
+    if (!mot) return setErro('Escolha o motivo da perda.');
     if (mot === 'outro' && txt.trim().length < 3) return setErro('Escreva o motivo.');
     const r = await executar(() => api.rpc('descartar_mistura', { p: { lotes: lotes.map((l) => l.id), quantidade: q, motivo_codigo: mot, motivo_texto: mot === 'outro' ? txt.trim() : null, ...operadorDe(operador) } }),
-      `${bases(q)} de ${nome} ${concorda(q, 'descartada', 'descartadas')}. A engenharia foi avisada.`);
+      `Perda apontada: ${bases(q)} de ${nome}. A engenharia foi avisada.`);
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
-  return html`<${Pop} titulo="Descartar massa?" corTitulo="vermelho" icone="lixeira" aoFechar=${aoFechar}
+  return html`<${Pop} titulo="Apontar perda?" corTitulo="vermelho" icone="lixeira" aoFechar=${aoFechar}
     botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} />
-      <button type="button" class="btn btn-pop btn-vermelho" disabled=${ocupado} onClick=${ok}><${Icone} nome="lixeira" tam=${20} /> Sim, descartar ${bases(q)}</button>`}>
-    <p class="pop-texto"><b>${nome}</b>: a massa descartada sai do estoque e conta como perda. <b>Isso não pode ser desfeito.</b> A engenharia será avisada.</p>
-    <p class="pop-pergunta pp-vermelho">Quantas bases você vai descartar?</p>
-    <${Passo} valor=${q} aoMudar=${setQ} max=${total} cor="vermelho" rotulo="Bases para descartar" />
-    <${Motivos} legenda="Por que vai descartar? (escolha um)" cor="vermelho" opcoes=${MOTIVOS_DESCARTE} valor=${mot} aoMudar=${(m) => { setMot(m); setErro(''); }}
+      <button type="button" class="btn btn-pop btn-vermelho" disabled=${ocupado || !(q > 0)} onClick=${ok}><${Icone} nome="lixeira" tam=${20} /> Sim, apontar perda de ${bases(q)}</button>`}>
+    <p class="pop-texto"><b>${nome}</b>: a base perdida sai do estoque e conta como perda. <b>Isso não pode ser desfeito.</b> A engenharia será avisada.</p>
+    <p class="pop-pergunta pp-vermelho">Quantas bases foram perdidas? <small>(há ${bases(total)} aqui)</small></p>
+    <${Passo} valor=${q} aoMudar=${setQ} max=${total} cor="vermelho" rotulo="Bases perdidas" />
+    <${Motivos} legenda="O que aconteceu? (escolha um)" cor="vermelho" opcoes=${MOTIVOS_DESCARTE} valor=${mot} aoMudar=${(m) => { setMot(m); setErro(''); }}
       texto=${txt} aoTexto=${(v) => { setTxt(v); setErro(''); }} erro=${erro} />
+  </${Pop}>`;
+}
+
+// ------------------------------ DIFERENÇA NO RECEBIMENTO: a pesagem resolve (v2.45, decisão 005) ------------------------------
+// A masseira recebeu menos do que foi enviado. Os baldes que faltaram: achou = "Enviar de novo"; perdeu = "Apontar perda".
+// Nada volta a ser pó: a base continua base (se a produção era de um dia que passou, fica na pesagem esperando a engenharia).
+export function ModalResolverDiferenca({ transferenciaId, lotes, nome, operador, aoFechar }) {
+  const { api, recarregar } = useApp();
+  const [ocupado, executar] = useAcao();
+  const total = somar(lotes);
+  const [acao, setAcao] = useState('');
+  const [mot, setMot] = useState('');
+  const [txt, setTxt] = useState('');
+  const [erro, setErro] = useState('');
+  async function ok() {
+    if (!acao) return setErro('Escolha: enviar de novo ou apontar perda.');
+    if (acao === 'perda' && !mot) return setErro('Escolha o motivo da perda.');
+    if (acao === 'perda' && mot === 'outro' && txt.trim().length < 3) return setErro('Escreva o motivo.');
+    const r = await executar(() => api.rpc('resolver_diferenca_mistura', { p: { transferencia_id: transferenciaId, acao,
+      motivo_codigo: acao === 'perda' ? mot : null, motivo_texto: acao === 'perda' && mot === 'outro' ? txt.trim() : null, ...operadorDe(operador) } }), null);
+    if (r === null) return;
+    avisar(r === 'enviado' ? `${bases(total)} de ${nome} ${concorda(total, 'enviada', 'enviadas')} de novo para as masseiras.`
+      : r === 'perda' ? `Perda apontada: ${bases(total)} de ${nome}. A engenharia foi avisada.`
+        : `${bases(total)} de ${nome} ${concorda(total, 'ficou', 'ficaram')} na pesagem: a produção era de um dia que passou, a engenharia remarca.`, 'ok');
+    await recarregar(true); aoFechar();
+  }
+  return html`<${Pop} titulo="Diferença no recebimento" corTitulo="vermelho" aoFechar=${aoFechar}
+    botoes=${html`<${BotaoVoltar} aoFechar=${aoFechar} />
+      ${acao === 'reenviar' && html`<button type="button" class="btn btn-pop btn-azul" disabled=${ocupado} onClick=${ok}><${Icone} nome="caminhao" tam=${20} /> Sim, enviar ${bases(total)} de novo</button>`}
+      ${acao === 'perda' && html`<button type="button" class="btn btn-pop btn-vermelho" disabled=${ocupado} onClick=${ok}><${Icone} nome="lixeira" tam=${20} /> Sim, apontar perda de ${bases(total)}</button>`}`}>
+    <p class="pop-texto">A masseira recebeu <b>${bases(total)} a menos</b> de <b>${nome}</b> (envio nº ${transferenciaId}).</p>
+    <p class="pop-pergunta pp-vermelho">O que aconteceu com ${concorda(total, 'esta base', 'estas bases')}?</p>
+    <div class="pop-escolha">
+      <button type="button" class=${'btn btn-pop ' + (acao === 'reenviar' ? 'btn-azul' : 'btn-contorno')} aria-pressed=${acao === 'reenviar'} onClick=${() => { setAcao('reenviar'); setErro(''); }}>
+        <${Icone} nome="caminhao" tam=${22} /> Achei: enviar de novo</button>
+      <button type="button" class=${'btn btn-pop ' + (acao === 'perda' ? 'btn-vermelho' : 'btn-perigo-contorno')} aria-pressed=${acao === 'perda'} onClick=${() => { setAcao('perda'); setErro(''); }}>
+        <${Icone} nome="lixeira" tam=${22} /> Perdeu: apontar perda</button>
+    </div>
+    ${acao === 'perda' && html`<${Motivos} legenda="O que aconteceu? (escolha um)" cor="vermelho" opcoes=${MOTIVOS_DESCARTE} valor=${mot} aoMudar=${(m) => { setMot(m); setErro(''); }}
+      texto=${txt} aoTexto=${(v) => { setTxt(v); setErro(''); }} />`}
+    ${erro && html`<p class="erro-campo" role="alert"><${Icone} nome="aviso" tam=${16} /> ${erro}</p>`}
   </${Pop}>`;
 }
 
@@ -432,7 +487,8 @@ export function useAlertasProducao(ativo = true) {
   }, [ativo, dados.carregadoEm]);
   return r;
 }
-const TIPO_AVISO = { descarte: 'Descarte na pesagem', perda_massa: 'Perda de massa na masseira', divergencia: 'Diferença no recebimento', remarcacao: 'Remarcação de bases' };
+const TIPO_AVISO = { descarte: 'Perda apontada na pesagem', perda_massa: 'Perda de massa na masseira', divergencia: 'Diferença no recebimento', remarcacao: 'Remarcação de bases',
+  parada: 'Masseira parada para manutenção', emprestimo: 'Massa de outra linha' };
 
 // avisos COMPACTOS (vermelhos) na linha dos outros avisos; "Ver" abre a lista
 export function AlertasProducao({ engenharia }) {
@@ -446,9 +502,9 @@ export function AlertasProducao({ engenharia }) {
   const chips = [
     sobras.length && { id: 'sobras', txt: `${bases(somar(sobras, 'sobra'))} de ontem na masseira sem devolver` },
     nr.length && { id: 'nr', txt: `${nr.length === 1 ? '1 envio liberado' : `${nr.length} envios liberados`} e não recebido${nr.length === 1 ? '' : 's'}` },
-    atras.length && { id: 'atras', txt: `${bases(somar(atras))} de dia que passou ${concorda(somar(atras), 'parada', 'paradas')} na pesagem` },
+    atras.length && { id: 'atras', txt: `${bases(somar(atras))} de dia que passou ${concorda(somar(atras), 'parada', 'paradas')} na pesagem`, botao: 'Remarcar' },
     div.length && { id: 'div', txt: `${bases(somar(div))} com diferença no recebimento` },
-    av.length && { id: 'av', txt: `${av.length === 1 ? '1 aviso' : `${av.length} avisos`} da produção (descarte, perda, remarcação)` },
+    av.length && { id: 'av', txt: `${av.length === 1 ? '1 aviso' : `${av.length} avisos`} da produção (perda, parada, remarcação)` },
   ].filter(Boolean);
   if (!chips.length) return null;
   async function ciente() {
@@ -463,16 +519,36 @@ export function AlertasProducao({ engenharia }) {
   };
   const titulos = { sobras: 'Bases de ontem na masseira sem devolver', nr: 'Envios liberados e não recebidos', atras: 'Bases de dia que passou na pesagem', div: 'Diferenças no recebimento', av: 'Avisos da produção' };
   const dicas = { sobras: 'O padeiro devolve pelo tablet (caixa amarela "Sobra de ontem"). Sem devolver, a conta não fecha.',
-    nr: 'Quem deve receber é a masseira (envios) ou a pesagem (devoluções).', atras: 'A pesagem remarca para hoje (ou outro dia) pelo "Mais ações" do card.',
-    div: 'Confira com a pesagem e a masseira o que aconteceu.', av: '' };
+    nr: 'Quem deve receber é a masseira (envios) ou a pesagem (devoluções).', atras: 'Só a engenharia muda o dia das bases. A pesagem vê "Esperando a engenharia remarcar" no card.',
+    div: 'Envio da pesagem: a própria pesagem resolve (envia de novo ou aponta a perda). Devolução da masseira: confira com a pesagem e a masseira.', av: '' };
   return html`<div class="avisos-linha" role="status">${chips.map((c) => html`<div class="aviso-chip aviso-chip-vermelho" key=${c.id}>
-      <${Icone} nome="aviso" tam=${18} /><span>${c.txt}</span><button type="button" class="btn btn-sec btn-peq" onClick=${() => setVer(c.id)}>Ver</button></div>`)}</div>
+      <${Icone} nome="aviso" tam=${18} /><span>${c.txt}</span><button type="button" class="btn btn-sec btn-peq" onClick=${() => setVer(c.id)}>${c.botao || 'Ver'}</button></div>`)}</div>
     ${ver && html`<${Modal} titulo=${titulos[ver]} aoFechar=${() => setVer(null)}
       rodape=${ver === 'av' && podeFazer('programacao') ? html`<button class="btn btn-sec" onClick=${() => setVer(null)}>Fechar</button>
         <button class="btn btn-azul" disabled=${ocupado} onClick=${ciente}>Ciente de todos</button>` : null}>
       ${dicas[ver] && html`<p class="nota">${dicas[ver]}</p>`}
-      <ul class="lista-alertas">${linhas[ver].map((t, i) => html`<li key=${i}>${t}</li>`)}</ul>
+      ${ver === 'atras' && podeFazer('programacao') ? html`<${RemarcarAtrasadas} atras=${atras} ficha=${ficha} />`
+        : html`<ul class="lista-alertas">${linhas[ver].map((t, i) => html`<li key=${i}>${t}</li>`)}</ul>`}
     </${Modal}>`}`;
+}
+
+// v2.45 (decisão 005, resposta 4): base de dia que passou parada na pesagem: SÓ a engenharia remarca (aqui, item por item)
+function RemarcarAtrasadas({ atras, ficha }) {
+  const { dados } = useApp();
+  const h = hojeISO();
+  const fluxo = useFluxo(h, somarDias(h, 14));
+  const [pop, setPop] = useState(null);
+  if (!fluxo) return html`<p class="nota">Carregando…</p>`;
+  const fx = new Map((fluxo.fluxo || []).map((x) => [x.programacao_id, x]));
+  const falta = (p) => Math.max(Number(p.quantidade) - Number(fx.get(p.id)?.pesado || 0), 0);
+  const grupos = [...atras.reduce((m, l) => { const k = `${l.programacao_id || 0}|${l.data_producao}`; return m.set(k, [...(m.get(k) || []), l]); }, new Map()).values()];
+  const destinosDe = (fichaId) => dados.programacoes.filter((p) => p.situacao === 'ativa' && !p.finalizada_em && p.ficha_id === fichaId && p.data >= h && falta(p) > 0.0001)
+    .sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id).map((p) => ({ id: p.id, data: p.data, falta: falta(p) }));
+  return html`<ul class="lista-alertas lista-acoes">${grupos.map((g) => html`<li key=${g[0].id}>
+      <span><b>${ficha(g[0].ficha_id)}</b> · ${bases(somar(g))} · eram para ${diaTexto(g[0].data_producao)}</span>
+      <button type="button" class="btn btn-azul btn-peq" onClick=${() => setPop({ lotes: g, nome: ficha(g[0].ficha_id), dataAtual: g[0].data_producao, destinos: destinosDe(g[0].ficha_id) })}>
+        <${Icone} nome="calendario" tam=${18} /> Remarcar</button></li>`)}</ul>
+    ${pop && html`<${ModalRemarcar} ...${pop} operador=${null} aoFechar=${() => setPop(null)} />`}`;
 }
 
 // erro de rede no meio de uma lista: só avisa

@@ -10,6 +10,7 @@ export function TelaInventario() {
   const aprova = podeFazer('aprovar_ajuste');   // v2.42 (R5): comprador dá o OK no ajuste acima do limite
   const esperando = (dados.ajustesAguardando || []).length;
   const [aba, setAba] = useState(estadoRota?.aba || (conta ? 'contagem' : aprova ? 'aprovar' : 'historico'));
+  const [inicial] = useState(estadoRota);   // v2.45: vindo do Kardex (baixa dos pós): já abre no local e no produto
   useEffect(() => { if (estadoRota) setEstadoRota(null); }, []);
   const abas = [conta && { id: 'contagem', icone: 'contagem', titulo: 'Nova contagem' },
     aprova && { id: 'aprovar', icone: 'check', titulo: 'Aguardando seu OK', conta: esperando || 0, cor: 'amarelo' },
@@ -17,7 +18,7 @@ export function TelaInventario() {
   return html`
     <${Cabecalho} titulo="Inventário" sub="Conte o que existe fisicamente; o sistema calcula a diferença e registra o ajuste" />
     <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />
-    ${aba === 'contagem' && conta ? html`<${Contagem} aoConcluir=${() => setAba('historico')} />` : aba === 'aprovar' && aprova ? html`<${Aprovar} />` : html`<${Historico} />`}`;
+    ${aba === 'contagem' && conta ? html`<${Contagem} inicial=${inicial} aoConcluir=${() => setAba('historico')} />` : aba === 'aprovar' && aprova ? html`<${Aprovar} />` : html`<${Historico} />`}`;
 }
 
 // v2.42 (R5): ajustes acima do limite esperando o OK do comprador. O estoque só muda depois do OK.
@@ -76,13 +77,13 @@ function DecidirAjuste({ i, aoFechar }) {
   </${Modal}>`;
 }
 
-function Contagem({ aoConcluir }) {
+function Contagem({ aoConcluir, inicial }) {
   const { dados, recarregar, api } = useApp();
   const [cats, setCats] = useState(['materia_prima']);   // vários (vazio = todas)
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useState(inicial?.busca || '');
   const [so, setSo] = useState(false);
   const [ocupado, executar] = useAcao();
-  const [loc, setLoc] = useLocalInicial('almoxarifado');
+  const [loc, setLoc] = useLocalInicial('almoxarifado', inicial?.local_id);
   // rascunho automático por local: fechar o app, trocar de tela ou de local não perde a contagem
   const recuperou = (t) => avisar(`Contagem recuperada (rascunho de ${dataHora(new Date(t))}). Continue de onde parou.`, 'aviso');
   const [cont, setCont, limparCont] = useRascunho(`inventario:${loc || ''}`, {}, { aoRecuperar: recuperou });   // produto_id -> { q, un, motivo, obs }

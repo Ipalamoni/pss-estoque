@@ -25,10 +25,10 @@ const INSTRUCAO = {
 
 export function FaixaAviso({ avisos, setor = 'masseira', podeConfirmar, aoEntendi, esperando }) {
   const { dados } = useApp();
-  // agrupa por masseira (no tablet aparecem as 4); na pesagem é um grupo só
+  // v2.45: agrupa por LINHA (a fila é da linha: as masseiras dela veem o mesmo aviso); na pesagem é um grupo só
   const grupos = new Map();
   [...avisos].sort((a, b) => a.id - b.id).forEach((a) => {
-    const k = setor === 'pesagem' ? 0 : a.maceira_id || 0;
+    const k = setor === 'pesagem' ? 0 : linhaDoAviso(dados, a) || 0;
     if (!grupos.has(k)) grupos.set(k, []);
     grupos.get(k).push(a);
   });
@@ -40,12 +40,12 @@ export function FaixaAviso({ avisos, setor = 'masseira', podeConfirmar, aoEntend
     <div class="fa-topo"><${Icone} nome="aviso" tam=${46} /><span class="fa-aviso">${urgente ? 'URGENTE' : 'AVISO'}</span></div>
     <p class="fa-sub">${setor === 'pesagem' ? 'Mudou a ordem da pesagem' : 'Mudou a ordem da produção'}</p>
     <div class="fa-grupos">${[...grupos.entries()].map(([k, l]) => {
-      // ordem ATUAL da masseira (calculada agora: o texto guardado no aviso pode ter ficado velho)
-      const fila = setor === 'pesagem' ? [] : dados.programacoes.filter((p) => p.maceira_id === k && p.data === hoje && p.situacao === 'ativa' && !p.finalizada_em)
+      // ordem ATUAL da linha (calculada agora: o texto guardado no aviso pode ter ficado velho)
+      const fila = setor === 'pesagem' ? [] : dados.programacoes.filter((p) => p.linha_id === k && p.data === hoje && p.situacao === 'ativa' && !p.finalizada_em)
         .sort((a, b) => (a.prioridade ?? 999) - (b.prioridade ?? 999) || a.id - b.id).slice(0, 6);
       const det = fila.length ? `Ordem agora: ${fila.map((p, i) => `${i + 1}º ${dados.mapa.ficha.get(p.ficha_id)?.nome || ''}`).join(' · ')}` : '';
       return html`<div class="fa-grupo" key=${k}>
-        ${setor !== 'pesagem' && html`<b class="fa-mac">${dados.mapa.maceira.get(k)?.nome || 'Produção'}</b>`}
+        ${setor !== 'pesagem' && html`<b class="fa-mac">${dados.mapa.linha?.get(k)?.nome ? `Linha ${dados.mapa.linha.get(k).nome}` : 'Produção'}</b>`}
         <ul class="fa-mudou">${l.map((a) => html`<li key=${a.id}>${a.texto}</li>`)}</ul>
         ${det && html`<p class="fa-ordem">${det}</p>`}
       </div>`;
@@ -73,6 +73,9 @@ export function useAlertaSonoro(qtdAvisos) {
     antes.current = qtdAvisos;
   }, [qtdAvisos]);
 }
+
+// v2.45: linha do aviso (avisos de antes da v2.45 tinham só a masseira)
+export const linhaDoAviso = (dados, a) => a.linha_id || dados.mapa.maceira.get(a.maceira_id)?.linhas?.[0] || null;
 
 // v2.31: só vale o aviso da produção DE HOJE (mudança no decorrer do dia). O da masseira fica GUARDADO
 // (liberado_em vazio) até a pesagem enviar a base daquela produção. Banco antigo (sem a coluna) = liberado.

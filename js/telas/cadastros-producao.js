@@ -37,7 +37,7 @@ function Maceiras({ edita }) {
         <div class="mac-cad-topo"><b>${m.nome}</b>${!m.ativa && html`<${Etiqueta} cor="cinza">inativa</${Etiqueta}>`}</div>
         <div class="mac-cad-info"><span><small>Capacidade</small>${m.capacidade_kg ? `${num(m.capacidade_kg, 0)} kg` : '–'}</span>
           <span><small>Tempo próprio</small>${m.tempo_min ? `${m.tempo_min} min` : 'o da receita'}</span></div>
-        <div class="mac-cad-linha"><small>Linhas</small>${nomes(m.linhas, dados.mapa.linha) || '–'}</div>
+        <div class="mac-cad-linha"><small>Linha</small>${nomes(m.linhas, dados.mapa.linha) || '–'}</div>
         <div class="mac-cad-linha"><small>Padeiros habituais</small>${nomes(m.operadores, dados.mapa.operador) || '–'}</div>
       </button>`)}</div>`}
     <p class="nota">Os padeiros habituais servem só de orientação: qualquer padeiro pode trabalhar em qualquer masseira.</p>
@@ -47,7 +47,7 @@ function Maceiras({ edita }) {
 function EditarMaceira({ m, aoFechar }) {
   const { dados, api, recarregar } = useApp();
   const [v, setV] = useState({ nome: m.nome || '', capacidade_kg: m.capacidade_kg != null ? String(Number(m.capacidade_kg)) : '', tempo_min: m.tempo_min ? String(m.tempo_min) : '',
-    ordem: m.ordem != null ? String(m.ordem) : '', linhas: m.linhas || [], operadores: m.operadores || [], ativa: m.ativa !== false });
+    ordem: m.ordem != null ? String(m.ordem) : '', linhas: (m.linhas || []).slice(0, 1), operadores: m.operadores || [], ativa: m.ativa !== false });
   const [ocupado, executar] = useAcao();
   async function salvar() {
     const p = { id: m.id || null, nome: v.nome, capacidade_kg: n(v.capacidade_kg), tempo_min: v.tempo_min ? Math.round(n(v.tempo_min)) : null,
@@ -62,7 +62,10 @@ function EditarMaceira({ m, aoFechar }) {
       <${Campo} rotulo="Tempo próprio (min)" ajuda="Deixe vazio para usar o tempo de cada receita."><${Numero} valor=${v.tempo_min} aoMudar=${(x) => setV({ ...v, tempo_min: x })} /></${Campo}>
       <${Campo} rotulo="Ordem na tela"><${Numero} valor=${v.ordem} aoMudar=${(x) => setV({ ...v, ordem: x })} /></${Campo}>
     </div>
-    <${Campo} rotulo="Linhas que costuma bater">${dados.linhas.length ? html`<${Chips} itens=${dados.linhas.filter((l) => l.ativo)} sel=${v.linhas} aoMudar=${(x) => setV({ ...v, linhas: x })} />` : html`<small>Cadastre as linhas na aba “Linhas”.</small>`}</${Campo}>
+    <${Campo} rotulo="Linha desta masseira" ajuda="Cada masseira atende UMA linha: as masseiras da mesma linha puxam a mesma fila.">${dados.linhas.length
+      ? html`<select class="entrada" value=${v.linhas[0] ?? ''} onChange=${(e) => setV({ ...v, linhas: e.target.value ? [Number(e.target.value)] : [] })}>
+          <option value="">Sem linha</option>${dados.linhas.filter((l) => l.ativo || v.linhas.includes(l.id)).map((l) => html`<option value=${l.id}>${l.nome}</option>`)}</select>`
+      : html`<small>Cadastre as linhas na aba “Linhas”.</small>`}</${Campo}>
     <${Campo} rotulo="Padeiros habituais (orientação)">${dados.operadores.length ? html`<${Chips} itens=${dados.operadores.filter((o) => o.ativo && (o.areas || ['masseira']).includes('masseira'))} sel=${v.operadores} aoMudar=${(x) => setV({ ...v, operadores: x })} />` : html`<small>Cadastre os padeiros na aba “Operadores”.</small>`}</${Campo}>
     <label class="check"><input type="checkbox" checked=${v.ativa} onChange=${(e) => setV({ ...v, ativa: e.target.checked })} /> Ativa</label>
   </${Modal}>`;

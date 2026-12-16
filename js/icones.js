@@ -83,6 +83,12 @@ const P = {
   historico: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
   lista: 'M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13',
   linhas: 'M3 6h18M3 12h18M3 18h18M7 4v4M15 10v4M10 16v4',
+  // v2.45 (decisão 005): paradas da masseira e aviso informativo
+  // masseira com uma rachadura (raio) no corpo + chave inglesa: parada para MANUTENÇÃO
+  'masseira-quebrada': 'M2 21h11M3.5 3h16a1 1 0 0 1 1 1v3.5H2.5V4a1 1 0 0 1 1-1zM2 14.8h11M3 14.8l1 3.8a2 2 0 0 0 1.9 1.4h4.6M9 7.5 7.5 10l2.5 1.2L8.5 14M16.2 12.8a3 3 0 0 0 3.9 3.9l-4.4 4.4a1.4 1.4 0 0 1-2-2l4.4-4.4a3 3 0 0 0 3.9-3.9l-1.8 1.8-1.8-.3-.3-1.8z',
+  // carrinho de prateleiras com rodinhas: parada por falta de CARRINHO ou FORMA
+  carrinho: 'M5 3h14v15H5zM5 8h14M5 13h14M8 18v1M16 18v1M8 21a1.5 1.5 0 1 0 0-.1M16 21a1.5 1.5 0 1 0 0-.1',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-5M12 8h.01',
 };
 
 export function Icone({ nome, tam = 20 }) {

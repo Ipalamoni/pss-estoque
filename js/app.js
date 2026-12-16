@@ -144,7 +144,8 @@ const MENU = [
 // OPERACAO: atualização leve (saldos, transferências, requisições, programação)
 // BASE: atualização completa (pedidos, recebimentos, cadastros) — só chegam aqui se a tabela estiver na
 // publicação de tempo real do Supabase; sem isso, a conferência periódica (abaixo) cobre.
-const TABELAS_OPERACAO = ['movimentos', 'estoque_local', 'transferencias', 'requisicoes', 'bateladas', 'programacoes', 'producoes', 'avisos_producao', 'correcoes_producao', 'misturas_lotes'];
+const TABELAS_OPERACAO = ['movimentos', 'estoque_local', 'transferencias', 'requisicoes', 'bateladas', 'programacoes', 'producoes', 'avisos_producao', 'correcoes_producao', 'misturas_lotes',
+  'paradas_masseira', 'masseira_emprestimos'];
 const TABELAS_BASE = ['pedidos', 'pedido_itens', 'recebimentos', 'produtos', 'fornecedores', 'fichas_tecnicas', 'ficha_itens', 'parametros',
   'perfis', 'locais', 'unidades', 'maceiras', 'operadores', 'linhas_producao'];
 const TABELAS_AO_VIVO = [...TABELAS_OPERACAO, ...TABELAS_BASE];
@@ -213,6 +214,9 @@ async function carregarDados(anterior, opcoes = {}) {
     seguro(api.listar('misturas_lotes', { em: { situacao: ['pesagem', 'agendado', 'enviado', 'devolvendo', 'divergencia'] } })),
     // v2.42 (R5): ajustes de inventário esperando o OK do comprador (sininho e aba do Inventário)
     b.compras ? seguro(api.listar('inventario_itens', { eq: { situacao: 'aguardando' } })) : vazio(),
+    // v2.45: paradas de masseira e massas de outra linha (abertas + as de ontem e hoje, para "Hoje nesta masseira")
+    ...['paradas_masseira', 'masseira_emprestimos'].map((t) => Promise.all([seguro(api.listar(t, { nulo: ['fim'] })),
+      seguro(api.listar(t, { campoData: 'inicio', desde: new Date(Date.now() - 2 * 864e5).toISOString() }))]).then((x) => unir(...x))),
   ]);
   // DESEMPENHO: a parte da operação começa junto com o resto (antes esperava tudo terminar);
   // a carga completa vai em 2 rodadas paralelas (antes eram 4 em sequência)
@@ -241,7 +245,7 @@ async function carregarDados(anterior, opcoes = {}) {
     base = { parametros, params, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, stats, unidades, locais, linhas, maceiras, operadores, celulas,
       statsEm: statsVelhas ? anterior.statsEm : Date.now(), completoEm: Date.now() };
   }
-  const [produtos, estoqueLocal, transferencias, requisicoes, programacoes, avisos, bateladasAbertas, vistos, frotaPend, lotes, ajustesAguardando] = await opP;
+  const [produtos, estoqueLocal, transferencias, requisicoes, programacoes, avisos, bateladasAbertas, vistos, frotaPend, lotes, ajustesAguardando, paradas, emprestimos] = await opP;
   const [transfItens, reqItens] = await Promise.all([
     transferencias.length ? porIds('transferencia_itens', 'transferencia_id', transferencias.map((t) => t.id), seguro) : [],
     requisicoes.length ? porIds('requisicao_itens', 'requisicao_id', requisicoes.map((t) => t.id), seguro) : [],
@@ -258,6 +262,7 @@ async function carregarDados(anterior, opcoes = {}) {
     produtos, fornecedores, fichas, fichaItens, pedidos, pedidoItens, perfis, recebimentos, programacoes, parametros, params, stats, ind,
     celulas: [...celulas].sort((a, b) => a.ordem - b.ordem || a.id - b.id), unidades, locais: [...locais].sort((a, b) => a.ordem - b.ordem || a.id - b.id), estoqueLocal, linhas, maceiras: [...maceiras].sort((a, b) => a.ordem - b.ordem || a.id - b.id), operadores,
     transferencias, transfItens, requisicoes, reqItens, lotes: lotes || [], avisos: avisos || [], bateladasAbertas: bateladasAbertas || [], vistos: vistos || [], frotaPend: frotaPend || null, ajustesAguardando: ajustesAguardando || [], historicoDesde: desde,
+    paradas: paradas || [], emprestimos: emprestimos || [],
     mapa: { produto: porId(produtos), fornecedor: porId(fornecedores), ficha: porId(fichas), perfil: porId(perfis), ind: porId(ind),
       celula: porId(celulas), local: porId(locais), unidade: porId(unidades), maceira: porId(maceiras), operador: porId(operadores), linha: porId(linhas),
       itensPedido, recPedido, saldoLocal },
