@@ -11,6 +11,9 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 17/12/2026 · v2.44.3 SEM "CONSUMO NO SETOR" NO ALMOXARIFADO/DEPÓSITO · PUBLICADA (só site)
+- A aba some para quem só trabalha em local de armazenagem; a lista de locais do consumo não tem mais Almoxarifado nem Depósito.
+
 ## ✅ 17/12/2026 · v2.44.2 REQUISIÇÕES: CARTÃO COM DESTAQUE VISUAL · PUBLICADA (só site)
 - Nome do produto em verde + código; Pedido × Enviado em quadradinhos com número grande, centralizados; cor do
   Enviado pela situação (laranja/azul/verde, sempre com texto). Aprovado pelo dono pelos prints.
@@ -306,6 +309,15 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
 - 17/12: dono testou a requisição no site (EM065, 20,450 kg: gravado certo). 1ª ALTERAÇÃO FEITA: v2.44.1, cartão
   da requisição com "Pedido / Enviado / faltam", situação e estoque de quem atende (aviso laranja se não tem).
   2ª ALTERAÇÃO FEITA: v2.44.2, destaque visual no cartão (aprovada pelos prints).
+  3ª ALTERAÇÃO FEITA: v2.44.3, sem "Consumo no setor" para almoxarifado/depósito. Mais 2 embalagens FICTÍCIAS de
+  teste no site: EM066 "Bobina teste requisição 2" (kg, 100 kg, R$ 12/kg) e EM067 "Caixa teste requisição" (un, 500 un,
+  R$ 1,50); saem na limpeza junto com a EM065.
+  ⚠ ACHADO NO TESTE (17/12): requisição nº 4 pediu 5,500 kg da EM065 e o almoxarifado ENVIOU 6.200 kg (provável
+  "6.200" digitado querendo 6,2 kg: o ponto vira milhar), com só 79,55 kg no local → Almoxarifado ficou −6.120,45 kg e
+  a requisição "atendida". Nem a tela nem o banco impedem enviar mais que o pedido nem mais que o saldo do local
+  (permitir_saldo_negativo = sim). Transferência nº 69 está "enviada": o almoxarifado cancela 2 vezes (enviada →
+  separada → cancelada) e tudo volta. Proposta de proteção enviada ao dono. Também: consumo de 20,452 kg com 20,45 no
+  PCP (PCP ficou −0,002 kg).
   A requisição de "Emb primária bisnaga" (2 un) não pode ser atendida: todas as embalagens do site estão com saldo 0.
 - MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
   (um PDF por pessoa, prints com números de onde clicar). Gerador guardado em `ferramentas/manuais/` (ver LEIA-ME):

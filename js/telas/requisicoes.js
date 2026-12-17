@@ -18,6 +18,9 @@ const kgEmGramas = (q, un) => {
   const g = Math.round(Number(q) * 1000); const kg = Math.floor(g / 1000); const resto = g % 1000;
   return resto && kg ? `${kg} kg e ${resto} g` : '';
 };
+// v2.44.3: almoxarifado e depósito só guardam (não consomem): não aparecem no Consumo no setor
+const ARMAZENAGEM = new Set(['almoxarifado', 'deposito']);
+const localDeConsumo = (papeis, l) => l.ativo && !ARMAZENAGEM.has(l.tipo) && operaLocal(papeis, l);
 const mediaBobina = (s) => (s && s.qtd2 > 0 ? s.disponivel / s.qtd2 : null);
 
 export function TelaRequisicoes() {
@@ -25,7 +28,7 @@ export function TelaRequisicoes() {
   const admin = papeis.includes('admin');
   const meus = new Set(dados.locais.filter((l) => operaLocal(papeis, l)).map((l) => l.id));
   const podePedir = pode(papeis, 'requisicao');
-  const podeConsumir = pode(papeis, 'consumo');
+  const podeConsumir = pode(papeis, 'consumo') && dados.locais.some((l) => localDeConsumo(papeis, l));
   const comItens = (r) => ({ ...r, itens: dados.reqItens.filter((i) => i.requisicao_id === r.id) });
   const atender = dados.requisicoes.filter((r) => admin || meus.has(r.origem_id)).map(comItens);
   const minhas = dados.requisicoes.filter((r) => podePedir || meus.has(r.destino_id)).map(comItens);
@@ -180,7 +183,7 @@ function Atender({ r, aoFechar }) {
 
 function Consumo() {
   const { dados, papeis, api, recarregar } = useApp();
-  const locais = dados.locais.filter((l) => l.ativo && operaLocal(papeis, l));
+  const locais = dados.locais.filter((l) => localDeConsumo(papeis, l));
   const pcp = localTipo(dados, 'pcp');
   const [loc, setLoc] = useState(locais.find((l) => l.id === pcp?.id)?.id || locais[0]?.id || null);
   const [vals, setVals] = useState({});
@@ -194,7 +197,7 @@ function Consumo() {
     if (!itens.length) return avisar('Informe quanto foi consumido.', 'erro');
     if (await executar(() => api.rpc('registrar_consumo', { p: { local_id: loc, itens, observacao: obs || null } }), 'Consumo baixado.')) { setVals({}); setObs(''); await recarregar(true); }
   }
-  if (!locais.length) return html`<${Vazio} texto="Você não opera nenhum local." />`;
+  if (!locais.length) return html`<${Vazio} texto="Você não trabalha em nenhum local de consumo." />`;
   return html`<div class="cartao-bloco">
     <div class="filtros"><span>Local:</span><select class="entrada" value=${loc} onChange=${(e) => { setLoc(Number(e.target.value)); setVals({}); }}>${locais.map((l) => html`<option value=${l.id}>${nomeLocal(dados, l.id)}</option>`)}</select></div>
     ${!prods.length ? html`<${Vazio} texto="Nada para consumir neste local. O material chega por requisição/transferência." />`

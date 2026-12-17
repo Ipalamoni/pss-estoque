@@ -7,6 +7,12 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · v2.44.3 (só app) · PUBLICADA · Requisições: sem "Consumo no setor" em local de armazenagem
+- Pedido do dono: Almoxarifado e Depósito só GUARDAM, não consomem. A aba "Consumo no setor" some para quem só
+  trabalha nesses locais (almoxarifado e assistente) e a lista de locais do consumo não mostra mais Almoxarifado nem
+  Depósito. PCP e demais setores continuam iguais. Testado no modo demonstração (almoxarifado, assistente, PCP).
+- Criadas no site mais 2 embalagens FICTÍCIAS para o teste: EM066 (kg, 100 kg) e EM067 (un, 500 un), no Almoxarifado.
+
 ## 17/12/2026 · v2.44.2 (só app) · PUBLICADA · Requisições: cartão com destaque visual
 - Proposta pedida pelo dono (prints aprovados em 2 rodadas). Cada produto numa caixinha própria; **nome em verde**
   (cor da marca) com o código ao lado; **Pedido** e **Enviado** em dois quadradinhos com número grande, CENTRALIZADOS;
