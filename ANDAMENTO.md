@@ -11,6 +11,10 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 17/12/2026 · v2.44.5 CONFIRMAR ENVIO ACIMA DO ESTOQUE/PEDIDO · PUBLICADA (só site)
+- Decisão do dono: não trava; pede "É isso mesmo? Você contou certo?" e o negativo se acerta no inventário. Campo mostra
+  como o número foi entendido ("6 kg e 200 g" × "6.200 kg").
+
 ## ✅ 17/12/2026 · v2.44.4 + BANCO v2.44 · REQUISIÇÃO: SÓ QUEM PEDIU CANCELA · APLICADO E PUBLICADO
 - Achado do dono no teste: o almoxarifado (e qualquer pessoa do PCP) conseguia cancelar a requisição de outra pessoa.
   Agora só QUEM PEDIU (ou o administrador) cancela, e nunca com separação/envio em andamento; o almoxarifado só

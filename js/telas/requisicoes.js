@@ -163,6 +163,20 @@ function Atender({ r, aoFechar }) {
     if (!itens.length) return avisar('Marque pelo menos um item e informe a quantidade separada.', 'erro');
     const falta = itens.find((it) => { const p = dados.mapa.produto.get(it.produto_id); return p.unidade2 && it.qtd2 == null; });
     if (falta) return avisar(`Informe quantas ${dados.mapa.produto.get(falta.produto_id).unidade2}s de ${dados.mapa.produto.get(falta.produto_id).descricao} foram separadas.`, 'erro');
+    // v2.44.5 (pedido do dono): mais do que tem no estoque ou mais do que foi pedido NÃO trava, mas pede confirmação
+    // (pode ser erro de digitação ou de inventário; se ficar negativo, o acerto é por inventário)
+    const origem = nomeLocal(dados, r.origem_id);
+    const conferir = itens.flatMap((it) => {
+      const p = dados.mapa.produto.get(it.produto_id); const un = p.unidade_estoque; const ri = r.itens.find((x) => x.id === it.requisicao_item_id);
+      const tem = saldoLocal(dados, it.produto_id, r.origem_id).disponivel; const faltaPedir = Math.max(0, Number(ri.quantidade) - Number(ri.atendido));
+      const out = [];
+      if (it.quantidade > tem + 0.0001) out.push(html`<li><b>${p.descricao}</b>: vai enviar <b>${qtdReq(it.quantidade, un)}</b> e o ${origem} tem <b>${qtdReq(tem, un)}</b> no sistema.</li>`);
+      if (it.quantidade > faltaPedir + 0.0001) out.push(html`<li><b>${p.descricao}</b>: foi pedido <b>${qtdReq(faltaPedir, un)}</b> e vai enviar <b>${qtdReq(it.quantidade, un)}</b>.</li>`);
+      return out;
+    });
+    if (conferir.length && !(await confirmar({ titulo: 'Confira antes de enviar', ok: 'Sim, contei certo', cancelar: 'Voltar e corrigir',
+      mensagem: html`<p>Você está enviando mais do que tem no estoque ou mais do que foi pedido:</p><ul class="lista-conferir">${conferir}</ul>
+        <p><b>É isso mesmo? Você contou certo?</b></p><p class="nota">Se o estoque ficar negativo, o acerto é feito depois pelo inventário.</p>` }))) return;
     if (await executar(() => api.rpc('criar_transferencia', { p: { origem_id: r.origem_id, destino_id: r.destino_id, requisicao_id: r.id, itens, enviar, observacao: obs || r.observacao || null } }),
       enviar ? 'Separado e enviado. O PCP precisa receber.' : 'Separado. Envie quando sair.')) { await recarregar(true); aoFechar(); }
   }
@@ -176,7 +190,8 @@ function Atender({ r, aoFechar }) {
           <b>${p?.descricao}</b><span class="conf-info">pediu ${qu(i.quantidade, p?.unidade_estoque)}${i.qtd2 ? ` (${num(i.qtd2, 0)} ${p?.unidade2})` : ''} · já foi ${qu(i.atendido, p?.unidade_estoque)} · falta ${qu(falta, p?.unidade_estoque)}</span></label>
         ${v.marcado && html`<div class="conf-entrada"><span>Separado</span><${Numero} valor=${v.q} aoMudar=${(x) => mudar(i.id, { q: x })} /><span>${p?.unidade_estoque}</span>
           ${p?.unidade2 && html`<${Numero} valor=${v.q2} aoMudar=${(x) => mudar(i.id, { q2: x })} placeholder="qtd" /><span>${p.unidade2}s</span>`}</div>
-          <small class=${s.disponivel < (n(v.q) || 0) ? 'texto-vermelho' : 'texto-cinza'}>Aqui tem ${qu(s.disponivel, p?.unidade_estoque)}${p?.unidade2 && s.qtd2 ? ` em ${num(s.qtd2, 0)} ${p.unidade2}s${m ? ` (média ${num(m, 2)} ${p.unidade_estoque} cada)` : ''}` : ''}</small>`}
+          ${n(v.q) > 0 && html`<small class="conf-entendido">Vai enviar: <b>${qtdReq(n(v.q), p?.unidade_estoque)}</b>${kgEmGramas(n(v.q), p?.unidade_estoque) ? ` (${kgEmGramas(n(v.q), p?.unidade_estoque)})` : ''}${n(v.q) > falta + 0.0001 ? ' · mais do que foi pedido' : ''}</small>`}
+          <small class=${s.disponivel < (n(v.q) || 0) ? 'texto-vermelho' : 'texto-cinza'}>${s.disponivel < (n(v.q) || 0) ? html`<${Icone} nome="aviso" tam=${13} /> ` : ''}Aqui tem ${qu(s.disponivel, p?.unidade_estoque)}${p?.unidade2 && s.qtd2 ? ` em ${num(s.qtd2, 0)} ${p.unidade2}s${m ? ` (média ${num(m, 2)} ${p.unidade_estoque} cada)` : ''}` : ''}</small>`}
       </div>`; })}</div>
     <label class="check destaque"><input type="checkbox" checked=${enviar} onChange=${(e) => setEnviar(e.target.checked)} /> Já sair agora (separar e enviar juntos)</label>
     <${Campo} rotulo="Observação"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>

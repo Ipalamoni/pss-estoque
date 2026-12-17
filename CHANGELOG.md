@@ -7,6 +7,15 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · v2.44.5 (só app) · PUBLICADA · Requisições: confirmar quando enviar mais do que tem ou do que foi pedido
+- Decisão do dono: enviar MAIS DO QUE TEM no estoque (ou mais do que foi pedido) NÃO trava (pode ser problema de
+  inventário), mas pede confirmação: "Confira antes de enviar · É isso mesmo? Você contou certo?", com a lista do que
+  passou e "Se o estoque ficar negativo, o acerto é feito depois pelo inventário" (botões "Voltar e corrigir" /
+  "Sim, contei certo").
+- Embaixo do campo "Separado", como o sistema entendeu o número: "Vai enviar: 6,200 kg (6 kg e 200 g)" ou
+  "6.200,000 kg · mais do que foi pedido" (o ponto separa milhar: evita o erro do teste, 6.200 kg num pedido de 5,5 kg).
+- Testado no modo demonstração (claro 1280 e escuro 390: aviso aparece; "Voltar" não grava; "Sim" grava).
+
 ## 17/12/2026 · v2.44.4 (app) + banco v2.44 · Requisições: só quem pediu cancela
 - Pedido do dono depois do teste: o almoxarifado conseguia cancelar a requisição do PCP. Agora o botão "Cancelar" /
   "Encerrar o que falta" só aparece para QUEM FEZ a requisição (e para o administrador), e some enquanto houver

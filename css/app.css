@@ -2313,3 +2313,5 @@ html[data-tema="escuro"] .abas-muitas.tem-mais::after { background: linear-gradi
 .req-estoque b { color: var(--texto); }
 .req-situ.verde { color: var(--verde); font-weight: 600; } .req-situ.azul { color: var(--azul); font-weight: 600; }
 .req-estoque.laranja { color: var(--laranja); font-weight: 600; }
+.conf-entendido { display: block; color: var(--texto); }
+.lista-conferir { margin: 6px 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
