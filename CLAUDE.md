@@ -98,6 +98,8 @@ ajuste das farinhas de 30/11), com os mesmos saldos, para ele simular do zero.
 - O ponto de partida e a lista de usuários protegidos ficam SÓ no banco (schema `demo_base`, fora da API do site;
   `demo_base.info` › `usuarios_protegidos`). Nunca nomes nem ids no repositório. Cadastros, usuários, padeiros, pedidos
   de compra, frota, ERP e auditoria nunca são tocados.
+- EMBALAGENS (categoria embalagem) NUNCA são tocadas pela limpeza desde 17/12/2026 (banco v2.47): são as 69 reais
+  da planilha do dono; nem saldos, nem lançamentos, nem transferências/requisições/recebimentos que as movimentaram.
 - USUÁRIO PROTEGIDO: o comprador que está fazendo cadastros reais (o dono disse quem). Se a trava parar, mostrar ao
   dono o que é dele e perguntar antes de qualquer coisa.
 FIM DOS TESTES (quando o dono pedir): apagar TUDO que foi teste, MENOS o que foi feito pelo usuário protegido. Fazer

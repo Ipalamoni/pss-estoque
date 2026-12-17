@@ -34,6 +34,14 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   atende ou desfaz a própria separação/envio (Transferências; depois de recebida, nada muda). Tela + banco.
 - Banco v2.44 aplicado em produção (conferência 4 × OK; ataque de teste como almoxarifado: recusado).
 
+## ✅ 17/12/2026 · BACKUP COMPLETO v2.44.7 (`backup_artas_v2.44.7_2026-12-17.zip`, 9.2M; código `05f0e04`)
+- Feito ANTES da limpeza e do banco v2.47 (banco de produção em 2.46.0; 177 produtos, 313 lançamentos).
+  SHA-256 1b7b5fa913231af691b565be8b5a8578962de9664797eb467f1edd413e39dcee.
+- Varredura desde `07cdc5a`: v2.44.5 a v2.44.7 (telas), banco v2.44 e v2.46 (entraram no banco completo), ferramenta
+  de vídeos (`ferramentas/videos/`); nada novo fora do repositório.
+- Testes: arquivos 183/183 idênticos; RESTAURAÇÃO OK (55/55; segurança igual: 164 funções, 50 tabelas, 81 gatilhos);
+  RECONSTRUÇÃO OK.
+
 ## ✅ 17/12/2026 · BACKUP COMPLETO v2.44.4 entregue (`backup_artas_v2.44.4_2026-12-17.zip`, 9.2M; código `07cdc5a`)
 - Feito ANTES do banco v2.44 (banco de produção em 2.43.0). SHA-256 762d255c3b013f476d953efe0cb8cb6f162e4f9aa7dce5f1e43bab00e4d2de9a.
 - Varredura desde `6aded9e`: v2.44.0 a v2.44.4 (só telas), ferramenta dos manuais (`ferramentas/manuais/`), produtos
@@ -311,46 +319,24 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   formulário seguro do chat fechou sozinho de novo; funcionou pelo "Adicionar segredo" do ambiente.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
-🔜 LIMPEZA DOS TESTES + EMBALAGENS REAIS (pedido do dono em 16-17/12/2026; respostas 1-9 "OK em tudo"):
-- Apagar o operacional dos testes; MATÉRIA-PRIMA (e escritório/limpeza/outros) volta à carga inicial (zerar_demonstracao,
-  versão da `main`/v2.44, sem as tabelas da v2.45). NÃO tocar: o que o usuário protegido (comprador) fez, usuários,
-  padeiros, masseiras, linhas, fichas, fornecedores, frota, auditoria.
-- EMBALAGENS: apagar as fictícias (as que tiverem vínculo protegido: desativar) e carregar as 69 REAIS da planilha do dono
-  (Estoque_Emb_16_12_2026.xlsx, fica só com o dono/rascunho; não vai ao repositório). Regras combinadas: "EP " na frente
-  dos 55 itens com nome de produto acabado (não nos 14 que já dizem Caixa/Embalagem/Forma: códigos 29, 40, 86, 90 a
-  98, 104 e 105 da planilha); corrigir SÓ estes erros de digitação: BISNAGUNHA/BISNAGULHA→Bisnaguinha,
-  SCHIMTD/SHIMIDT→Schmidt, TRASPARENTE/TRASPARETE/TRANSPARENT→Transparente, "UM" (C/ 8 UM, 12 UM, 14 UM)→UN, CRAFT BUM→Craft
-  Bun, FORNOLHA→Fornoya, PANEONE→Panetone, FORMAR→Forma, "TRAD P SS"→Trad PSS (o resto do nome fica igual à planilha);
-  quantidades: tirar "KG", vírgula decimal; colunas Situação e Qtd. mínima a comprar não entram; código da planilha
-  fica no "Código no ERP" se for do ERP (confirmar), o sistema dá o EMxxx; marcas com 1ª maiúscula (Prado, Gold Boys, Delamare, Chechel, Zelena, Schmidt, Guarany, Fornoya,
-  Craft Bun, Suave Sabor, Amarelinha); bobina em kg (sem contar bobinas), resto em un; local Almoxarifado; baixa SÓ por
-  requisição; fornecedor e preço em branco; mínimo da planilha como ponto de partida.
-- Banco (pequena atualização, testar no demo): sigla "EP" maiúscula em nome_padrao + marcas novas; produto SEM CUSTO
-  (R$ 0) pega o preço da 1ª compra como custo (não fazer média com zero); parâmetro usar_minimo = calculado (vale para
-  todos: informado até 30 dias de histórico, depois o calculado). Opcional: 1ª compra recebida preenche o fornecedor
-  principal vazio.
-- Tirar as embalagens de dentro das fichas técnicas (embalagem agora sai por requisição).
-- Próximas limpezas de teste NÃO mexem mais nas embalagens (viraram dado real): ajustar zerar_demonstracao.
-- 17/12: token novo do Supabase funcionando ("claude-artas-4", 7 dias). Criada no site, a pedido do dono, a embalagem
-  FICTÍCIA EM065 "Bobina teste requisição" (kg, baixa por requisição, 100 kg no Almoxarifado, custo R$ 10/kg,
-  entrada manual) para o teste da requisição: é DADO DE TESTE, sai na limpeza.
-- ANTES: dono testa o fluxo da requisição no sistema (manuais em PDF entregues em 17/12: PCP, almoxarifado, comprador)
-  e dá o OK; token novo do Supabase (o atual venceu); backup completo; conferência mostrada ao dono.
-- 17/12: dono testou a requisição no site (EM065, 20,450 kg: gravado certo). 1ª ALTERAÇÃO FEITA: v2.44.1, cartão
-  da requisição com "Pedido / Enviado / faltam", situação e estoque de quem atende (aviso laranja se não tem).
-  2ª ALTERAÇÃO FEITA: v2.44.2, destaque visual no cartão (aprovada pelos prints).
-  3ª ALTERAÇÃO FEITA: v2.44.3, sem "Consumo no setor" para almoxarifado/depósito. Mais 2 embalagens FICTÍCIAS de
-  teste no site: EM066 "Bobina teste requisição 2" (kg, 100 kg, R$ 12/kg) e EM067 "Caixa teste requisição" (un, 500 un,
-  R$ 1,50); saem na limpeza junto com a EM065.
-  ⚠ ACHADO NO TESTE (17/12): requisição nº 4 pediu 5,500 kg da EM065 e o almoxarifado ENVIOU 6.200 kg (provável
-  "6.200" digitado querendo 6,2 kg: o ponto vira milhar), com só 79,55 kg no local → Almoxarifado ficou −6.120,45 kg e
-  a requisição "atendida". Nem a tela nem o banco impedem enviar mais que o pedido nem mais que o saldo do local
-  (permitir_saldo_negativo = sim). Transferência nº 69 está "enviada": o almoxarifado cancela 2 vezes (enviada →
-  separada → cancelada) e tudo volta. Proposta de proteção enviada ao dono. Também: consumo de 20,452 kg com 20,45 no
-  PCP (PCP ficou −0,002 kg).
-  Depois o dono desfez o envio de 6.200 kg (EM065 voltou a 79,55 kg no Almoxarifado). Mas a EM015 "Emb primária
-  bisnaga" foi enviada SEM estoque: Almoxarifado −2 un, PCP −1 un (dado de teste; sai na limpeza).
-  A requisição de "Emb primária bisnaga" (2 un) não pode ser atendida: todas as embalagens do site estão com saldo 0.
+✅ LIMPEZA DOS TESTES + EMBALAGENS REAIS · FEITA EM 17/12/2026 (OK do dono) · banco v2.47
+- Antes: backup completo v2.44.7 (abaixo). Conferência e ensaio em produção (transação desfeita) antes de aplicar.
+- SAÍRAM (dados de teste): 263 lançamentos fora da carga, 25 programações, 18 pesagens, 6 bateladas, 22 bases,
+  25 transferências, 5 requisições, 52 avisos da produção, 39 linhas do diário, as embalagens fictícias (EM001-EM064
+  antigas com saldo zero e as de teste EM065-EM067; a EM015 estava com −3). Nada do usuário protegido, nenhuma em
+  ficha ou pedido. Cópias para desfazer: `backup_demo_20261217_0153` e `backup_embalagens_20261217_0153`.
+- MATÉRIA-PRIMA, escritório, limpeza e outros: de volta ao ponto de partida (0 diferenças; saldo = soma dos locais).
+- EMBALAGENS REAIS: 69 da planilha do dono (16/12), códigos EM001-EM069 na ordem da planilha, grupos Bobina/Caixa/
+  Forma/Embalagem; 24.862,5 kg (bobinas) + 2.188.811 un; tudo no Almoxarifado; baixa só por requisição; custo 0
+  (pega o preço da 1ª compra); fornecedor em branco; mínimo da planilha. 69 de 69 conferem (planilha de conferência
+  entregue ao dono; fica fora do repositório). Nenhuma embalagem dentro de ficha técnica.
+- Ficaram intactos: usuários (11), fichas (54) e itens (433), masseiras (6), operadores (8), fornecedores (46), frota.
+- Banco v2.47 (aplicado; conferência 6 × OK no demo e em produção): sigla "EP" (e "EP " + letra maiúscula) e marcas
+  novas no nome_padrao; produto com custo 0 pega o custo da 1ª entrada com preço (sem média com zero);
+  usar_minimo = calculado.
+- `zerar_demonstracao.sql` NÃO mexe mais nas embalagens (viraram dado real): nem saldos, nem lançamentos, nem as
+  transferências/requisições/recebimentos que movimentaram embalagem. Ensaio em produção OK.
+- PENDENTE DO DONO: confirmar se o código da planilha (2, 3, 4...) é o código do ERP (para preencher "Código no ERP").
 - ✅ VÍDEO DE TREINAMENTO + MANUAIS DA REQUISIÇÃO (17/12/2026, entregues ao dono): 4 vídeos MP4 com legenda + voz
   sintética (completo 5,6 min; PCP/Juliano 2,5; Almoxarifado/Carlos 2,2; Comprador/Ivan 1,3) + legenda .srt + 3 manuais
   PDF (Juliano, Carlos, Ivan) com as telas novas. Roteiro: bobina 20 kg → 20; bobina 20 kg → bobina inteira de 21 kg

@@ -7,6 +7,13 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · Banco v2.47 · APLICADO · Limpeza dos testes + 69 embalagens reais
+- Dados de teste apagados; matéria-prima de volta ao ponto de partida; 69 embalagens reais da planilha do dono
+  (EM001-EM069, Almoxarifado, baixa por requisição). Backup completo v2.44.7 feito antes.
+- Banco: "EP" e marcas novas na padronização de nomes; produto sem custo pega o preço da 1ª compra (sem média com
+  zero); mínimo calculado pelo consumo (`usar_minimo = calculado`).
+- `zerar_demonstracao.sql`: as próximas limpezas não mexem mais nas embalagens.
+
 ## 17/12/2026 · Ferramenta (sem mudança no site) · Vídeos de treinamento + manuais da requisição atualizados
 - Roteiro ÚNICO `ferramentas/manuais/requisicao-roteiro.cjs`: o mesmo passo a passo gera os prints dos 3 manuais
   (modo manual) e grava o vídeo (modo video: legenda, cursor, voz sintética em cada passo). Casos: 20 kg → 20 kg;
