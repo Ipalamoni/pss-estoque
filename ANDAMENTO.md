@@ -11,6 +11,15 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 17/12/2026 · v2.48.0 + BANCO v2.48 · RECEBER MERCADORIA: "INFORMAR COMPRAS" E "AVISEI O COMPRADOR" · APLICADO E PUBLICADO
+- Pedido do dono (print da tela "Recebimento sem pedido"): botão "Informar compras" no lugar da caixinha de sem nota;
+  aviso ao comprador "O almoxarifado não soube informar o número da nota. Cheque com o fornecedor." (também com pedido
+  certinho); "Avisei o comprador" desmarcado e cobrado com pergunta; "+ Pré-cadastro" verde-claro com o nome escrito.
+- Correção achada no caminho: sem pedido + sem nota era recusado pelo banco (regra da v2.11); agora entra com o motivo.
+- Testes: banco de demonstração (7 casos, inclusive sem login e papel sem acesso); tela no modo demonstração
+  (almoxarifado recebe sem pedido e sem nota → pergunta do aviso → entra → comprador vê o aviso compacto e o sininho);
+  390/800/1280 px, claro e escuro, sem rolagem lateral; produção: CONFERÊNCIA 6 × OK.
+
 ## ✅ 17/12/2026 · v2.44.7 + BANCO v2.46 · DIFERENÇA NÃO RECEBIDA VOLTA PARA "A RECEBER" DA ORIGEM · APLICADO E PUBLICADO
 - Diferença no recebimento (só material de estoque) vai para "A receber" de quem enviou ("Diferença não recebida" +
   motivo); "Receber" = ciência e volta ao estoque; requisição continua atendida (histórico: pedido · enviado · recebido).

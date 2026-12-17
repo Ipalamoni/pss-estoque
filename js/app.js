@@ -313,8 +313,11 @@ export function pendencias(dados, papeis, eu, agora = Date.now()) {
     dados.recebimentos.filter((x) => !x.ciente_por && (x.divergencia || !x.pedido_id)).forEach((x) => {
       const ped = x.pedido_id ? pedidoDe.get(x.pedido_id) : null;
       if (ped && ped.comprador_id !== eu && compradorAtivo(ped.comprador_id)) return;
-      add({ tipo: 'rec', icone: 'aviso', id: x.id, rota: 'pedidos', texto: x.pedido_id ? `Dar ciência: ${numeroPedido(x.pedido_id)} chegou diferente` : 'Dar ciência: recebido sem pedido',
-        sub: `${forn(x.fornecedor_id)}${x.nota_fiscal ? ` · NF ${x.nota_fiscal}` : ''}`, quando: x.data_hora });
+      // v2.48: veio sem nota fiscal ("Informar compras") = aviso próprio para o comprador
+      const soSemNota = !x.nota_fiscal && x.pedido_id && !String(x.divergencia_detalhe || '').split('\n').some((l) => l && !l.startsWith('SEM NOTA FISCAL'));
+      add({ tipo: 'rec', icone: 'aviso', id: x.id, rota: 'pedidos', texto: soSemNota ? `Dar ciência: ${numeroPedido(x.pedido_id)} chegou sem nota fiscal`
+        : x.pedido_id ? `Dar ciência: ${numeroPedido(x.pedido_id)} chegou diferente${x.nota_fiscal ? '' : ' e sem nota'}` : `Dar ciência: recebido sem pedido${x.nota_fiscal ? '' : ' e sem nota'}`,
+        sub: `${forn(x.fornecedor_id)}${x.nota_fiscal ? ` · NF ${x.nota_fiscal}` : ' · O almoxarifado não soube informar o número da nota. Cheque com o fornecedor.'}`, quando: x.data_hora });
     });
     // v2.42 (R5): ajuste de inventário acima do limite esperando o OK do comprador
     const ajustes = dados.ajustesAguardando || [];

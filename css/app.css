@@ -2320,3 +2320,31 @@ html[data-tema="escuro"] .abas-muitas.tem-mais::after { background: linear-gradi
 .dif-texto { margin: 0; font-size: .95rem; cursor: pointer; }
 .dif-motivo { margin: 0; background: var(--laranja-f); color: var(--texto); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .dif-motivo small { color: var(--laranja); font-weight: 700; }
+
+/* =====================================================================================================
+   VERSÃO 2.48 — RECEBER MERCADORIA: "Informar compras" (sem nota) e botões "+ Pré-cadastro" (dono, 17/12/2026)
+   ===================================================================================================== */
+.nf-sem { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.nf-sem .nota { margin: 0; }
+.nf-sem .btn-peq { min-height: 44px; }
+.nf-sem .nf-ativo { background: var(--laranja-f); border-color: var(--laranja); color: var(--texto); font-weight: 700; }
+.nf-sem-aviso { flex: 1 1 260px; color: var(--texto); line-height: 1.35; }
+/* pré-cadastro: botão discreto, verde-claro da paleta, com o nome escrito ao lado do + */
+.btn-pre { flex: 0 0 auto; min-height: 44px; padding: 0 12px; white-space: nowrap; font-weight: 700; font-size: .92rem;
+  background: var(--cor-clara); color: var(--cor-escura); border: 1px solid var(--borda); border-radius: 10px; }
+.btn-pre:hover:not(:disabled) { border-color: var(--cor); }
+html[data-tema="escuro"] .btn-pre { color: var(--cor); }
+/* item do recebimento sem pedido: o produto ganha mais espaço; quantidade, preço e total vão um pouco para o lado */
+.rsp-item { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .7fr); }
+@media (max-width: 1100px) {
+  .rsp-item { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .8fr); }
+  .rsp-item .rsp-prod { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .rsp-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rsp-item > .rsp-campo:first-of-type { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .escolher-mais .btn-pre { padding: 0 9px; font-size: .85rem; }
+}
+.rsp-forn { max-width: 620px; }

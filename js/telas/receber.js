@@ -55,16 +55,32 @@ export function TelaReceber() {
 }
 
 // v2.42 (R10): nota fiscal obrigatória; "Veio sem nota" só com o motivo (o banco também exige)
+// v2.48 (dono, 17/12): no lugar da caixinha, o botão pequeno "Informar compras" (mesma função: libera deixar a nota em
+// branco, com o motivo). O comprador recebe o aviso "O almoxarifado não soube informar o número da nota. Cheque com o
+// fornecedor." (o banco marca o recebimento para ele dar ciência, mesmo com pedido e cadastros certos).
+export const AVISO_SEM_NOTA = 'O almoxarifado não soube informar o número da nota. Cheque com o fornecedor.';
 function CampoNota({ nf, setNf, semNota, setSemNota, motivo, setMotivo }) {
   return html`<div class="nota-fiscal">
     ${!semNota ? html`<${Campo} rotulo="Nº da nota fiscal" obrigatorio><input class="entrada" inputmode="numeric" maxlength="60" value=${nf} onInput=${(e) => setNf(e.target.value)} /></${Campo}>`
       : html`<${Campo} rotulo="Por que veio sem nota?" obrigatorio><input class="entrada" maxlength="500" value=${motivo} onInput=${(e) => setMotivo(e.target.value)}
       placeholder="ex.: fornecedor manda a nota por e-mail amanhã; amostra grátis" /></${Campo}>`}
-    <label class="check"><input type="checkbox" checked=${semNota} onChange=${(e) => setSemNota(e.target.checked)} /><span>A mercadoria veio <b>sem nota fiscal</b></span></label>
+    <div class="nf-sem">
+      ${!semNota && html`<span class="nota">Veio sem nota?</span>`}
+      <button type="button" class=${'btn btn-sec btn-peq' + (semNota ? ' nf-ativo' : '')} aria-pressed=${semNota} onClick=${() => setSemNota(!semNota)}>
+        ${semNota ? '✓ ' : ''}Informar compras</button>
+      ${semNota && html`<small class="nf-sem-aviso">O comprador vai receber: <b>${AVISO_SEM_NOTA}</b> Achou a nota? Toque de novo no botão.</small>`}
+    </div>
   </div>`;
 }
 const notaOk = (nf, semNota, motivo) => (semNota ? motivo.trim().length >= 5 : !!nf.trim());
-const NOTA_ERRO = 'Informe o número da nota fiscal ou marque "veio sem nota fiscal" e escreva o motivo.';
+const NOTA_ERRO = 'Informe o número da nota fiscal. Se veio sem nota, toque em "Informar compras" e escreva o motivo.';
+// v2.48 (dono, 17/12): "Avisei o comprador" começa desmarcado; sem marcar, o sistema pergunta (nada automático; o banco também exige)
+const AVISO_COMPRADOR = 'Você avisou o comprador? Se sim, clique na opção "Avisei o comprador e ele autorizou receber".';
+function pedirAvisoComprador() {
+  avisar(AVISO_COMPRADOR, 'erro');
+  const el = document.getElementById('avisei-comprador');
+  if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); }
+}
 
 function ConferirPedido({ pedido, aoVoltar }) {
   const { dados, recarregar, api } = useApp();
@@ -106,10 +122,12 @@ function ConferirPedido({ pedido, aoVoltar }) {
   async function registrar() {
     if (!notaOk(nf, semNota, motivoNota)) return avisar(NOTA_ERRO, 'erro');
     if (temDiv && !obs.trim()) return avisar('Recebimento com divergência: escreva a ressalva antes de confirmar.', 'erro');
+    if (temDiv && !avisado) return pedirAvisoComprador();
     const its = [...linhas, ...extras.filter((e) => e.produto_id)];
     const ok = await confirmar({ titulo: temDiv ? 'Confirmar recebimento COM DIVERGÊNCIA' : 'Confirmar recebimento', ok: 'Dar entrada no estoque', mensagem: html`
       <p>Pedido <b>${numeroPedido(pedido.id)}</b> · ${r.fornecedor?.nome} · ${semNota ? 'SEM NOTA FISCAL' : `NF ${nf}`}</p>
       <ul class="lista-simples">${its.filter((l) => n(l.quantidade) > 0).map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${dados.mapa.produto.get(l.produto_id)?.descricao}</li>`)}</ul>
+      ${semNota && html`<div class="alerta">Sem nota fiscal: o comprador vai receber o aviso <b>${AVISO_SEM_NOTA}</b></div>`}
       ${analise.falta && html`<p class="nota">O que faltou: <b>${restante === 'encerrar' ? 'não vem mais, o pedido será encerrado' : 'ainda vai chegar (entrega parcial)'}</b>.</p>`}
       ${temDiv && html`<div class="alerta"><b>Divergências:</b><ul class="lista-simples">${analise.div.map((d) => html`<li>${d}</li>`)}</ul>
         O pedido ficará marcado como <b>recebido com divergência</b> até o comprador dar ciência no sistema.</div>`}` });
@@ -121,7 +139,7 @@ function ConferirPedido({ pedido, aoVoltar }) {
         // preço da nota é digitado por unidade do pedido; envia na unidade da quantidade
         const precoNota = it && l.mudarPreco ? (n(l.preco) || 0) * fator(p, l.unidade) / fator(p, it.unidade) : null;
         return { produto_id: l.produto_id, pedido_item_id: l.pedido_item_id || null, quantidade: n(l.quantidade) || 0, unidade: l.unidade, preco_nota: precoNota, ...extraDestino(dados, l, p) };
-      }) } }), temDiv ? 'Recebido com divergência. O comprador vai ver o aviso no sistema.' : 'Recebimento registrado. Estoque atualizado!');
+      }) } }), temDiv ? 'Recebido com divergência. O comprador vai ver o aviso no sistema.' : semNota ? 'Recebimento registrado sem nota. O comprador vai ver o aviso no sistema.' : 'Recebimento registrado. Estoque atualizado!');
     if (res) { await recarregar(); aoVoltar(); }
   }
 
@@ -169,7 +187,7 @@ function ConferirPedido({ pedido, aoVoltar }) {
       <h3>⚠ Recebimento com divergência</h3>
       <ul class="lista-simples">${analise.div.map((d) => html`<li>${d}</li>`)}</ul>
       <p class="nota">Você pode receber normalmente. O pedido fica marcado como <b>recebido com divergência</b> e o comprador precisa dar ciência no sistema.</p>
-      <label class="check destaque"><input type="checkbox" checked=${avisado} onChange=${(e) => setAvisado(e.target.checked)} /> Avisei o comprador e ele autorizou receber</label>
+      <label class="check destaque"><input type="checkbox" id="avisei-comprador" checked=${avisado} onChange=${(e) => setAvisado(e.target.checked)} /> Avisei o comprador e ele autorizou receber</label>
     </div>`}
     <${Campo} rotulo=${temDiv ? 'Ressalva (obrigatória)' : 'Observação'} obrigatorio=${temDiv}
       ajuda="Ex.: veio 510 sacos, comprador autorizou por WhatsApp; 2 sacos rasgados; motorista volta amanhã…">
@@ -201,16 +219,18 @@ function ReceberSemPedido({ aoVoltar }) {
 
   async function registrar() {
     const its = linhas.filter((l) => l.produto_id && n(l.quantidade) > 0);
-    if (!forn) return avisar('Escolha o fornecedor. Se ele não estiver na lista, toque no + para o pré-cadastro.', 'erro');
+    if (!forn) return avisar('Escolha o fornecedor. Se ele não estiver na lista, toque em "+ Pré-cadastro".', 'erro');
     if (!notaOk(nf, semNota, motivoNota)) return avisar(NOTA_ERRO, 'erro');
     if (!its.length) return avisar('Informe pelo menos 1 item e a quantidade.', 'erro');
     const semPreco = its.find((l) => prod(l.produto_id)?.pre_cadastro && !(n(l.custo) > 0));
     if (semPreco) return avisar(`Informe o preço de ${prod(semPreco.produto_id)?.descricao} (produto novo, ainda sem custo).`, 'erro');
     if (!obs.trim()) return avisar('Escreva a ressalva: por que chegou sem pedido e com quem foi combinado.', 'erro');
+    if (!avisado) return pedirAvisoComprador();
     const ok = await confirmar({ titulo: 'Confirmar recebimento SEM PEDIDO', ok: 'Dar entrada no estoque', mensagem: html`
       <p>${dados.mapa.fornecedor.get(forn)?.nome} · ${semNota ? 'SEM NOTA FISCAL' : `NF ${nf}`}</p>
       <ul class="lista-simples">${its.map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${prod(l.produto_id)?.descricao}${n(l.custo) > 0 ? ` · ${moeda(totalLinha(l))}` : ''}</li>`)}</ul>
       ${totalNota > 0 && html`<p>Total da nota: <b>${moeda(totalNota)}</b></p>`}
+      ${semNota && html`<div class="alerta">Sem nota fiscal: o comprador vai receber o aviso <b>${AVISO_SEM_NOTA}</b></div>`}
       <div class="alerta">Entra no estoque agora e fica marcado como <b>recebido sem pedido</b> até o comprador dar ciência no sistema.</div>` });
     if (!ok) return;
     const res = await executar(() => api.rpc('registrar_recebimento', { p: { fornecedor_id: forn, nota_fiscal: semNota ? null : nf.trim(), motivo_sem_nota: semNota ? motivoNota.trim() : null, observacao: obs, comprador_avisado: avisado,
@@ -219,11 +239,11 @@ function ReceberSemPedido({ aoVoltar }) {
   }
   return html`<${AreaProtegida} rotulo="recebimento sem pedido">
     <${Cabecalho} aoVoltar=${protegido(aoVoltar)} titulo="Recebimento sem pedido" sub="Mercadoria que chegou sem pedido de compra no sistema" />
-    <div class="grade">
-      <${Campo} rotulo="Fornecedor" obrigatorio ajuda="Não está na lista? Toque no + e escreva a razão social (pré-cadastro).">
+    <div class="rsp-forn">
+      <${Campo} rotulo="Fornecedor" obrigatorio ajuda="Não está na lista? Toque em “+ Pré-cadastro” e escreva a razão social.">
         <div class="escolher-mais"><${Escolher} itens=${dados.fornecedores.filter((x) => x.ativo)} valor=${forn} aoMudar=${setForn} rotuloDe=${(x) => x.nome}
           detalheDe=${(x) => (x.pre_cadastro ? 'pré-cadastro' : '')} placeholder="Buscar fornecedor…" />
-          <button type="button" class="btn btn-sec btn-mais" title="Pré-cadastrar fornecedor" aria-label="Pré-cadastrar fornecedor" onClick=${() => setPreForn(true)}>+</button></div></${Campo}>
+          <button type="button" class="btn btn-pre" title="Fornecedor não está na lista? Faça o pré-cadastro" aria-label="Pré-cadastro de fornecedor" onClick=${() => setPreForn(true)}>+ Pré-cadastro</button></div></${Campo}>
     </div>
     <${CampoNota} nf=${nf} setNf=${setNf} semNota=${semNota} setSemNota=${setSemNota} motivo=${motivoNota} setMotivo=${setMotivoNota} />
     <h3>O que chegou</h3>
@@ -232,7 +252,7 @@ function ReceberSemPedido({ aoVoltar }) {
         <div class="rsp-prod">
           <div class="escolher-mais"><${Escolher} itens=${dados.produtos.filter((x) => x.ativo && x.categoria !== 'intermediario')} valor=${l.produto_id} rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`}
             aoMudar=${(id, pr) => mudar(l.k, { produto_id: id, unidade: pr.unidade_compra || pr.unidade_estoque })} placeholder="Buscar produto…" />
-            <button type="button" class="btn btn-sec btn-mais" title="Pré-cadastrar produto" aria-label="Pré-cadastrar produto" onClick=${() => setPreProd(l.k)}>+</button></div>
+            <button type="button" class="btn btn-pre" title="Produto não está na lista? Faça o pré-cadastro" aria-label="Pré-cadastro de produto" onClick=${() => setPreProd(l.k)}>+ Pré-cadastro</button></div>
           ${p?.pre_cadastro && html`<small class="texto-laranja">Pré-cadastro: o comprador vai completar o cadastro.</small>`}
         </div>
         <label class="rsp-campo"><span>Quantidade</span><${QtdUnidade} produto=${p} valor=${l.quantidade} unidade=${l.unidade} desabilitado=${!p} aoMudar=${(v, u) => mudar(l.k, { quantidade: v, unidade: u })} /></label>
@@ -249,7 +269,7 @@ function ReceberSemPedido({ aoVoltar }) {
     <div class="painel painel-alerta">
       <h3>⚠ Recebimento sem pedido de compra</h3>
       <p class="nota">Você pode receber normalmente. Fica registrado como <b>recebido sem pedido</b> e o comprador precisa dar ciência no sistema.</p>
-      <label class="check destaque"><input type="checkbox" checked=${avisado} onChange=${(e) => setAvisado(e.target.checked)} /> Avisei o comprador e ele autorizou receber</label>
+      <label class="check destaque"><input type="checkbox" id="avisei-comprador" checked=${avisado} onChange=${(e) => setAvisado(e.target.checked)} /> Avisei o comprador e ele autorizou receber</label>
     </div>
     <${Campo} rotulo="Ressalva (obrigatória)" obrigatorio ajuda="Por que chegou sem pedido? Com quem foi combinado?"><textarea class="entrada" rows="3" value=${obs} onInput=${(e) => setObs(e.target.value)}></textarea></${Campo}>
     <p class="nota">Produto já cadastrado e sem preço informado: a entrada usa o custo médio atual.</p>

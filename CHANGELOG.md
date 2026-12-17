@@ -7,6 +7,19 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · v2.48.0 (app + banco) · PUBLICADA (banco de produção aplicado com CONFERÊNCIA 6 × OK; site na `main`)
+- **Receber mercadoria** (pedido do dono): a caixinha "A mercadoria veio sem nota fiscal" virou o botão pequeno
+  **"Informar compras"** (mesma função: libera deixar a nota em branco, com o motivo). O comprador recebe o aviso
+  **"O almoxarifado não soube informar o número da nota. Cheque com o fornecedor."**, mesmo quando pedido, fornecedor e
+  produto estão certos (contagem "sem nota fiscal" no aviso compacto e item próprio no sininho).
+- **"Avisei o comprador e ele autorizou receber"** começa desmarcado; sem marcar, o sistema pergunta "Você avisou o
+  comprador? Se sim, clique na opção…" e leva até a caixinha (recebimento sem pedido e com divergência; o banco exige).
+- Botões **"+ Pré-cadastro"** (fornecedor e produto) em verde-claro discreto, com o nome escrito; produto com mais
+  espaço e quantidade/preço um pouco para o lado; revisado em celular, tablet e computador, nos dois temas.
+- **Banco v2.48**: `registrar_recebimento` marca o sem nota para o comprador dar ciência e exige a confirmação do aviso;
+  **correção**: recebimento SEM pedido e SEM nota era recusado (regra da v2.11) apesar de a tela oferecer a opção;
+  agora entra quando o motivo é escrito.
+
 ## 17/12/2026 · Banco v2.47 · APLICADO · Limpeza dos testes + 69 embalagens reais
 - Dados de teste apagados; matéria-prima de volta ao ponto de partida; 69 embalagens reais da planilha do dono
   (EM001-EM069, Almoxarifado, baixa por requisição). Backup completo v2.44.7 feito antes.
