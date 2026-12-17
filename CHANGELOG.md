@@ -7,6 +7,16 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · v2.44.1 (só app) · PUBLICADA · Requisições: cartão mais claro
+- Pedido do dono depois de testar a requisição ("0 de 20,45" estava confuso). Cada item do cartão agora diz
+  **Pedido: 20,450 kg** e **Enviado: 0 kg** (com "faltam X" quando foi enviado só uma parte); kg sempre com 3 casas
+  (20,450 kg = 20 kg e 450 g); unidade sem casas à toa.
+- Linha de situação com ícone + texto: "Aguardando o almoxarifado enviar" ou "Enviado tudo".
+- Estoque de quem atende no próprio cartão: "No Almoxarifado: 100,000 kg"; em laranja com ícone de aviso quando não
+  dá: "Sem estoque no Almoxarifado" ou "No Almoxarifado só tem X".
+- Testado no modo demonstração (PCP e almoxarifado; 390/800/1280 px; claro e escuro; pendente, parcial e sem estoque;
+  sem erros). Banco sem mudança.
+
 ## 15/12/2026 · v2.44.0 (só app) · PUBLICADA · Decisão 004: abas em formato de pasta
 - **Todas as abas do sistema** (19 telas) viram pastas: faixa um pouco mais escura que o fundo, cada aba uma caixa com
   **ícone + nome** (7 ícones novos no mesmo traço: balança, mapa, lista, grade, árvore, histórico, linhas).

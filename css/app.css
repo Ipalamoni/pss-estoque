@@ -2286,3 +2286,14 @@ html[data-tema="escuro"] .abas-muitas.tem-mais::after { background: linear-gradi
 @media (max-width: 640px) {
   .trilha .trilha-atual, .trilha .trilha-sep-atual { display: none; }
 }
+
+/* =====================================================================
+   VERSÃO 2.44.1 — cartão da requisição: Pedido / Enviado / situação
+   ===================================================================== */
+.req-itens li { display: flex; flex-direction: column; gap: 2px; }
+.req-qtds { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; font-size: .95rem; }
+.req-qtds b { white-space: nowrap; }
+.req-situ { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: .9rem; color: var(--texto-2); }
+.req-situ b { color: var(--texto); }
+.req-situ.verde { color: var(--verde); }
+.req-situ.laranja { color: var(--laranja); font-weight: 600; }

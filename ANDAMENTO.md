@@ -11,6 +11,10 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 17/12/2026 · v2.44.1 REQUISIÇÕES: CARTÃO MAIS CLARO · PUBLICADA (só site; banco sem mudança)
+- Cartão da requisição: "Pedido: 20,450 kg · Enviado: 0 kg (· faltam X)", situação com ícone e o estoque de quem
+  atende ("Sem estoque no Almoxarifado" em laranja). Detalhes no CHANGELOG.
+
 ## ✅ 15/12/2026 · v2.44.0 DECISÃO 004 · ABAS EM FORMATO DE PASTA · PUBLICADA (só site; banco sem mudança)
 - Abas em pasta com ícone + nome em todas as telas; ativa verde-escura com traço laranja (escuro: opção B); contagem
   sempre em selo (amarelo = há algo a fazer; cinza = informação; zero = cinza); abas nunca cortadas (2ª linha no
@@ -295,6 +299,9 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   entrada manual) para o teste da requisição: é DADO DE TESTE, sai na limpeza.
 - ANTES: dono testa o fluxo da requisição no sistema (manuais em PDF entregues em 17/12: PCP, almoxarifado, comprador)
   e dá o OK; token novo do Supabase (o atual venceu); backup completo; conferência mostrada ao dono.
+- 17/12: dono testou a requisição no site (EM065, 20,450 kg: gravado certo). 1ª ALTERAÇÃO FEITA: v2.44.1, cartão
+  da requisição com "Pedido / Enviado / faltam", situação e estoque de quem atende (aviso laranja se não tem).
+  A requisição de "Emb primária bisnaga" (2 un) não pode ser atendida: todas as embalagens do site estão com saldo 0.
 - MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
   (um PDF por pessoa, prints com números de onde clicar). Gerador guardado em `ferramentas/manuais/` (ver LEIA-ME):
   `bash ferramentas/manuais/gerar_manuais.sh <saída> "Nome PCP,Nome almox,Nome comprador"` (os nomes o dono informa).

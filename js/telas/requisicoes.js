@@ -3,13 +3,15 @@
 // + CONSUMO NO SETOR (baixa manual por bobina ou por kg)
 // =====================================================================
 import { html, useState, useEffect, useApp, Cabecalho, Abas, Tabela, Etiqueta, Modal, Campo, Numero, Escolher, Vazio, Carregando, useAcao, confirmar, avisar, n, useFiltroMudou } from '../ui.js';
-import { num, qu, dataHora, hojeISO, somarDias, operaLocal, pode, SITUACAO_REQ, mensagemErro, contem } from '../util.js';
+import { num, qu, plural, dataHora, hojeISO, somarDias, operaLocal, pode, SITUACAO_REQ, mensagemErro, contem } from '../util.js';
 import { Icone } from '../icones.js';
 import { nomeLocal, saldoLocal, localTipo, minutos, tempoTexto, horaDia } from '../producao-util.js';
 import { Exportar } from '../exportar.js';
 
 const COR = { pendente: 'laranja', parcial: 'azul', atendida: 'verde', encerrada: 'cinza', cancelada: 'cinza' };
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
+// v2.44.1: no cartão, kg sempre com 3 casas (20,450 kg = 20 kg e 450 g); unidade sem casas à toa
+const qtdReq = (q, un) => `${num(q, 3, Number(q) && String(un || '').toLowerCase() === 'kg' ? 3 : 0)} ${plural(un, q)}`;
 const mediaBobina = (s) => (s && s.qtd2 > 0 ? s.disponivel / s.qtd2 : null);
 
 export function TelaRequisicoes() {
@@ -63,9 +65,26 @@ function CartaoReq({ r, acao }) {
     <div class="transf-topo"><span class="transf-num">Requisição nº ${r.id}</span><${Etiqueta} cor=${COR[r.situacao]}>${SITUACAO_REQ[r.situacao]}</${Etiqueta}>
       <small class="transf-tempo">pedido <b>${horaDia(r.criado_em)}</b> · ${(dados.mapa.perfil.get(r.solicitante_id)?.nome || '').split(' ')[0]}</small></div>
     <div class="transf-rota"><span>Atende: ${nomeLocal(dados, r.origem_id)}</span><span class="seta">→</span><b>${nomeLocal(dados, r.destino_id)}</b></div>
-    <ul class="req-itens">${r.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id); const pct = Math.min(100, (Number(i.atendido) / Number(i.quantidade)) * 100);
-      return html`<li><div class="req-linha"><b>${p?.descricao}</b><span>${qu(i.atendido, p?.unidade_estoque)} de ${qu(i.quantidade, p?.unidade_estoque)}${i.qtd2 ? ` (${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'})` : ''}</span></div>
-        <div class="barra-fina"><i style=${`width:${pct}%`}></i></div></li>`; })}</ul>
+    <ul class="req-itens">${r.itens.map((i) => {
+      const p = dados.mapa.produto.get(i.produto_id); const un = p?.unidade_estoque;
+      const ped = Number(i.quantidade); const env = Number(i.atendido); const falta = Math.max(0, ped - env);
+      const pct = Math.min(100, (env / ped) * 100);
+      const aberta = r.situacao === 'pendente' || r.situacao === 'parcial';
+      const disp = saldoLocal(dados, i.produto_id, r.origem_id).disponivel;
+      const origem = nomeLocal(dados, r.origem_id);
+      return html`<li>
+        <div class="req-linha"><b>${p?.descricao}</b></div>
+        <div class="req-qtds"><span>Pedido: <b>${qtdReq(ped, un)}</b>${i.qtd2 ? ` (${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'})` : ''}</span>
+          <span>Enviado: <b>${qtdReq(env, un)}</b>${aberta && env > 0 && falta > 0.0001 ? html` · faltam <b>${qtdReq(falta, un)}</b>` : ''}</span></div>
+        <div class="barra-fina"><i style=${`width:${pct}%`}></i></div>
+        ${falta <= 0.0001 ? html`<p class="req-situ verde"><${Icone} nome="check" tam=${14} /> Enviado tudo</p>`
+          : aberta && env <= 0 ? html`<p class="req-situ"><${Icone} nome="relogio" tam=${14} /> Aguardando o almoxarifado enviar</p>` : ''}
+        ${aberta && falta > 0.0001 && (disp <= 0
+          ? html`<p class="req-situ laranja"><${Icone} nome="aviso" tam=${14} /> Sem estoque no ${origem}</p>`
+          : disp < falta - 0.0001
+            ? html`<p class="req-situ laranja"><${Icone} nome="aviso" tam=${14} /> No ${origem} só tem ${qtdReq(disp, un)}</p>`
+            : html`<p class="req-situ">No ${origem}: <b>${qtdReq(disp, un)}</b></p>`)}
+      </li>`; })}</ul>
     ${r.observacao && html`<p class="nota">${r.observacao}</p>`}
     ${chegando.length > 0 && html`<p class="nota azul"><${Icone} nome="caminhao" tam=${14} /> ${chegando.map((t) => `nº ${t.id} ${t.situacao === 'enviada' ? `enviada ${horaDia(t.enviado_em)}` : `separada ${horaDia(t.separado_em)}`}`).join(' · ')}</p>`}
     <div class="transf-acoes">${acao}${podeEncerrar && html`<button class="btn btn-perigo-sec" disabled=${ocupado} onClick=${encerrar}>${r.itens.some((i) => Number(i.atendido) > 0) ? 'Encerrar o que falta' : 'Cancelar'}</button>`}</div>
