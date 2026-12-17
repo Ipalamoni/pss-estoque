@@ -7,6 +7,14 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · v2.44.2 (só app) · PUBLICADA · Requisições: cartão com destaque visual
+- Proposta pedida pelo dono (prints aprovados em 2 rodadas). Cada produto numa caixinha própria; **nome em verde**
+  (cor da marca) com o código ao lado; **Pedido** e **Enviado** em dois quadradinhos com número grande, CENTRALIZADOS;
+  em kg quebrado aparece embaixo "20 kg e 450 g".
+- Cor do **Enviado** e da barrinha = situação: laranja (nada enviado), azul (em parte, com "faltam X"), verde (tudo);
+  sempre com ícone + texto ("Aguardando o almoxarifado enviar", "Enviado em parte", "Enviado tudo").
+- Testado no modo demonstração (PCP e almoxarifado; 390/800/1280 px; claro e escuro; sem erros). Banco sem mudança.
+
 ## 17/12/2026 · v2.44.1 (só app) · PUBLICADA · Requisições: cartão mais claro
 - Pedido do dono depois de testar a requisição ("0 de 20,45" estava confuso). Cada item do cartão agora diz
   **Pedido: 20,450 kg** e **Enviado: 0 kg** (com "faltam X" quando foi enviado só uma parte); kg sempre com 3 casas
