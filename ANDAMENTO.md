@@ -351,6 +351,12 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   Depois o dono desfez o envio de 6.200 kg (EM065 voltou a 79,55 kg no Almoxarifado). Mas a EM015 "Emb primária
   bisnaga" foi enviada SEM estoque: Almoxarifado −2 un, PCP −1 un (dado de teste; sai na limpeza).
   A requisição de "Emb primária bisnaga" (2 un) não pode ser atendida: todas as embalagens do site estão com saldo 0.
+- VÍDEO DE TREINAMENTO DA REQUISIÇÃO (pedido do dono, 17/12): gravado pelo Claude no modo demonstração (Playwright),
+  com LEGENDA + VOZ SINTÉTICA (piper, voz pt_BR "faber" medium, aprovada pelo dono). Roteiro: Juliano pede 1 embalagem em
+  un + 1 em kg → Carlos vê → separa e depois envia → outra separando e enviando de uma vez → Juliano recebe e confere
+  (um caso com falta + motivo) → diferença volta para o Carlos e ele recebe → Ivan vê no Kardex/Posição. MP4 para
+  WhatsApp (um geral ou um por pessoa). Fazer depois dos manuais. Ferramentas: `ferramentas/videos/` (transcrição) +
+  piper (instalar na sessão; voz baixada do huggingface.co, liberado no ambiente).
 - MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
   (um PDF por pessoa, prints com números de onde clicar). Gerador guardado em `ferramentas/manuais/` (ver LEIA-ME):
   `bash ferramentas/manuais/gerar_manuais.sh <saída> "Nome PCP,Nome almox,Nome comprador"` (os nomes o dono informa).
