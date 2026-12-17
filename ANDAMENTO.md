@@ -347,6 +347,13 @@ Acrescentados pelo dono em 15/12/2026 (pedido no chat; escopo de cada um a detal
 6. **Criar o módulo de manutenção.**
 7. **Criar o módulo de logística.**
 8. **Fazer estágio na logística.**
+
+Acrescentado pelo dono em 17/12/2026 ("deixa isso aqui para ajustarmos com 7.000 no estoque, me lembre"):
+9. **Ajustar o estoque da EM060 (Caixa forma do pão de alho) para 7.000 un.** Em 17/12 o sistema tinha 23.000 un
+   (Almoxarifado 18.000 da carga + 5.000 do recebimento nº 12, lançamento #1410, já transferidas ao PCP). Fazer JUNTO
+   com o dono, por Inventário (motivo + observação). Confirmar com ele: 7.000 no total ou num local só.
+   Conferir também o PREÇO do lançamento #1410: R$ 106,50 por unidade (5.000 un = R$ 532.500,00) parece preço de
+   caixa/milheiro lançado como unidade; o custo médio da EM060 ficou R$ 106,50.
 Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
 
 ## ✅ 08/12/2026 · v2.41.0 TEMPERATURA DA MASSA · banco APLICADO em produção (6 × OK) e site publicado
