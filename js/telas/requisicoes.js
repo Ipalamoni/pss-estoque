@@ -12,6 +12,12 @@ const COR = { pendente: 'laranja', parcial: 'azul', atendida: 'verde', encerrada
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
 // v2.44.1: no cartão, kg sempre com 3 casas (20,450 kg = 20 kg e 450 g); unidade sem casas à toa
 const qtdReq = (q, un) => `${num(q, 3, Number(q) && String(un || '').toLowerCase() === 'kg' ? 3 : 0)} ${plural(un, q)}`;
+// "20 kg e 450 g" embaixo do número em kg quebrado (para quem lê 20,450 e não tem certeza)
+const kgEmGramas = (q, un) => {
+  if (String(un || '').toLowerCase() !== 'kg') return '';
+  const g = Math.round(Number(q) * 1000); const kg = Math.floor(g / 1000); const resto = g % 1000;
+  return resto && kg ? `${kg} kg e ${resto} g` : '';
+};
 const mediaBobina = (s) => (s && s.qtd2 > 0 ? s.disponivel / s.qtd2 : null);
 
 export function TelaRequisicoes() {
@@ -72,18 +78,23 @@ function CartaoReq({ r, acao }) {
       const aberta = r.situacao === 'pendente' || r.situacao === 'parcial';
       const disp = saldoLocal(dados, i.produto_id, r.origem_id).disponivel;
       const origem = nomeLocal(dados, r.origem_id);
-      return html`<li>
-        <div class="req-linha"><b>${p?.descricao}</b></div>
-        <div class="req-qtds"><span>Pedido: <b>${qtdReq(ped, un)}</b>${i.qtd2 ? ` (${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'})` : ''}</span>
-          <span>Enviado: <b>${qtdReq(env, un)}</b>${aberta && env > 0 && falta > 0.0001 ? html` · faltam <b>${qtdReq(falta, un)}</b>` : ''}</span></div>
+      // v2.44.2: cor do Enviado = situação (laranja: nada ainda · azul: parte · verde: tudo)
+      const tom = falta <= 0.0001 ? 'verde' : env > 0 ? 'azul' : 'laranja';
+      return html`<li class=${'req-item t-' + tom}>
+        <div class="req-prod"><b>${p?.descricao}</b>${p?.codigo && html`<small>${p.codigo}</small>`}</div>
+        <div class="req-numeros">
+          <div class="req-num"><small>Pedido</small><b>${qtdReq(ped, un)}</b>${kgEmGramas(ped, un) && html`<span>${kgEmGramas(ped, un)}</span>`}${i.qtd2 ? html`<span>${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'}</span>` : ''}</div>
+          <div class="req-num enviado"><small>Enviado</small><b>${qtdReq(env, un)}</b>${aberta && env > 0 && falta > 0.0001 ? html`<span>faltam ${qtdReq(falta, un)}</span>` : ''}</div>
+        </div>
         <div class="barra-fina"><i style=${`width:${pct}%`}></i></div>
-        ${falta <= 0.0001 ? html`<p class="req-situ verde"><${Icone} nome="check" tam=${14} /> Enviado tudo</p>`
-          : aberta && env <= 0 ? html`<p class="req-situ"><${Icone} nome="relogio" tam=${14} /> Aguardando o almoxarifado enviar</p>` : ''}
+        ${falta <= 0.0001 ? html`<p class="req-situ verde"><${Icone} nome="check" tam=${15} /> Enviado tudo</p>`
+          : aberta && env <= 0 ? html`<p class="req-situ"><${Icone} nome="relogio" tam=${15} /> Aguardando o almoxarifado enviar</p>`
+          : aberta ? html`<p class="req-situ azul"><${Icone} nome="caminhao" tam=${15} /> Enviado em parte</p>` : ''}
         ${aberta && falta > 0.0001 && (disp <= 0
-          ? html`<p class="req-situ laranja"><${Icone} nome="aviso" tam=${14} /> Sem estoque no ${origem}</p>`
+          ? html`<p class="req-estoque laranja"><${Icone} nome="aviso" tam=${15} /> Sem estoque no ${origem}</p>`
           : disp < falta - 0.0001
-            ? html`<p class="req-situ laranja"><${Icone} nome="aviso" tam=${14} /> No ${origem} só tem ${qtdReq(disp, un)}</p>`
-            : html`<p class="req-situ">No ${origem}: <b>${qtdReq(disp, un)}</b></p>`)}
+            ? html`<p class="req-estoque laranja"><${Icone} nome="aviso" tam=${15} /> No ${origem} só tem ${qtdReq(disp, un)}</p>`
+            : html`<p class="req-estoque">No ${origem}: <b>${qtdReq(disp, un)}</b></p>`)}
       </li>`; })}</ul>
     ${r.observacao && html`<p class="nota">${r.observacao}</p>`}
     ${chegando.length > 0 && html`<p class="nota azul"><${Icone} nome="caminhao" tam=${14} /> ${chegando.map((t) => `nº ${t.id} ${t.situacao === 'enviada' ? `enviada ${horaDia(t.enviado_em)}` : `separada ${horaDia(t.separado_em)}`}`).join(' · ')}</p>`}

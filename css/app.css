@@ -2288,12 +2288,28 @@ html[data-tema="escuro"] .abas-muitas.tem-mais::after { background: linear-gradi
 }
 
 /* =====================================================================
-   VERSÃO 2.44.1 — cartão da requisição: Pedido / Enviado / situação
+   VERSÃO 2.44.1/2.44.2 — cartão da requisição: produto em destaque, Pedido × Enviado em números grandes
+   (cor do Enviado = situação: laranja nada enviado · azul em parte · verde tudo; sempre com texto/ícone)
    ===================================================================== */
-.req-itens li { display: flex; flex-direction: column; gap: 2px; }
-.req-qtds { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; font-size: .95rem; }
-.req-qtds b { white-space: nowrap; }
-.req-situ { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: .9rem; color: var(--texto-2); }
-.req-situ b { color: var(--texto); }
-.req-situ.verde { color: var(--verde); }
-.req-situ.laranja { color: var(--laranja); font-weight: 600; }
+.req-itens { gap: 10px; }
+.req-item { display: flex; flex-direction: column; gap: 6px; background: var(--fundo); border: 1px solid var(--borda);
+  border-radius: 8px; padding: 10px 12px; --tom: var(--laranja); --tom-f: var(--laranja-f); }
+.req-item.t-azul { --tom: var(--azul); --tom-f: var(--azul-f); }
+.req-item.t-verde { --tom: var(--verde); --tom-f: var(--verde-f); }
+.req-prod { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.req-prod b { color: var(--verde); font-size: 1.08rem; line-height: 1.25; }
+.req-prod small { color: var(--texto-2); font-size: .8rem; font-weight: 600; letter-spacing: .02em; }
+.req-numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.req-num { display: flex; flex-direction: column; gap: 1px; background: var(--cartao); border: 1px solid var(--borda);
+  border-radius: 8px; padding: 6px 10px; min-width: 0; }
+.req-num small { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-2); }
+.req-num b { font-size: 1.35rem; line-height: 1.2; color: var(--texto); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.req-num span { font-size: .82rem; color: var(--texto-2); }
+.req-num.enviado { background: var(--tom-f); border-color: transparent; }
+.req-num.enviado small, .req-num.enviado b, .req-num.enviado span { color: var(--tom); }
+.req-item .barra-fina { margin-top: 0; }
+.req-item .barra-fina i { background: var(--tom); }
+.req-situ, .req-estoque { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .9rem; color: var(--texto-2); }
+.req-estoque b { color: var(--texto); }
+.req-situ.verde { color: var(--verde); font-weight: 600; } .req-situ.azul { color: var(--azul); font-weight: 600; }
+.req-estoque.laranja { color: var(--laranja); font-weight: 600; }
