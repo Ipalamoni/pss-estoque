@@ -290,6 +290,9 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   principal vazio.
 - Tirar as embalagens de dentro das fichas técnicas (embalagem agora sai por requisição).
 - Próximas limpezas de teste NÃO mexem mais nas embalagens (viraram dado real): ajustar zerar_demonstracao.
+- 17/12: token novo do Supabase funcionando ("claude-artas-4", 7 dias). Criada no site, a pedido do dono, a embalagem
+  FICTÍCIA EM065 "Bobina teste requisição" (kg, baixa por requisição, 100 kg no Almoxarifado, custo R$ 10/kg,
+  entrada manual) para o teste da requisição: é DADO DE TESTE, sai na limpeza.
 - ANTES: dono testa o fluxo da requisição no sistema (manuais em PDF entregues em 17/12: PCP, almoxarifado, comprador)
   e dá o OK; token novo do Supabase (o atual venceu); backup completo; conferência mostrada ao dono.
 - MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
