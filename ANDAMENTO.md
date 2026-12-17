@@ -11,6 +11,10 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 17/12/2026 · v2.44.6 AVISO SÓ ACIMA DO ESTOQUE · PUBLICADA (só site)
+- Mais do que foi PEDIDO é normal (bobina não é padronizada: pede 20 kg, vai 21 ou 19 kg): não avisa. Só mais do que
+  TEM no estoque pede "É isso mesmo? Você contou certo?".
+
 ## ✅ 17/12/2026 · v2.44.5 CONFIRMAR ENVIO ACIMA DO ESTOQUE/PEDIDO · PUBLICADA (só site)
 - Decisão do dono: não trava; pede "É isso mesmo? Você contou certo?" e o negativo se acerta no inventário. Campo mostra
   como o número foi entendido ("6 kg e 200 g" × "6.200 kg").

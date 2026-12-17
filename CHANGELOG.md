@@ -7,6 +7,12 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · v2.44.6 (só app) · PUBLICADA · Requisições: enviar mais do que foi pedido é normal (bobinas)
+- Correção pedida pelo dono: o aviso só aparece quando vai enviar MAIS DO QUE TEM no estoque. Mais do que foi
+  pedido não avisa nada: bobina não é padronizada (pediu 20 kg, vai a bobina fechada de 21 ou 19 kg). A dica embaixo do
+  campo ("Vai enviar: 6,200 kg (6 kg e 200 g)") continua, sem o "mais do que foi pedido".
+- Testado no modo demonstração (estoque 300 kg: enviar 301 → aviso; pedido de 2 kg, enviar 3 → envia direto).
+
 ## 17/12/2026 · v2.44.5 (só app) · PUBLICADA · Requisições: confirmar quando enviar mais do que tem ou do que foi pedido
 - Decisão do dono: enviar MAIS DO QUE TEM no estoque (ou mais do que foi pedido) NÃO trava (pode ser problema de
   inventário), mas pede confirmação: "Confira antes de enviar · É isso mesmo? Você contou certo?", com a lista do que
