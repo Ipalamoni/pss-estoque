@@ -276,6 +276,25 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   formulário seguro do chat fechou sozinho de novo; funcionou pelo "Adicionar segredo" do ambiente.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
+🔜 LIMPEZA DOS TESTES + EMBALAGENS REAIS (pedido do dono em 16-17/12/2026; respostas 1-9 "OK em tudo"):
+- Apagar o operacional dos testes; MATÉRIA-PRIMA (e escritório/limpeza/outros) volta à carga inicial (zerar_demonstracao,
+  versão da `main`/v2.44, sem as tabelas da v2.45). NÃO tocar: o que o usuário protegido (comprador) fez, usuários,
+  padeiros, masseiras, linhas, fichas, fornecedores, frota, auditoria.
+- EMBALAGENS: apagar as fictícias (as que tiverem vínculo protegido: desativar) e carregar as 69 REAIS da planilha do dono
+  (Estoque_Emb_16_12_2026.xlsx, fica só com o dono/rascunho; não vai ao repositório). Regras combinadas: "EP " na frente
+  dos 55 itens com nome de produto acabado (não nos que já dizem Caixa/Embalagem/Forma); corrigir só os erros de
+  digitação apontados; marcas com 1ª maiúscula (Prado, Gold Boys, Delamare, Chechel, Zelena, Schmidt, Guarany, Fornoya,
+  Craft Bun, Suave Sabor, Amarelinha); bobina em kg (sem contar bobinas), resto em un; local Almoxarifado; baixa SÓ por
+  requisição; fornecedor e preço em branco; mínimo da planilha como ponto de partida.
+- Banco (pequena atualização, testar no demo): sigla "EP" maiúscula em nome_padrao + marcas novas; produto SEM CUSTO
+  (R$ 0) pega o preço da 1ª compra como custo (não fazer média com zero); parâmetro usar_minimo = calculado (vale para
+  todos: informado até 30 dias de histórico, depois o calculado). Opcional: 1ª compra recebida preenche o fornecedor
+  principal vazio.
+- Tirar as embalagens de dentro das fichas técnicas (embalagem agora sai por requisição).
+- Próximas limpezas de teste NÃO mexem mais nas embalagens (viraram dado real): ajustar zerar_demonstracao.
+- ANTES: dono testa o fluxo da requisição no sistema (manuais em PDF entregues em 17/12: PCP, almoxarifado, comprador)
+  e dá o OK; token novo do Supabase (o atual venceu); backup completo; conferência mostrada ao dono.
+
 ⏸ EM ESPERA (pedido do dono em 16/12/2026: "deixa em stand-by, depois eu volto aqui"):
 - DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no
   modo demonstração, no ramo `claude/pensive-edison-fo9lp8` (fora da `main`; nada publicado, banco real intocado).
