@@ -41,6 +41,7 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   8. FAZER ESTÁGIO NA LOGÍSTICA.
   Acrescentado pelo dono em 17/12/2026:
   9. AJUSTAR O ESTOQUE DA EM060 (Caixa forma do pão de alho) PARA 7.000 un (e conferir o preço R$ 106,50/un do lançamento #1410).
+  10. IMPLANTAR 49.816 un de estoque na PRE-00402 (Calço cx pão de hambúrguer craft bum), hoje zerada.
   Detalhes no ANDAMENTO.md (pendência "LEMBRETE ATIVO"). Item concluído: tirar daqui e do ANDAMENTO.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.

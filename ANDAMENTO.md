@@ -354,6 +354,10 @@ Acrescentado pelo dono em 17/12/2026 ("deixa isso aqui para ajustarmos com 7.000
    com o dono, por Inventário (motivo + observação). Confirmar com ele: 7.000 no total ou num local só.
    Conferir também o PREÇO do lançamento #1410: R$ 106,50 por unidade (5.000 un = R$ 532.500,00) parece preço de
    caixa/milheiro lançado como unidade; o custo médio da EM060 ficou R$ 106,50.
+10. **Implantar 49.816 un na PRE-00402 (Calço cx pão de hambúrguer craft bum)** (dono, 17/12/2026: "anota aí").
+   Em 17/12: embalagem, ativa, controla estoque, local padrão Almoxarifado, saldo 0, sem custo; o código "PRE-"
+   ficou do pré-cadastro (já revisado). Fazer JUNTO com o dono por Inventário (motivo Outros, "não foi contado na
+   contagem inicial"); confirmar o local e se há custo a informar.
 Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
 
 ## ✅ 08/12/2026 · v2.41.0 TEMPERATURA DA MASSA · banco APLICADO em produção (6 × OK) e site publicado
