@@ -5,6 +5,49 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 👉 LISTA PARA CONTINUAR (consolidada a pedido do dono em 17/12/2026, depois da v2.48.0) · 33 itens
+A) Fazer JUNTO com o dono (lembrete ativo, no fim de cada resposta) · 8
+ 1. Roteiro de testes de compras, transferências e produção.
+ 2. Dividir o sistema em módulos.
+ 3. Dono testar o apontamento da temperatura da massa (v2.41).
+ 4. Automatizar a despesa de manutenção da frota.
+ 5. Checar os relatórios de manutenção da frota.
+ 6. Criar o módulo de manutenção.
+ 7. Criar o módulo de logística.
+ 8. Fazer estágio na logística.
+B) Produção (masseiras e pesagem) · 3
+ 9. Decisão 005 (v2.45, EM ESPERA): pronta no ramo `claude/pensive-edison-fo9lp8`; dono leva os prints ao chat e traz
+    o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
+10. Conferir o defeito "masseira batendo não aparecia como falta finalizar" (depois da 005).
+11. Bug na visualização das masseiras: o dono manda o print ao chat (vira decisão).
+C) Para o dono conferir ou responder · 4
+12. Assistir os vídeos e manuais da requisição e dizer se quer ajuste.
+13. Confirmar se o código da planilha das embalagens é o código do ERP.
+14. Testar a tela nova de Receber mercadoria (v2.48: "Informar compras", "Avisei o comprador", "+ Pré-cadastro").
+15. Backup completo novo (o último é o v2.44.7; depois vieram os bancos v2.47 e v2.48): quando o dono pedir.
+D) Dependem do dono (configuração e cadastros) · 10
+16. Tablet: desligar o reinício automático, ligar "Permanecer ativo", Galaxy Store em "Nunca".
+17. Cadastrar os operadores reais (padeiros e balança) e criar o usuário do tablet da balança.
+18. Dar ao engenheiro os papéis engenharia + gestor da produção.
+19. Cadastrar fichas por massa, produtos comerciais, tempos e tolerâncias; 2ª etapa do rendimento em pacotes.
+20. Usuário `conferencia` (do Claude): tirar os papéis Integração e Padeiro.
+21. Registro da marca Artas no INPI.
+22. Segurança: revogar tokens antigos do Supabase; GitHub com 2º e-mail e verificação em 2 etapas.
+23. Backups antigos (24/11 e 30/11) e backup do sistema de VENDAS (e onde roda o programa dele).
+24. Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS".
+25. Comprar os tablets.
+E) Propostas esperando OK do dono · 6
+26. Relatório de temperatura das massas para a Qualidade.
+27. Faturar hoje: coluna "O que falta" sem rolagem lateral no tablet.
+28. Padeiro criar a própria senha no 1º acesso.
+29. Rendimento em pacotes (programação em pacotes; peso do pacote para outras gramaturas).
+30. Subtítulo cortado embaixo do nome da masseira (o dono ia conferir).
+31. Opcionais: esconder custos também no banco para pesagem/padeiro; levar os testes para o repositório.
+F) Fim da fase de testes · 1
+32. Limpeza final de tudo que foi teste, menos o que o usuário protegido fez (só com a conferência e o OK do dono).
+G) Futuro já decidido · 1 (3 frentes)
+33. Estoque de pão pronto no Faturamento; módulo de embalagem; frota lendo o Firebird direto.
+
 ## 👉 RETOMAR AQUI (05/12/2026): o dono vai abrir uma CONVERSA NOVA
 - Documento de passagem atualizado: `CONTEXTO_PROJETO.md` (situação, combinados, pendências e a mensagem de abertura).
 - Pedido em aberto: VARREDURA DE SEGURANÇA com o Claude Security. Não rodou nesta sessão (sem o modo Workflow). Para
