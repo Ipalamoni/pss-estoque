@@ -324,6 +324,11 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
 - **Estoque**: todo lançamento passa por `_movimentar` (saldo do produto, saldo por local, custo médio ponderado nas
   entradas com custo). Nada se apaga: erro se corrige com lançamento de correção (prazos na regra 2.1 acima) ou por
   inventário. Saída sem saldo depende de `permitir_saldo_negativo`. Bobinas: 2ª medida (qtd2) anda junto.
+- **Transferências e requisições** (v2.44.4–v2.46): requisição só é cancelada por QUEM PEDIU (ou admin) e nunca com
+  separação/envio em andamento; o almoxarifado só atende. Enviar mais do que tem no estoque pede confirmação (não trava);
+  mais do que foi pedido é normal (bobinas). Diferença no recebimento (material de estoque) vai para "A receber" da
+  ORIGEM como "Diferença não recebida" (motivo de quem recebeu); "Receber" = ciência e volta ao estoque; a requisição
+  continua atendida (histórico pedido · enviado · recebido). Pesagem ↔ masseiras seguem a regra própria.
 - **Compras**: recebimento com diferença de quantidade/preço exige ressalva; sem pedido entra no estoque e fica
   "divergente"; o comprador (ou admin) dá ciência (`dar_ciencia_divergencia`). Pré-cadastro no recebimento é revisado
   pelo comprador. Sugestão de compra e mínimo calculado pelo consumo médio (janela, nível de serviço, prazo).

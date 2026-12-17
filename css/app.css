@@ -2315,3 +2315,8 @@ html[data-tema="escuro"] .abas-muitas.tem-mais::after { background: linear-gradi
 .req-estoque.laranja { color: var(--laranja); font-weight: 600; }
 .conf-entendido { display: block; color: var(--texto); }
 .lista-conferir { margin: 6px 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+/* VERSÃO 2.46 — diferença não recebida voltando para a origem */
+.transf-cartao.s-diferenca { border-left-color: var(--laranja); }
+.dif-texto { margin: 0; font-size: .95rem; cursor: pointer; }
+.dif-motivo { margin: 0; background: var(--laranja-f); color: var(--texto); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.dif-motivo small { color: var(--laranja); font-weight: 700; }

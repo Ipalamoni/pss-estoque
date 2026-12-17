@@ -11,6 +11,15 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 17/12/2026 · v2.44.7 + BANCO v2.46 · DIFERENÇA NÃO RECEBIDA VOLTA PARA "A RECEBER" DA ORIGEM · APLICADO E PUBLICADO
+- Diferença no recebimento (só material de estoque) vai para "A receber" de quem enviou ("Diferença não recebida" +
+  motivo); "Receber" = ciência e volta ao estoque; requisição continua atendida (histórico: pedido · enviado · recebido).
+- Banco v2.46 aplicado (conferência 6 × OK; ataque de teste recusado). Nº 73 do teste convertida (está em "A receber"
+  do almoxarifado). A nº 62 (masseira → pesagem, produção) ficou como estava.
+- ⚠ Ao aplicar a Decisão 005 (banco v2.45, ramo `claude/pensive-edison-fo9lp8`): ela NÃO redefine receber/cancelar
+  transferência (conferido em 17/12), mas o arquivo dela vem DEPOIS no nome e ANTES no número; conferir de novo na hora
+  e levar este arquivo v2.46 junto para o `banco-demo.sql` do ramo.
+
 ## ✅ 17/12/2026 · v2.44.6 AVISO SÓ ACIMA DO ESTOQUE · PUBLICADA (só site)
 - Mais do que foi PEDIDO é normal (bobina não é padronizada: pede 20 kg, vai 21 ou 19 kg): não avisa. Só mais do que
   TEM no estoque pede "É isso mesmo? Você contou certo?".

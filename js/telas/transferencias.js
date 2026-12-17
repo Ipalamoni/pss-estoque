@@ -10,6 +10,9 @@ import { nomeLocal, saldoLocal, minutos, tempoTexto, horaDia } from '../producao
 import { Exportar } from '../exportar.js';
 
 const COR = { separada: 'laranja', enviada: 'azul', recebida: 'verde', cancelada: 'cinza' };
+// v2.46: pesagem ↔ masseiras (bases) seguem com a diferença voltando para "separado"; o resto é material de estoque
+const ehProducao = (dados, t) => { const o = dados.mapa.local.get(t.origem_id)?.tipo; const d = dados.mapa.local.get(t.destino_id)?.tipo;
+  return (o === 'pesagem' && d === 'maceiras') || (o === 'maceiras' && d === 'pesagem'); };
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
 
 export function TelaTransferencias() {
@@ -65,7 +68,33 @@ function CartaoTransf({ t, aoAbrir, podeOrigem, podeDestino, aba }) {
     if (!ok) return;
     if (await executar(() => api.rpc('cancelar_transferencia', { p_id: t.id, p_motivo: motivo }), 'Cancelado.') !== null) await recarregar(true);
   }
+  // v2.46: DIFERENÇA NÃO RECEBIDA voltando para a origem: só ciência ("Receber"), volta tudo para o estoque
+  async function receberDiferenca() {
+    const ok = await confirmar({ titulo: 'Receber a diferença', ok: 'Receber', cancelar: 'Voltar',
+      mensagem: html`<p>${nomeLocal(dados, t.origem_id)} não recebeu:</p><ul class="lista-conferir">${t.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id);
+          return html`<li><b>${qu(i.quantidade, p?.unidade_estoque)}</b> ${p?.descricao}</li>`; })}</ul>
+        <p>Ao receber, você confirma que está <b>ciente</b> e isso volta para o estoque do <b>${nomeLocal(dados, t.destino_id)}</b>.</p>
+        <p class="nota">Se o estoque estiver errado, o acerto é feito depois pelo inventário.</p>` });
+    if (ok && (await executar(() => api.rpc('receber_transferencia', { p: { id: t.id } }), 'Recebido: voltou para o estoque.')) !== null) await recarregar(true);
+  }
   const desde = t.enviado_em || t.separado_em;
+  if (t.diferenca) {
+    const motivo = (t.observacao || '').split('Motivo: ').slice(1).join('Motivo: ');
+    return html`<div class="transf-cartao s-diferenca">
+      <div class="transf-topo" onClick=${aoAbrir}>
+        <span class="transf-num">Nº ${t.id}</span><${Etiqueta} cor="laranja"><${Icone} nome="aviso" tam=${13} /> Diferença não recebida</${Etiqueta}>
+        ${t.anterior_id && html`<${Etiqueta} cor="cinza">da transferência nº ${t.anterior_id}</${Etiqueta}>`}
+        <small class="transf-tempo">há ${tempoTexto(minutos(desde))}</small>
+      </div>
+      <p class="dif-texto" onClick=${aoAbrir}><b>${nomeLocal(dados, t.origem_id)}</b> recebeu menos do que foi enviado. Não chegou:</p>
+      <ul class="transf-itens" onClick=${aoAbrir}>${t.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id);
+        return html`<li><b>${qu(i.quantidade, p?.unidade_estoque)}</b> ${p?.descricao}${i.qtd2 ? html` <small>(${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'})</small>` : ''}</li>`; })}</ul>
+      <p class="dif-motivo"><small>Motivo de ${(dados.mapa.perfil.get(t.enviado_por)?.nome || 'quem recebeu').split(' ')[0]}${t.enviado_em ? ` (${horaDia(t.enviado_em)})` : ''}</small>${motivo || '(sem motivo)'}</p>
+      <div class="transf-acoes">
+        ${podeDestino && t.situacao === 'enviada' && html`<button class="btn btn-pri btn-grande" disabled=${ocupado} onClick=${receberDiferenca}>Receber</button>`}
+      </div>
+    </div>`;
+  }
   return html`<div class=${'transf-cartao s-' + t.situacao}>
     <div class="transf-topo" onClick=${aoAbrir}>
       <span class="transf-num">Nº ${t.id}</span><${Etiqueta} cor=${COR[t.situacao]}>${SITUACAO_TRANSF[t.situacao]}</${Etiqueta}>
@@ -95,11 +124,13 @@ function Receber({ t, aoFechar }) {
   const [obs, setObs] = useState('');
   const [ocupado, executar] = useAcao();
   const dif = t.itens.some((i) => Math.abs((n(vals[i.id].q) ?? 0) - Number(i.quantidade)) > 0.0001);
+  const prod = ehProducao(dados, t);
+  const destinoDif = prod ? 'volta para "separado" na origem' : `volta para o ${nomeLocal(dados, t.origem_id)} (em "A receber")`;
   async function ok() {
     if (dif && !obs.trim()) return avisar('Chegou diferente do enviado: escreva o que aconteceu.', 'erro');
     const r = await executar(() => api.rpc('receber_transferencia', { p: { id: t.id, observacao: obs || null,
       itens: t.itens.map((i) => ({ item_id: i.id, recebido: n(vals[i.id].q) ?? 0, qtd2: vals[i.id].q2 === '' ? null : n(vals[i.id].q2) })) } }),
-      dif ? 'Recebido. A diferença voltou para "separado" na origem.' : 'Recebido.');
+      dif ? `Recebido. A diferença ${destinoDif}.` : 'Recebido.');
     if (r !== null) { await recarregar(true); aoFechar(); }
   }
   return html`<${Modal} titulo=${`Receber transferência nº ${t.id}`} aoFechar=${aoFechar}
@@ -110,7 +141,7 @@ function Receber({ t, aoFechar }) {
       return html`<div class=${'conf-item ' + (d ? 'dif' : 'ok')}><div class="conf-cab"><b>${p?.descricao}</b><span class="conf-info">enviado ${qu(i.quantidade, p?.unidade_estoque)}${i.qtd2 ? ` · ${num(i.qtd2, 0)} ${p?.unidade2}` : ''}</span></div>
         <div class="conf-entrada"><span>Chegou</span><${Numero} valor=${v.q} aoMudar=${(x) => setVals({ ...vals, [i.id]: { ...v, q: x } })} /><span>${p?.unidade_estoque}</span>
           ${p?.unidade2 && html`<${Numero} valor=${v.q2} aoMudar=${(x) => setVals({ ...vals, [i.id]: { ...v, q2: x } })} /><span>${p.unidade2}s</span>`}</div>
-        ${d && html`<span class="conf-dif">Diferença: ${qu(Number(i.quantidade) - (n(v.q) || 0), p?.unidade_estoque)} volta para "separado" na origem</span>`}</div>`; })}</div>
+        ${d && html`<span class="conf-dif">Diferença: ${qu(Number(i.quantidade) - (n(v.q) || 0), p?.unidade_estoque)} ${destinoDif}</span>`}</div>`; })}</div>
     <${Campo} rotulo=${dif ? 'Observação (obrigatória)' : 'Observação (opcional)'}><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
   </${Modal}>`;
 }

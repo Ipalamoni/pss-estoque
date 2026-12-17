@@ -7,6 +7,21 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · v2.44.7 (app) + banco v2.46 · APLICADO E PUBLICADO · Diferença não recebida volta para "A receber" da origem
+- Pedido do dono depois do teste (PCP recebeu 1 kg de 1,550 kg): a diferença NÃO volta mais para "Separadas". Vai para
+  "A receber" de quem enviou, num cartão laranja "Diferença não recebida" com o que não chegou e o motivo escrito por
+  quem recebeu (com nome e hora). O almoxarifado (responsável ou assistente) clica "Receber" (ciência: quem e quando) e
+  tudo volta para o estoque dele; sem mudar quantidade, sem cancelar; se o estoque estiver errado, acerto por inventário.
+- A REQUISIÇÃO continua "Atendida": a diferença é só informação. O histórico das requisições (e o Excel) mostra
+  "pedido · enviado · recebido (não chegou X, voltou ao estoque)". Vale igual para bobinas (mandou 21, era de 19).
+- Só material de ESTOQUE: pesagem ↔ masseiras (bases) continuam como antes (a Decisão 005 mexe nessa parte).
+- Banco v2.46 (a v2.45 fica para a Decisão 005): `receber_transferencia` (diferença → transferência "enviada" para a
+  origem marcada `diferenca`; ciência sem quantidade; `requisicao_itens.recebido`), `cancelar_transferencia` (diferença
+  não se cancela); a diferença antiga do teste (nº 73) convertida; conferência 6 × OK; ataque de teste no banco real
+  (almoxarifado e PCP tentando cancelar: recusados). Testado antes no demonstração (conversão de diferença antiga,
+  fluxo novo, sem motivo, cancelamentos, PCP recebendo no lugar do almoxarifado, assistente dando ciência; telas em
+  390/800/1280 px, claro e escuro).
+
 ## 17/12/2026 · v2.44.6 (só app) · PUBLICADA · Requisições: enviar mais do que foi pedido é normal (bobinas)
 - Correção pedida pelo dono: o aviso só aparece quando vai enviar MAIS DO QUE TEM no estoque. Mais do que foi
   pedido não avisa nada: bobina não é padronizada (pediu 20 kg, vai a bobina fechada de 21 ou 19 kg). A dica embaixo do
