@@ -298,6 +298,9 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
 - Próximas limpezas de teste NÃO mexem mais nas embalagens (viraram dado real): ajustar zerar_demonstracao.
 - ANTES: dono testa o fluxo da requisição no sistema (manuais em PDF entregues em 17/12: PCP, almoxarifado, comprador)
   e dá o OK; token novo do Supabase (o atual venceu); backup completo; conferência mostrada ao dono.
+- MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
+  (um PDF por pessoa, prints com números de onde clicar). Gerador guardado em `ferramentas/manuais/` (ver LEIA-ME):
+  `bash ferramentas/manuais/gerar_manuais.sh <saída> "Nome PCP,Nome almox,Nome comprador"` (os nomes o dono informa).
 
 ⏸ EM ESPERA (pedido do dono em 16/12/2026: "deixa em stand-by, depois eu volto aqui"):
 - DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no
