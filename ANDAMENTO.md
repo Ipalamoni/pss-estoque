@@ -11,6 +11,19 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
 
+## ✅ 17/12/2026 · v2.44.4 + BANCO v2.44 · REQUISIÇÃO: SÓ QUEM PEDIU CANCELA · APLICADO E PUBLICADO
+- Achado do dono no teste: o almoxarifado (e qualquer pessoa do PCP) conseguia cancelar a requisição de outra pessoa.
+  Agora só QUEM PEDIU (ou o administrador) cancela, e nunca com separação/envio em andamento; o almoxarifado só
+  atende ou desfaz a própria separação/envio (Transferências; depois de recebida, nada muda). Tela + banco.
+- Banco v2.44 aplicado em produção (conferência 4 × OK; ataque de teste como almoxarifado: recusado).
+
+## ✅ 17/12/2026 · BACKUP COMPLETO v2.44.4 entregue (`backup_artas_v2.44.4_2026-12-17.zip`, 9.2M; código `07cdc5a`)
+- Feito ANTES do banco v2.44 (banco de produção em 2.43.0). SHA-256 762d255c3b013f476d953efe0cb8cb6f162e4f9aa7dce5f1e43bab00e4d2de9a.
+- Varredura desde `6aded9e`: v2.44.0 a v2.44.4 (só telas), ferramenta dos manuais (`ferramentas/manuais/`), produtos
+  fictícios de teste EM065-EM067 (dados); nada novo fora do repositório (token do Supabase renovado: "claude-artas-4").
+- Testes: arquivos 176/176 idênticos; RESTAURAÇÃO OK (55 conferências, segurança igual à de produção item por item);
+  RECONSTRUÇÃO OK (10 telas iguais ao site oficial). Senha nova do usuário `conferencia` gerada e guardada só no rascunho.
+
 ## ✅ 17/12/2026 · v2.44.3 SEM "CONSUMO NO SETOR" NO ALMOXARIFADO/DEPÓSITO · PUBLICADA (só site)
 - A aba some para quem só trabalha em local de armazenagem; a lista de locais do consumo não tem mais Almoxarifado nem Depósito.
 
@@ -318,6 +331,8 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   (permitir_saldo_negativo = sim). Transferência nº 69 está "enviada": o almoxarifado cancela 2 vezes (enviada →
   separada → cancelada) e tudo volta. Proposta de proteção enviada ao dono. Também: consumo de 20,452 kg com 20,45 no
   PCP (PCP ficou −0,002 kg).
+  Depois o dono desfez o envio de 6.200 kg (EM065 voltou a 79,55 kg no Almoxarifado). Mas a EM015 "Emb primária
+  bisnaga" foi enviada SEM estoque: Almoxarifado −2 un, PCP −1 un (dado de teste; sai na limpeza).
   A requisição de "Emb primária bisnaga" (2 un) não pode ser atendida: todas as embalagens do site estão com saldo 0.
 - MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
   (um PDF por pessoa, prints com números de onde clicar). Gerador guardado em `ferramentas/manuais/` (ver LEIA-ME):

@@ -11,7 +11,11 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 - Pedido do dono depois do teste: o almoxarifado conseguia cancelar a requisição do PCP. Agora o botão "Cancelar" /
   "Encerrar o que falta" só aparece para QUEM FEZ a requisição (e para o administrador), e some enquanto houver
   separação ou envio em andamento. O almoxarifado só atende (ou desfaz a própria separação/envio em Transferências).
-- Banco v2.44 (`cancelar_requisicao`): a mesma regra vale no banco (ver a entrada do banco quando aplicado).
+- Banco v2.44 APLICADO em produção (17/12, depois do backup completo v2.44.4): `cancelar_requisicao` só aceita quem
+  pediu (solicitante) ou o administrador; recusa com separação/envio em andamento; motivo até 300 letras.
+  Conferência 4 × OK; ataque de teste no banco real (como almoxarifado, transação desfeita): recusado. Testado antes no
+  banco de demonstração (11 casos: almoxarifado, assistente, outro do PCP, sem motivo, quem pediu, com separação,
+  depois de desfazer a separação, admin, sem login).
 
 ## 17/12/2026 · v2.44.3 (só app) · PUBLICADA · Requisições: sem "Consumo no setor" em local de armazenagem
 - Pedido do dono: Almoxarifado e Depósito só GUARDAM, não consomem. A aba "Consumo no setor" some para quem só
