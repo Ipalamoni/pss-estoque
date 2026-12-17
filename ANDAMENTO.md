@@ -351,15 +351,14 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   Depois o dono desfez o envio de 6.200 kg (EM065 voltou a 79,55 kg no Almoxarifado). Mas a EM015 "Emb primária
   bisnaga" foi enviada SEM estoque: Almoxarifado −2 un, PCP −1 un (dado de teste; sai na limpeza).
   A requisição de "Emb primária bisnaga" (2 un) não pode ser atendida: todas as embalagens do site estão com saldo 0.
-- VÍDEO DE TREINAMENTO DA REQUISIÇÃO (pedido do dono, 17/12): gravado pelo Claude no modo demonstração (Playwright),
-  com LEGENDA + VOZ SINTÉTICA (piper, voz pt_BR "faber" medium, aprovada pelo dono). Roteiro: Juliano pede 1 embalagem em
-  un + 1 em kg → Carlos vê → separa e depois envia → outra separando e enviando de uma vez → Juliano recebe e confere
-  (um caso com falta + motivo) → diferença volta para o Carlos e ele recebe → Ivan vê no Kardex/Posição. MP4 para
-  WhatsApp (um geral ou um por pessoa). Fazer depois dos manuais. Ferramentas: `ferramentas/videos/` (transcrição) +
-  piper (instalar na sessão; voz baixada do huggingface.co, liberado no ambiente).
-- MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
-  (um PDF por pessoa, prints com números de onde clicar). Gerador guardado em `ferramentas/manuais/` (ver LEIA-ME):
-  `bash ferramentas/manuais/gerar_manuais.sh <saída> "Nome PCP,Nome almox,Nome comprador"` (os nomes o dono informa).
+- ✅ VÍDEO DE TREINAMENTO + MANUAIS DA REQUISIÇÃO (17/12/2026, entregues ao dono): 4 vídeos MP4 com legenda + voz
+  sintética (completo 5,6 min; PCP/Juliano 2,5; Almoxarifado/Carlos 2,2; Comprador/Ivan 1,3) + legenda .srt + 3 manuais
+  PDF (Juliano, Carlos, Ivan) com as telas novas. Roteiro: bobina 20 kg → 20; bobina 20 kg → bobina inteira de 21 kg
+  (separa e envia de uma vez); 200 caixas → 198 recebidas pelo CELULAR com motivo; 2 caixas voltam ao almoxarifado
+  ("Diferença não recebida" → Receber); comprador vê 1.000 → 802 caixas (Estoque por local + Kardex). Gerador único em
+  `ferramentas/manuais/` (roteiro = prints e vídeo) + `ferramentas/videos/` (voz piper pt_BR-faber, montagem). Ver os
+  LEIA-ME. Entregues pela pasta `manuais-requisicao/` (fora do git). Conferidos: fotos uma a uma, quadros do vídeo a
+  cada 10 s, sincronia voz × tela, transcrição da voz. PENDENTE DO DONO: assistir e dizer se quer ajuste.
 
 ⏸ EM ESPERA (pedido do dono em 16/12/2026: "deixa em stand-by, depois eu volto aqui"):
 - DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no

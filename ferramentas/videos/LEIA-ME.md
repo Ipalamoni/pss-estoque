@@ -21,3 +21,17 @@ Sai uma linha por frase com início–fim (mm:ss e segundos). O áudio é lido p
 - WhatsApp: `-c:v libx264 -crf 28 -preset veryfast -vf scale=-2:720 -c:a aac -b:a 96k`.
 - Conferir os cortes por quadros (`-ss <tempo> -frames:v 1`) antes de entregar.
 Vídeos e transcrições NÃO vão para o repositório (público): ficam só no rascunho do Claude e com o dono.
+
+## Vídeos de TREINAMENTO (o Claude grava as telas, com legenda e voz sintética)
+Voz aprovada pelo dono em 17/12/2026: **piper**, voz `pt_BR-faber-medium` (masculina, português do Brasil).
+```bash
+/tmp/artas-venv/bin/pip install -q piper-tts numpy
+mkdir -p /tmp/artas-vozes && cd /tmp/artas-vozes && for e in onnx onnx.json; do
+  curl -sLO "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.$e"; done
+```
+- `fala.py`: transforma cada frase em áudio (usado pelo roteiro durante a gravação; "kg" é falado "quilos").
+- `montar_video.py`: corta as telas carregando, encaixa cada fala no seu tempo, põe os cartões de abertura e
+  encerramento e gera o completo + um curto por pessoa (+ legenda `.srt`).
+- O roteiro do treinamento da requisição fica em `ferramentas/manuais/requisicao-roteiro.cjs` (o mesmo dos manuais):
+  `VIDEO=1 PIPER_PY=/tmp/artas-venv/bin/python PIPER_VOZ=/tmp/artas-vozes/pt_BR-faber-medium.onnx bash ferramentas/manuais/gerar_manuais.sh <saída> "PCP,Almox,Comprador"`
+- Cada passo: legenda + fala + ação ao mesmo tempo; o passo seguinte só começa quando a fala termina.

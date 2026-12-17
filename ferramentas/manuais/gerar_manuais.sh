@@ -5,9 +5,10 @@
 #
 # uso:  bash ferramentas/manuais/gerar_manuais.sh <pasta-de-saída> ["Nome PCP,Nome almox,Nome comprador"]
 #   REF=origin/main  (padrão) → manual da versão que está NO AR; REF=HEAD → versão do ramo atual (antes de publicar)
+#   VIDEO=1 PIPER_PY=<python com piper-tts> PIPER_VOZ=<voz .onnx> → também os vídeos de treinamento (ver ferramentas/videos/LEIA-ME.md)
 #
 # Os nomes das pessoas vêm só pela linha de comando (o repositório é público: nada de nomes aqui).
-# Quando a tela da requisição mudar: ajustar os passos em requisicao-prints.cjs (cliques e marcações)
+# Quando a tela da requisição mudar: ajustar os passos em requisicao-roteiro.cjs (cliques, marcações e falas do vídeo)
 # e os textos em requisicao-pdf.cjs (MANUAIS), rodar de novo e conferir cada foto antes de entregar.
 # Precisa: node + playwright (já instalados no ambiente do Claude Code), python3, git.
 # =====================================================================
@@ -33,6 +34,7 @@ export async function _q(login, sql) {
 }
 export async function _uid(login) { const b = await abrir(); return (await b.query('select user_id from perfis where usuario=$1', [login])).rows[0].user_id; }
 X
+cp "$AQUI/celular.html" "$SITE/celular.html"   # moldura de celular (cena do recebimento pelo celular)
 
 # 2) servidor local só enquanto gera
 PORTA=$((8200 + RANDOM % 600))
@@ -40,7 +42,16 @@ python3 -m http.server "$PORTA" --bind 127.0.0.1 --directory "$SITE" >/dev/null 
 SRV=$!; trap 'kill $SRV 2>/dev/null; rm -rf "$TMP"' EXIT
 for _ in $(seq 1 30); do curl -s -o /dev/null "http://127.0.0.1:$PORTA/index.html" && break; sleep 0.5; done
 
-# 3) prints e PDFs
-node "$AQUI/requisicao-prints.cjs" "$SAIDA/fotos" "http://127.0.0.1:$PORTA/index.html"
+# 3) prints e PDFs (o mesmo roteiro do vídeo, em modo "manual")
+node "$AQUI/requisicao-roteiro.cjs" "$SAIDA" "http://127.0.0.1:$PORTA/index.html" manual
 node "$AQUI/requisicao-pdf.cjs" "$SAIDA" "$NOMES"
-echo "Pronto: $SAIDA (PDFs) e $SAIDA/fotos (prints). Confira as fotos antes de entregar."
+
+# 4) vídeos (só com VIDEO=1): grava a tela com legenda e voz sintética e monta o completo + 1 curto por pessoa
+if [ "${VIDEO:-0}" = "1" ]; then
+  : "${PIPER_PY:?defina PIPER_PY (python com piper-tts e numpy)}" "${PIPER_VOZ:?defina PIPER_VOZ (voz .onnx)}"
+  rm -rf "$SAIDA/video-bruto"
+  PIPER_PY="$PIPER_PY" PIPER_VOZ="$PIPER_VOZ" node "$AQUI/requisicao-roteiro.cjs" "$SAIDA" "http://127.0.0.1:$PORTA/index.html" video
+  "$PIPER_PY" "$RAIZ/ferramentas/videos/montar_video.py" "$SAIDA/video-bruto" "$SAIDA/videos"
+  rm -rf "$SAIDA/videos/_tmp"
+fi
+echo "Pronto: $SAIDA (PDFs), $SAIDA/fotos (prints)${VIDEO:+ e $SAIDA/videos}. Confira as fotos (e assista aos vídeos) antes de entregar."

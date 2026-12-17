@@ -7,6 +7,16 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 17/12/2026 · Ferramenta (sem mudança no site) · Vídeos de treinamento + manuais da requisição atualizados
+- Roteiro ÚNICO `ferramentas/manuais/requisicao-roteiro.cjs`: o mesmo passo a passo gera os prints dos 3 manuais
+  (modo manual) e grava o vídeo (modo video: legenda, cursor, voz sintética em cada passo). Casos: 20 kg → 20 kg;
+  20 kg → bobina inteira de 21 kg; 200 caixas → 198 recebidas pelo celular com motivo e as 2 voltando ao almoxarifado;
+  comprador vendo o antes e o depois. Recebimento pelo celular numa moldura (`celular.html`, só na cópia de demonstração).
+- `ferramentas/videos/fala.py` (voz piper pt_BR-faber, aprovada pelo dono) e `montar_video.py` (corta as telas
+  carregando, encaixa as falas, cartões de abertura/fim; completo + 1 curto por pessoa + .srt).
+- `requisicao-pdf.cjs` com os textos novos (cada passo aponta a foto pelo nome; título de seção nunca sozinho no fim
+  da página); `gerar_manuais.sh` com `VIDEO=1`. Saiu o `requisicao-prints.cjs` (roteiro antigo).
+
 ## 17/12/2026 · v2.44.7 (app) + banco v2.46 · APLICADO E PUBLICADO · Diferença não recebida volta para "A receber" da origem
 - Pedido do dono depois do teste (PCP recebeu 1 kg de 1,550 kg): a diferença NÃO volta mais para "Separadas". Vai para
   "A receber" de quem enviou, num cartão laranja "Diferença não recebida" com o que não chegou e o motivo escrito por
