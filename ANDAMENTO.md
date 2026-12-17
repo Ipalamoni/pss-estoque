@@ -276,8 +276,12 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   padeiros, masseiras, linhas, fichas, fornecedores, frota, auditoria.
 - EMBALAGENS: apagar as fictícias (as que tiverem vínculo protegido: desativar) e carregar as 69 REAIS da planilha do dono
   (Estoque_Emb_16_12_2026.xlsx, fica só com o dono/rascunho; não vai ao repositório). Regras combinadas: "EP " na frente
-  dos 55 itens com nome de produto acabado (não nos que já dizem Caixa/Embalagem/Forma); corrigir só os erros de
-  digitação apontados; marcas com 1ª maiúscula (Prado, Gold Boys, Delamare, Chechel, Zelena, Schmidt, Guarany, Fornoya,
+  dos 55 itens com nome de produto acabado (não nos 14 que já dizem Caixa/Embalagem/Forma: códigos 29, 40, 86, 90 a
+  98, 104 e 105 da planilha); corrigir SÓ estes erros de digitação: BISNAGUNHA/BISNAGULHA→Bisnaguinha,
+  SCHIMTD/SHIMIDT→Schmidt, TRASPARENTE/TRASPARETE/TRANSPARENT→Transparente, "UM" (C/ 8 UM, 12 UM, 14 UM)→UN, CRAFT BUM→Craft
+  Bun, FORNOLHA→Fornoya, PANEONE→Panetone, FORMAR→Forma, "TRAD P SS"→Trad PSS (o resto do nome fica igual à planilha);
+  quantidades: tirar "KG", vírgula decimal; colunas Situação e Qtd. mínima a comprar não entram; código da planilha
+  fica no "Código no ERP" se for do ERP (confirmar), o sistema dá o EMxxx; marcas com 1ª maiúscula (Prado, Gold Boys, Delamare, Chechel, Zelena, Schmidt, Guarany, Fornoya,
   Craft Bun, Suave Sabor, Amarelinha); bobina em kg (sem contar bobinas), resto em un; local Almoxarifado; baixa SÓ por
   requisição; fornecedor e preço em branco; mínimo da planilha como ponto de partida.
 - Banco (pequena atualização, testar no demo): sigla "EP" maiúscula em nome_padrao + marcas novas; produto SEM CUSTO
