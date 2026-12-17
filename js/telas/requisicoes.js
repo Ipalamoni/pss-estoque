@@ -58,10 +58,12 @@ export function TelaRequisicoes() {
 }
 
 function CartaoReq({ r, acao }) {
-  const { dados, api, papeis, recarregar } = useApp();
+  const { dados, api, papeis, usuario, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
-  const podeEncerrar = pode(papeis, 'requisicao') || operaLocal(papeis, dados.mapa.local.get(r.origem_id));
-  const chegando = dados.transferencias.filter((t) => t.requisicao_id === r.id && t.situacao !== 'recebida');
+  const chegando = dados.transferencias.filter((t) => t.requisicao_id === r.id && (t.situacao === 'separada' || t.situacao === 'enviada'));
+  // v2.44.4 (banco v2.44): só QUEM PEDIU (ou o administrador) cancela; nunca com separação/envio em andamento.
+  // Quem atende (almoxarifado) não cancela: se não puder atender, a requisição fica pendente.
+  const podeEncerrar = (papeis.includes('admin') || (usuario?.user_id && usuario.user_id === r.solicitante_id)) && !chegando.length;
   async function encerrar() {
     let motivo = '';
     const parcial = r.itens.some((i) => Number(i.atendido) > 0);
