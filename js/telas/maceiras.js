@@ -190,7 +190,7 @@ function BlocoLinha({ bl, sems, fluxo, agora, mudou, aoAbrir }) {
 // texto do quadrado em 3 linhas curtas: estado · detalhe · tempo
 function textoEstado(dados, s) {
   switch (s.estado) {
-    case 'batendo': return [`Batendo · ${tempoTexto(s.min)}`, dados.mapa.ficha.get(s.batendo.ficha_id)?.nome,
+    case 'batendo': return [`Batendo ·\u00a0${String(tempoTexto(s.min)).replace(/ /g, '\u00a0')}`, dados.mapa.ficha.get(s.batendo.ficha_id)?.nome,   // quebra só depois de "Batendo"
       dados.mapa.operador.get(s.batendo.b?.operador_id)?.nome || ''];
     case 'livre': return ['Livre', 'pode iniciar', `livre há ${tempoTexto(s.min)}`];
     case 'livre_atencao': return ['Livre', 'tem base esperando', `livre há ${tempoTexto(s.min)}`];

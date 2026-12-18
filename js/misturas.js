@@ -7,7 +7,7 @@
 // VERDE = hoje / concluído · CINZA = secundário. Exceção: "Sim, devolver N bases" é amarelo.
 // Quem protege é o banco (funções v2.43); a tela só mostra e pergunta.
 // =====================================================================
-import { html, useState, useEffect, useApp, Modal, useAcao, avisar } from './ui.js';
+import { html, useState, useEffect, useApp, Modal, EtiquetaPendencia, useAcao, avisar } from './ui.js';
 import { num, hojeISO, somarDias, mensagemErro } from './util.js';
 import { Icone } from './icones.js';
 import { useFluxo } from './producao-util.js';
@@ -491,7 +491,8 @@ const TIPO_AVISO = { descarte: 'Perda apontada na pesagem', perda_massa: 'Perda 
   parada: 'Masseira parada para manutenção', emprestimo: 'Massa de outra linha' };
 
 // avisos COMPACTOS (vermelhos) na linha dos outros avisos; "Ver" abre a lista
-export function AlertasProducao({ engenharia }) {
+// etiquetas (v2.49): na aba Pesagem viram ETIQUETAS DE PENDÊNCIA na mesma linha das da pesagem (sem repetir avisos)
+export function AlertasProducao({ engenharia, etiquetas }) {
   const { dados, api, recarregar, podeFazer } = useApp();
   const a = useAlertasProducao(!!engenharia);
   const [ver, setVer] = useState(null);
@@ -521,8 +522,11 @@ export function AlertasProducao({ engenharia }) {
   const dicas = { sobras: 'O padeiro devolve pelo tablet (caixa amarela "Sobra de ontem"). Sem devolver, a conta não fecha.',
     nr: 'Quem deve receber é a masseira (envios) ou a pesagem (devoluções).', atras: 'Só a engenharia muda o dia das bases. A pesagem vê "Esperando a engenharia remarcar" no card.',
     div: 'Envio da pesagem: a própria pesagem resolve (envia de novo ou aponta a perda). Devolução da masseira: confira com a pesagem e a masseira.', av: '' };
-  return html`<div class="avisos-linha" role="status">${chips.map((c) => html`<div class="aviso-chip aviso-chip-vermelho" key=${c.id}>
-      <${Icone} nome="aviso" tam=${18} /><span>${c.txt}</span><button type="button" class="btn btn-sec btn-peq" onClick=${() => setVer(c.id)}>${c.botao || 'Ver'}</button></div>`)}</div>
+  const lista = etiquetas
+    ? chips.map((c) => html`<${EtiquetaPendencia} key=${c.id} cor="vermelho" texto=${c.txt} acao=${c.botao || 'Ver'} aoTocar=${() => setVer(c.id)} />`)
+    : html`<div class="avisos-linha" role="status">${chips.map((c) => html`<div class="aviso-chip aviso-chip-vermelho" key=${c.id}>
+      <${Icone} nome="aviso" tam=${18} /><span>${c.txt}</span><button type="button" class="btn btn-sec btn-peq" onClick=${() => setVer(c.id)}>${c.botao || 'Ver'}</button></div>`)}</div>`;
+  return html`${lista}
     ${ver && html`<${Modal} titulo=${titulos[ver]} aoFechar=${() => setVer(null)}
       rodape=${ver === 'av' && podeFazer('programacao') ? html`<button class="btn btn-sec" onClick=${() => setVer(null)}>Fechar</button>
         <button class="btn btn-azul" disabled=${ocupado} onClick=${ciente}>Ciente de todos</button>` : null}>

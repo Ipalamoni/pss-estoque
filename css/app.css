@@ -2565,3 +2565,6 @@ html[data-tema="escuro"] .lm-mac.s-vermelho { --c: #e0574b; --cf: #3b2321; --ct:
 .lm-batendo-topo .ep-botao { width: 100%; min-height: 72px; height: auto; }
 .lm-batendo-topo > .btn-discreto { align-self: center; }
 .lm-mac-pronta { font-size: .85rem; color: var(--texto-2); font-style: italic; line-height: 1.2; }
+.lm-batendo-topo .ep-botao { flex: none; min-height: 80px; max-height: 96px; }
+.lm-mac.s-verde .lm-mac-estado { flex-wrap: nowrap; }
+.lm-mac.s-verde .lm-mac-estado span { white-space: normal; text-align: center; }

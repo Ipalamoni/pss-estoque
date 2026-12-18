@@ -47,7 +47,8 @@ const BotaoPerda = ({ aoTocar }) => html`<button type="button" class="btn btn-pe
 // AVISOS DA PESAGEM (v2.49, decisão 005 › B + premissa de 17/12): ETIQUETAS DE PENDÊNCIA compactas ao lado do
 // título (nada de faixa). Cada uma diz o que aconteceu e a ação ("Resolver", "Receber", "Ver").
 // VERMELHO só o que a pesagem resolve (diferença no recebimento, devolução para receber); CINZA = só para saber.
-function AvisosPesagem({ difEnvio, devolucoes, naoRecebidos, passouNa, eng, irPara }) {
+// soMinhas: na aba da engenharia os avisos dela (AlertasProducao) já mostram diferença, dia que passou e não recebidos
+function AvisosPesagem({ difEnvio, devolucoes, naoRecebidos, passouNa, eng, irPara, soMinhas }) {
   const [ver, setVer] = useState(null);
   const qDif = difEnvio.reduce((t, ls) => t + somar(ls), 0);
   const qPas = somar(passouNa);
@@ -57,7 +58,7 @@ function AvisosPesagem({ difEnvio, devolucoes, naoRecebidos, passouNa, eng, irPa
     nD > 0 && { id: 'dev', cor: 'vermelho', icone: 'devolver', num: nD, txt: `${nD === 1 ? 'devolução' : 'devoluções'} da masseira`, bt: 'Receber', ir: 'transf' },
     passouNa.length > 0 && { id: 'pas', cor: eng ? 'vermelho' : 'cinza', icone: 'relogio', num: nq(qPas), txt: `${concorda(qPas, 'base', 'bases')} de dia que passou${eng ? '' : ': a engenharia remarca'}`, bt: eng ? 'Remarcar' : 'Ver', ir: 'na' },
     nR > 0 && { id: 'nr', cor: 'cinza', num: nR, txt: `${nR === 1 ? 'envio não recebido' : 'envios não recebidos'} pela masseira`, bt: 'Ver' },
-  ].filter(Boolean);
+  ].filter(Boolean).filter((c) => !soMinhas || c.id === 'dev');
   if (!chips.length) return null;
   return html`${chips.map((c) => html`<${EtiquetaPendencia} key=${c.id} cor=${c.cor} icone=${c.icone} numero=${c.num} texto=${c.txt} acao=${c.bt}
       aoTocar=${() => (c.ir ? irPara(c.ir) : setVer(c.id))} />`)}
@@ -74,7 +75,7 @@ const porData = (lista, campo = 'data') => { const m = new Map(); lista.forEach(
 // o que já aconteceu com as bases daquela receita/dia (Transferido, Agendado, Recebido, Voltando).
 // titulo (tablet): o painel desenha o cabeçalho da tela, com as etiquetas de pendência ao lado do título e o
 // "Pesagem avulsa" à direita; faixa = aviso de mudança da programação ("Entendi" + senha), logo abaixo do título.
-export function PainelPesagem({ comOperador = (f) => f(null), engenharia, titulo, faixa }) {
+export function PainelPesagem({ comOperador = (f) => f(null), engenharia, titulo, faixa, alertasEng }) {
   const { dados, podeFazer } = useApp();
   const h = hojeISO();
   const pesa = podeFazer('saida_receita');
@@ -162,9 +163,9 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia, titulo
     .sort((a, b) => a.data.localeCompare(b.data) || ordemP(a, b)).map((p) => ({ id: p.id, data: p.data, falta: falta(p) }));
   const nomeT = (ls, t) => { const fId = ls[0]?.ficha_id || dados.mapa.produto.get(dados.transfItens.find((i) => i.transferencia_id === t?.id)?.produto_id)?.ficha_id; return fId ? nomeBase(fId) : 'Base'; };
 
-  const etiquetas = html`<${AvisosPesagem} difEnvio=${difEnvio} devolucoes=${devolucoes} naoRecebidos=${naoRecebidos} passouNa=${passouNa} eng=${eng}
-      irPara=${setAba} />`;
-  const temPend = difEnvio.length > 0 || devolucoes.length > 0 || passouNa.length > 0 || naoRecebidos.length > 0;
+  const etiquetas = html`${alertasEng}<${AvisosPesagem} difEnvio=${difEnvio} devolucoes=${devolucoes} naoRecebidos=${naoRecebidos} passouNa=${passouNa} eng=${eng}
+      irPara=${setAba} soMinhas=${!!alertasEng} />`;
+  const temPend = !!alertasEng || difEnvio.length > 0 || devolucoes.length > 0 || passouNa.length > 0 || naoRecebidos.length > 0;
   const botaoAvulsa = pesa && html`<button type="button" class="btn btn-contorno btn-pop" onClick=${() => abrir('avulsa', {})}><${Icone} nome="mais" tam=${20} /> Pesagem avulsa</button>`;
   return html`${titulo && html`<${Cabecalho} titulo=${titulo} semVoltar semTrilha pendencias=${temPend && etiquetas}>${botaoAvulsa}</${Cabecalho}>`}
   ${faixa}

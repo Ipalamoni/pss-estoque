@@ -105,7 +105,7 @@ export function TelaProgramacao() {
     <${AvisoPesagem} />
     <${Abas} abas=${[{ id: 'dia', icone: 'programacao', titulo: 'Programação do dia' }, ...(pesagem || engenharia ? [{ id: 'pesagem', icone: 'balanca', titulo: 'Pesagem (bases)' }] : []),
       ...(engenharia ? [{ id: 'quadro', icone: 'masseira', titulo: 'Quadro das masseiras' }] : []), { id: 'periodo', icone: 'relatorios', titulo: 'Programado × produzido (período)' }]} ativa=${aba} aoMudar=${setAba} />
-    ${aba === 'pesagem' ? html`<${AlertasProducao} engenharia=${engenharia} /><${PainelPesagem} engenharia=${engenharia} />`
+    ${aba === 'pesagem' ? html`<${PainelPesagem} engenharia=${engenharia} alertasEng=${engenharia && html`<${AlertasProducao} engenharia etiquetas />`} />`
       : aba === 'quadro' ? html`<${QuadroMaceiras} dia=${dia} setDia=${setDia} SeletorDia=${SeletorDia} />` : aba === 'dia' ? html`<${ProgramacaoDia} dia=${dia} setDia=${setDia} engenharia=${engenharia} pesagem=${pesagem} />
       ${podeFazer('previsao_producao') && html`<${ResumoPrevisao} dia=${dia} />`}`
       : html`<${ProgramacaoPeriodo} aoAbrirDia=${(d) => { setDia(d); setAba('dia'); }} />`}`;
