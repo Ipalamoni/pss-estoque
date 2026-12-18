@@ -6,7 +6,7 @@
 // (empréstimo) ficam registradas no banco, com o padeiro (nome + senha de 6 números).
 // v2.27.1: cada AÇÃO pede o padeiro e ele SAI sozinho depois da ação. Olhar a tela é livre, sem senha.
 // =====================================================================
-import { html, useState, useEffect, useRef, useApp, Cabecalho, Modal, Campo, Numero, Escolher, Etiqueta, Carregando, Vazio, useAcao, confirmar, avisar, n } from '../ui.js';
+import { html, useState, useEffect, useRef, useApp, Cabecalho, EtiquetaPendencia, Modal, Campo, Numero, Escolher, Etiqueta, Carregando, Vazio, useAcao, confirmar, avisar, n } from '../ui.js';
 import { qtd, num, qu, hojeISO, mensagemErro, pl } from '../util.js';
 import { Icone } from '../icones.js';
 import { EntrarOperador } from '../entrar-operador.js';
@@ -69,8 +69,6 @@ export function TelaMaceiras() {
   const qChegando = dados.transfItens.filter((i) => chegando.some((t) => t.id === i.transferencia_id)).reduce((s, i) => s + Number(i.quantidade), 0);
   // bateladas batendo agora (as de hoje e as esquecidas de ontem)
   const emProd = fluxo.bateladas.filter((b) => b.situacao === 'em_producao').sort((a, b) => String(a.iniciada_em).localeCompare(String(b.iniciada_em)));
-  const resumoChegando = [...dados.transfItens.filter((i) => chegando.some((t) => t.id === i.transferencia_id))
-    .reduce((m, i) => { const d = dados.mapa.produto.get(i.produto_id)?.descricao || 'Base'; return m.set(d, (m.get(d) || 0) + Number(i.quantidade)); }, new Map()).entries()];
   const sair = () => setOperador(null);   // depois de cada ação o padeiro sai (a próxima pede a senha de novo)
   const exigir = (f) => () => { if (!opera) return avisar('Só o padeiro (ou o PCP) opera esta tela.', 'aviso'); if (!operador) { pendente.current = f; return setTrocar(true); } f(); };
   const exigirAcao = (f) => exigir2(opera, operador, setTrocar, f, pendente);
@@ -78,7 +76,13 @@ export function TelaMaceiras() {
   const blocos = blocosDasLinhas(dados, maceiras, fluxo.fluxo.filter((l) => l.data === hoje));
   const mAberta = aberta && dados.mapa.maceira.get(aberta);
 
-  return html`<${Cabecalho} titulo="Produção Masseiras" semVoltar=${soPadeiro} semTrilha=${soPadeiro} />
+  // v2.49 (premissa de 17/12): "Chegando da pesagem" é ETIQUETA DE PENDÊNCIA ao lado do título (nada de faixa);
+  // só aparece quando chegou base. "Saída avulsa" fica à direita do título, como botão discreto.
+  const etiquetaChegando = chegando.length > 0 && html`<${EtiquetaPendencia} cor="azul" icone="caminhao" numero=${num(qChegando, 0)}
+    texto=${`${qChegando === 1 ? 'base chegando' : 'bases chegando'} da pesagem`} acao="Receber" aoTocar=${exigir(() => setReceber(true))} />`;
+  return html`<${Cabecalho} titulo="Produção Masseiras" semVoltar=${soPadeiro} semTrilha=${soPadeiro} pendencias=${etiquetaChegando}>
+    <button class="btn btn-discreto lm-atalho" onClick=${exigir(() => setAvulsa(true))}><${Icone} nome="saidas" tam=${20} /> Saída avulsa</button>
+  </${Cabecalho}>
   <div class="maceiras-tela">
     ${sobras.length > 0 && html`<section class="sobra-ontem" aria-labelledby="tit-sobra">
       <div class="so-cab"><span class="so-ico" aria-hidden="true"><${Icone} nome="aviso" tam=${26} /></span>
@@ -90,11 +94,6 @@ export function TelaMaceiras() {
           <${Icone} nome="devolver" tam=${24} /> Devolver</button></div>`; })}</div>
     </section>`}
     ${avisos.length > 0 && html`<${FaixaAviso} avisos=${avisos} setor="masseira" podeConfirmar=${opera} esperando="Aguardando o padeiro confirmar no tablet." aoEntendi=${() => setCiente(true)} />`}
-    ${chegando.length > 0 && html`<section class="faixa-receber" role="status">
-      <div class="fr-texto"><${Icone} nome="caminhao" tam=${40} /><div><b>CHEGOU BASE DA PESAGEM</b>
-        <ul>${resumoChegando.map(([d, q]) => { const r = d.replace(/^Base – /, ''); return html`<li key=${d}><span class="fr-qtd">${num(q, 0)} ×</span> <b class="fr-receita">${r.charAt(0).toUpperCase() + r.slice(1)}</b></li>`; })}</ul></div></div>
-      <button class="fr-botao" onClick=${exigir(() => setReceber(true))}><${Icone} nome="finalizar" tam=${30} /> RECEBER BASE</button>
-    </section>`}
     ${emProd.length > 0 && html`<section class="em-producao" aria-labelledby="tit-em-producao">
       <h2 class="faixa-secao" id="tit-em-producao">Masseiras em produção</h2>
       <div class="ep-lista">${emProd.map((b) => {
@@ -113,12 +112,7 @@ export function TelaMaceiras() {
         </div>`;
       })}</div>
     </section>`}
-    <div class="lm-atalhos">
-      ${!opera && html`<div class="alerta">Visualização: só o padeiro (ou o PCP) inicia bateladas nesta tela.</div>`}
-      <button class=${'btn btn-discreto lm-atalho' + (qChegando > 0 ? ' chegando' : '')} disabled=${!chegando.length} onClick=${exigir(() => setReceber(true))}>
-        <${Icone} nome="caminhao" tam=${20} /> Chegando da pesagem: <b>${num(qChegando, 0)}</b>${chegando.length > 0 ? ' · Receber' : ''}</button>
-      <button class="btn btn-discreto lm-atalho" onClick=${exigir(() => setAvulsa(true))}><${Icone} nome="saidas" tam=${20} /> Saída avulsa (farinha para máquina, óleo…)</button>
-    </div>
+    ${!opera && html`<p class="nota lm-so-ver">Visualização: só o padeiro (ou o PCP) inicia bateladas nesta tela.</p>`}
 
     ${!maceiras.length && html`<${Vazio} texto="Nenhuma masseira cadastrada. Cadastre em Cadastros › Masseiras e operadores." />`}
     <div class="lm-blocos">${blocos.map((bl) => html`<${BlocoLinha} key=${bl.l?.id || 'sem'} bl=${bl} sems=${sems} fluxo=${fluxo} agora=${agora}

@@ -7,7 +7,7 @@
 //        (data de hoje = vai na hora; data futura = agendado, os padeiros só veem a partir das 00:00 do dia).
 // O mesmo painel aparece na tela "Programação e pesagem" (aba Pesagem), sem pedir a senha (quem entrou é quem fez).
 // =====================================================================
-import { html, useState, useEffect, useApp, Cabecalho, Modal, Campo, Numero, Escolher, Carregando, Abas, useAcao, avisar, n } from '../ui.js';
+import { html, useState, useEffect, useApp, Cabecalho, EtiquetaPendencia, Modal, Campo, Numero, Escolher, Carregando, Abas, useAcao, avisar, n } from '../ui.js';
 // v2.49 (decisão 005): "Apontar perda" direto no card (antes no "Mais ações"); "Mudar o dia" só a engenharia;
 // avisos da pesagem com o que fazer e um botão; a diferença no recebimento a própria pesagem resolve.
 import { num, qu, hojeISO, somarDias, diaLocal } from '../util.js';
@@ -22,10 +22,10 @@ import { FaixaGrupo, CardMistura, Numeros, Marca, ModalUsar, ModalEnviar, ModalR
 export function TelaPesagemTablet() {
   const [pedindo, setPedindo] = useState(null);     // função que roda depois do nome + senha
   const comOperador = (f) => setPedindo(() => f);
-  return html`<${Cabecalho} titulo="Pesagem" semVoltar semTrilha />
-  <div class="pesagem-tablet">
-    <${AvisoPesagem} comOperador=${(f) => comOperador((op) => f(op))} />
-    <${PainelPesagem} comOperador=${comOperador} />
+  // v2.49: o título fica dentro do painel, com as ETIQUETAS DE PENDÊNCIA ao lado (premissa de 17/12: nada de faixa)
+  return html`<div class="pesagem-tablet">
+    <${PainelPesagem} comOperador=${comOperador} titulo="Pesagem"
+      faixa=${html`<${AvisoPesagem} comOperador=${(f) => comOperador((op) => f(op))} />`} />
     ${pedindo && html`<${EntrarOperador} area="pesagem" titulo="Quem vai fazer?" aoFechar=${() => setPedindo(null)}
       aoEntrar=${(o) => { const f = pedindo; setPedindo(null); setTimeout(() => f(o), 0); }} />`}
   </div>`;
@@ -44,22 +44,23 @@ const porTransfDe = (ls) => [...ls.reduce((m, l) => m.set(l.transferencia_id, [.
 // v2.49: "Apontar perda" direto no card: contorno vermelho, ícone de lixeira (nada de "Mais ações")
 const BotaoPerda = ({ aoTocar }) => html`<button type="button" class="btn btn-perigo-contorno btn-acao" onClick=${aoTocar}><${Icone} nome="lixeira" tam=${20} /> Apontar perda</button>`;
 
-// AVISOS DA PESAGEM (v2.49, decisão 005 › B): cada aviso diz o que aconteceu e tem um botão.
+// AVISOS DA PESAGEM (v2.49, decisão 005 › B + premissa de 17/12): ETIQUETAS DE PENDÊNCIA compactas ao lado do
+// título (nada de faixa). Cada uma diz o que aconteceu e a ação ("Resolver", "Receber", "Ver").
 // VERMELHO só o que a pesagem resolve (diferença no recebimento, devolução para receber); CINZA = só para saber.
 function AvisosPesagem({ difEnvio, devolucoes, naoRecebidos, passouNa, eng, irPara }) {
   const [ver, setVer] = useState(null);
   const qDif = difEnvio.reduce((t, ls) => t + somar(ls), 0);
   const qPas = somar(passouNa);
+  const nR = naoRecebidos.length; const nD = devolucoes.length;
   const chips = [
-    difEnvio.length > 0 && { id: 'dif', cor: 'vermelho', txt: `${bases(qDif)} com diferença no recebimento`, bt: 'Resolver', ir: 'transf' },
-    devolucoes.length > 0 && { id: 'dev', cor: 'vermelho', txt: `${devolucoes.length === 1 ? '1 devolução' : `${devolucoes.length} devoluções`} para receber`, bt: 'Receber', ir: 'transf' },
-    passouNa.length > 0 && { id: 'pas', cor: eng ? 'vermelho' : 'cinza', txt: `${bases(qPas)} de dia que passou: ${eng ? 'remarque' : 'esperando a engenharia remarcar'}`, bt: eng ? 'Remarcar' : 'Ver', ir: 'na' },
-    naoRecebidos.length > 0 && { id: 'nr', cor: 'cinza', txt: `${naoRecebidos.length === 1 ? '1 envio liberado' : `${naoRecebidos.length} envios liberados`} e não ${naoRecebidos.length === 1 ? 'recebido' : 'recebidos'}`, bt: 'Ver' },
+    difEnvio.length > 0 && { id: 'dif', cor: 'vermelho', num: nq(qDif), txt: `${concorda(qDif, 'base', 'bases')} com diferença no recebimento`, bt: 'Resolver', ir: 'transf' },
+    nD > 0 && { id: 'dev', cor: 'vermelho', icone: 'devolver', num: nD, txt: `${nD === 1 ? 'devolução' : 'devoluções'} da masseira`, bt: 'Receber', ir: 'transf' },
+    passouNa.length > 0 && { id: 'pas', cor: eng ? 'vermelho' : 'cinza', icone: 'relogio', num: nq(qPas), txt: `${concorda(qPas, 'base', 'bases')} de dia que passou${eng ? '' : ': a engenharia remarca'}`, bt: eng ? 'Remarcar' : 'Ver', ir: 'na' },
+    nR > 0 && { id: 'nr', cor: 'cinza', num: nR, txt: `${nR === 1 ? 'envio não recebido' : 'envios não recebidos'} pela masseira`, bt: 'Ver' },
   ].filter(Boolean);
   if (!chips.length) return null;
-  return html`<div class="avisos-linha" role="status">${chips.map((c) => html`<div class=${'aviso-chip aviso-chip-' + c.cor} key=${c.id}>
-      <${Icone} nome=${c.cor === 'vermelho' ? 'aviso' : 'info'} tam=${18} /><span>${c.txt}</span>
-      <button type="button" class="btn btn-sec btn-peq" onClick=${() => (c.ir ? irPara(c.ir) : setVer(c.id))}>${c.bt}</button></div>`)}</div>
+  return html`${chips.map((c) => html`<${EtiquetaPendencia} key=${c.id} cor=${c.cor} icone=${c.icone} numero=${c.num} texto=${c.txt} acao=${c.bt}
+      aoTocar=${() => (c.ir ? irPara(c.ir) : setVer(c.id))} />`)}
     ${ver === 'nr' && html`<${Modal} semProtecao titulo="Envios liberados e não recebidos" aoFechar=${() => setVer(null)}>
       <p class="nota">Só para saber: quem recebe é a masseira (envios) ou a pesagem (devoluções). A engenharia também vê.</p>
       <ul class="lista-alertas">${naoRecebidos.map((t) => html`<li key=${t.transferencia_id}>${t.devolucao ? 'Devolução da masseira' : 'Envio da pesagem'} nº ${t.transferencia_id} · ${bases(t.quantidade)} · liberado ${diaTexto(t.liberado)}</li>`)}</ul>
@@ -71,7 +72,9 @@ const porData = (lista, campo = 'data') => { const m = new Map(); lista.forEach(
 // 2ª revisão dos prints (13/12): abas A pesar · Na pesagem (só o que está aqui e disponível) · Transferências
 // (enviado, agendado, voltando, diferença) · Feito hoje · Atrasados (só aparece quando há). Cada card mostra à direita
 // o que já aconteceu com as bases daquela receita/dia (Transferido, Agendado, Recebido, Voltando).
-export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
+// titulo (tablet): o painel desenha o cabeçalho da tela, com as etiquetas de pendência ao lado do título e o
+// "Pesagem avulsa" à direita; faixa = aviso de mudança da programação ("Entendi" + senha), logo abaixo do título.
+export function PainelPesagem({ comOperador = (f) => f(null), engenharia, titulo, faixa }) {
   const { dados, podeFazer } = useApp();
   const h = hojeISO();
   const pesa = podeFazer('saida_receita');
@@ -86,7 +89,7 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const fluxo = useFluxo(de, ate);
   const prods = useProducoes(h, h, null);
   const alertas = useAlertasProducao(true);
-  if (!fluxo || !prods) return html`<${Carregando} />`;
+  if (!fluxo || !prods) return html`${titulo && html`<${Cabecalho} titulo=${titulo} semVoltar semTrilha />`}<${Carregando} />`;
   const fx = new Map((fluxo.fluxo || []).map((x) => [x.programacao_id, x]));
   const pesado = (pg) => Number(fx.get(pg.id)?.pesado || 0);
   const falta = (pg) => Math.max(Number(pg.quantidade) - pesado(pg), 0);
@@ -159,12 +162,14 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
     .sort((a, b) => a.data.localeCompare(b.data) || ordemP(a, b)).map((p) => ({ id: p.id, data: p.data, falta: falta(p) }));
   const nomeT = (ls, t) => { const fId = ls[0]?.ficha_id || dados.mapa.produto.get(dados.transfItens.find((i) => i.transferencia_id === t?.id)?.produto_id)?.ficha_id; return fId ? nomeBase(fId) : 'Base'; };
 
-  return html`<div class="painel-pesagem">
-    ${pesa && html`<div class="pp-topo">
-      <button type="button" class="btn btn-contorno btn-pop" onClick=${() => abrir('avulsa', {})}><${Icone} nome="mais" tam=${20} /> Pesagem avulsa (fora da programação)</button>
-    </div>`}
-    <${AvisosPesagem} difEnvio=${difEnvio} devolucoes=${devolucoes} naoRecebidos=${naoRecebidos} passouNa=${passouNa} eng=${eng}
-      irPara=${setAba} />
+  const etiquetas = html`<${AvisosPesagem} difEnvio=${difEnvio} devolucoes=${devolucoes} naoRecebidos=${naoRecebidos} passouNa=${passouNa} eng=${eng}
+      irPara=${setAba} />`;
+  const temPend = difEnvio.length > 0 || devolucoes.length > 0 || passouNa.length > 0 || naoRecebidos.length > 0;
+  const botaoAvulsa = pesa && html`<button type="button" class="btn btn-contorno btn-pop" onClick=${() => abrir('avulsa', {})}><${Icone} nome="mais" tam=${20} /> Pesagem avulsa</button>`;
+  return html`${titulo && html`<${Cabecalho} titulo=${titulo} semVoltar semTrilha pendencias=${temPend && etiquetas}>${botaoAvulsa}</${Cabecalho}>`}
+  ${faixa}
+  <div class="painel-pesagem">
+    ${!titulo && (pesa || temPend) && html`<div class="pp-topo"><div class="etiq-pend-lista" role="status">${temPend && etiquetas}</div>${botaoAvulsa}</div>`}
     <${Abas} abas=${abas} ativa=${abaAtiva} aoMudar=${setAba} />
 
     ${abaAtiva === 'apesar' && html`

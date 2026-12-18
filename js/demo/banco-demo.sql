@@ -12029,6 +12029,640 @@ select 'Funções que alguém SEM LOGIN pode executar',
 union all
 select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.43.0') then 'OK (2.43.0)' else 'ATENÇÃO' end;
 
+
+-- =====================================================================
+-- ATUALIZAÇÃO DO BANCO v2.44 (17/12/2026) · REQUISIÇÃO: SÓ QUEM PEDIU CANCELA
+-- Pedido do dono depois do teste: o almoxarifado (quem ATENDE) conseguia cancelar a requisição do PCP; e qualquer
+-- pessoa com o papel de pedir conseguia cancelar a de outra pessoa.
+-- Regra nova (cancelar_requisicao):
+--   • só QUEM FEZ a requisição (solicitante) cancela; o administrador também (emergência: pessoa saiu, erro).
+--     O almoxarifado NÃO cancela: se não puder atender, a requisição fica pendente.
+--   • "Cancelar" só se NADA foi separado nem enviado.
+--   • "Encerrar o que falta" (já chegou uma parte) só se NÃO houver separação/envio em andamento.
+-- Continua igual: a separação (antes de enviar) e o envio (antes de receber) são desfeitos por quem atende, em
+-- Transferências (cancelar_transferencia); depois de recebida, nada muda.
+-- Idempotente; conferência no fim.
+-- =====================================================================
+
+create or replace function public.cancelar_requisicao(p_id bigint, p_motivo text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare r public.requisicoes;
+begin
+  if not public.usuario_ativo() then raise exception 'Usuário inativo.' using errcode = '42501'; end if;
+  select * into r from public.requisicoes where id = p_id for update;
+  if not found then raise exception 'Requisição não encontrada.'; end if;
+  if not (r.solicitante_id = auth.uid() or 'admin' = any(public.meus_papeis())) then
+    raise exception 'Só quem fez a requisição pode cancelar.' using errcode = '42501';
+  end if;
+  if nullif(btrim(coalesce(p_motivo,'')), '') is null then raise exception 'Informe o motivo.'; end if;
+  if length(btrim(p_motivo)) > 300 then raise exception 'Motivo muito longo (até 300 letras).'; end if;
+  if r.situacao in ('atendida','encerrada','cancelada') then raise exception 'Esta requisição já está %.', r.situacao; end if;
+  if exists (select 1 from public.transferencias where requisicao_id = p_id and situacao in ('separada','enviada')) then
+    raise exception 'O almoxarifado já separou ou enviou material desta requisição. Espere chegar (ou o almoxarifado desfazer o envio) para cancelar o que falta.';
+  end if;
+  if exists (select 1 from public.requisicao_itens where requisicao_id = p_id and atendido > 0) then
+    -- já chegou uma parte: encerra o que falta
+    update public.requisicoes set situacao = 'encerrada', encerrada_em = now(), encerrada_por = auth.uid(), encerrada_motivo = btrim(p_motivo) where id = p_id;
+  else
+    update public.requisicoes set situacao = 'cancelada', encerrada_em = now(), encerrada_por = auth.uid(), encerrada_motivo = btrim(p_motivo) where id = p_id;
+  end if;
+end $$;
+revoke execute on function public.cancelar_requisicao(bigint, text) from public, anon;
+grant execute on function public.cancelar_requisicao(bigint, text) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.44.0', 'Requisição: só quem pediu (ou o administrador) cancela; nunca com separação/envio em andamento')
+on conflict (versao) do nothing;
+
+-- CONFERÊNCIA
+select 'Cancelar requisição: só quem pediu ou admin' as item,
+       case when pg_get_functiondef('public.cancelar_requisicao(bigint,text)'::regprocedure) like '%solicitante_id = auth.uid()%'
+             and pg_get_functiondef('public.cancelar_requisicao(bigint,text)'::regprocedure) not like '%_opera_local%' then 'OK' else 'ATENÇÃO' end as situacao
+union all
+select 'Cancelar requisição: bloqueia com separação/envio em andamento',
+       case when pg_get_functiondef('public.cancelar_requisicao(bigint,text)'::regprocedure) like '%situacao in (''separada'',''enviada'')%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Cancelar requisição: fechada para quem não tem login',
+       case when not has_function_privilege('anon', 'public.cancelar_requisicao(bigint,text)', 'execute')
+             and has_function_privilege('authenticated', 'public.cancelar_requisicao(bigint,text)', 'execute') then 'OK' else 'ATENÇÃO' end
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.44.0') then 'OK (2.44.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- ATUALIZAÇÃO DO BANCO v2.46 (17/12/2026) · DIFERENÇA NÃO RECEBIDA VOLTA PARA "A RECEBER" DA ORIGEM
+-- (a v2.45 está reservada para a Decisão 005, em espera; esta não mexe em nada dela)
+-- Pedido do dono depois do teste: o PCP recebeu 1 kg de 1,550 kg; a diferença voltava para "Separadas" do almoxarifado.
+-- Regra nova (SÓ material de ESTOQUE; pesagem ↔ masseiras continuam como antes):
+--   • a diferença vira uma transferência "enviada" do destino para a ORIGEM, marcada como DIFERENÇA, com o motivo
+--     escrito por quem recebeu; aparece em "A receber" da origem como "Diferença não recebida";
+--   • quem trabalha na origem clica "Receber" (ciência: quem e quando) e TUDO volta para o disponível dela; sem mudar
+--     quantidade, sem nova diferença, sem cancelar (se o estoque estiver errado, o acerto é por inventário);
+--   • a REQUISIÇÃO continua como estava (atendida): a diferença é só informação; o item da requisição guarda agora o
+--     que CHEGOU (requisicao_itens.recebido) para o histórico mostrar pedido × enviado × recebido;
+--   • diferenças antigas de estoque que estavam em "Separadas" são convertidas para o fluxo novo.
+-- Idempotente; conferência no fim.
+-- =====================================================================
+
+alter table public.transferencias add column if not exists diferenca boolean not null default false;
+alter table public.requisicao_itens add column if not exists recebido numeric(14,4);
+
+CREATE OR REPLACE FUNCTION public.receber_transferencia(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare t public.transferencias; it record; v_rec numeric; v_q2 numeric; v_dif numeric; v_nova bigint; v_tem_dif boolean := false;
+        v_oper bigint := (p->>'operador_id')::bigint; v_j jsonb;
+        v_pes bigint := public._local_tipo('pesagem'); v_mac bigint := public._local_tipo('maceiras');
+        v_devol boolean; v_mist boolean; l record; v_falta numeric; v_id bigint; v_recebido_tot numeric := 0; v_env_tot numeric := 0;
+        v_estoque boolean; v_ant public.transferencias;
+begin
+  select * into t from public.transferencias where id = (p->>'id')::bigint for update;
+  if not found then raise exception 'Transferência não encontrada.'; end if;
+  perform public._exigir_local(t.destino_id);
+  if v_oper is not null and not public._operador_ok(v_oper, p->>'pin') then raise exception 'Senha do padeiro incorreta.'; end if;
+  if v_oper is not null then perform set_config('artas.operador', v_oper::text, true); end if;
+  if t.situacao <> 'enviada' then raise exception 'Esta transferência está % (só dá para receber o que foi enviado).', t.situacao; end if;
+  -- v2.43: envio agendado só pode ser recebido a partir das 00:00 (Brasília) da data de produção
+  if t.liberar_em is not null and t.liberar_em > public._hoje() then
+    raise exception 'Este envio é para a produção de % (%): só pode ser recebido a partir das 00:00 desse dia.',
+      to_char(t.liberar_em, 'DD/MM'), (array['domingo','segunda','terça','quarta','quinta','sexta','sábado'])[extract(dow from t.liberar_em)::int + 1];
+  end if;
+  v_devol := (t.origem_id = v_mac and t.destino_id = v_pes);
+  v_mist := (t.origem_id = v_pes and t.destino_id = v_mac);
+  v_estoque := not (v_mist or v_devol);   -- v2.46: material de estoque (almoxarifado, depósito, PCP...); a produção segue como antes
+
+  -- v2.46: DIFERENÇA NÃO RECEBIDA voltando para a origem: quem recebe só confirma (ciência); volta TUDO para o
+  -- disponível do local (se o estoque estiver errado, o acerto é por inventário). Sem quantidade, sem nova diferença.
+  if t.diferenca then
+    select * into v_ant from public.transferencias where id = t.anterior_id;
+    for it in select * from public.transferencia_itens where transferencia_id = t.id loop
+      update public.transferencia_itens set recebido = it.quantidade, qtd2_recebido = it.qtd2 where id = it.id;
+      perform public._mov_local(it.produto_id, t.destino_id, it.quantidade, 0, it.qtd2, 0,
+        jsonb_build_object('transferencia_id', t.id, 'etapa', 'diferenca_recebida',
+                           'observacao', format('Diferença não recebida em %s (transferência nº %s) voltou ao estoque', public._nome_local(t.origem_id), t.anterior_id)));
+    end loop;
+    update public.transferencias set situacao = 'recebida', recebido_por = auth.uid(), recebido_em = now(),
+           recebido_obs = coalesce(public._texto(p,'observacao'), 'Ciente da diferença não recebida')
+     where id = t.id;
+    return null;
+  end if;
+  for it in select * from public.transferencia_itens where transferencia_id = t.id loop
+    select x into v_j from jsonb_array_elements(coalesce(p->'itens','[]'::jsonb)) x where (x->>'item_id')::bigint = it.id;
+    v_rec := coalesce((v_j->>'recebido')::numeric, it.quantidade);
+    v_q2 := coalesce((v_j->>'qtd2')::numeric, it.qtd2);
+    if v_rec < 0 then raise exception 'Quantidade recebida não pode ser negativa.'; end if;
+    if v_rec > it.quantidade + 0.0001 then raise exception 'Recebido maior que o enviado: confira (para sobras, use ajuste no destino).'; end if;
+    update public.transferencia_itens set recebido = v_rec, qtd2_recebido = v_q2 where id = it.id;
+    v_recebido_tot := v_recebido_tot + v_rec; v_env_tot := v_env_tot + it.quantidade;
+    -- v2.46: o que CHEGOU fica guardado no item da requisição (histórico: pedido × enviado × recebido)
+    if it.requisicao_item_id is not null then
+      update public.requisicao_itens set recebido = coalesce(recebido, 0) + v_rec where id = it.requisicao_item_id;
+    end if;
+    if v_rec > 0 then
+      perform public._mov_local(it.produto_id, t.destino_id, v_rec, 0, v_q2, 0,
+        jsonb_build_object('transferencia_id', t.id, 'etapa', 'recebimento', 'requisicao_id', t.requisicao_id, 'operador_id', v_oper,
+                           'programacao_id', it.programacao_id,
+                           'observacao', format('Recebido de %s', public._nome_local(t.origem_id))));
+    end if;
+    v_dif := round(it.quantidade - v_rec, 4);
+    if v_dif > 0 and v_estoque then
+      -- v2.46: a diferença NÃO volta para "separado": vai para "A receber" da ORIGEM como "Diferença não recebida".
+      -- A requisição continua como estava (atendida): a diferença é só informação no histórico.
+      if not v_tem_dif then
+        insert into public.transferencias (origem_id, destino_id, situacao, anterior_id, diferenca, observacao,
+                                           separado_por, separado_em, enviado_por, enviado_em)
+        values (t.destino_id, t.origem_id, 'enviada', t.id, true,
+                left(format('Diferença não recebida: %s recebeu menos do que foi enviado na transferência nº %s. Motivo: %s',
+                            public._nome_local(t.destino_id), t.id, coalesce(public._texto(p,'observacao'), '(sem motivo)')), 2000),
+                auth.uid(), now(), auth.uid(), now())
+        returning id into v_nova;
+        v_tem_dif := true;
+      end if;
+      insert into public.transferencia_itens (transferencia_id, produto_id, quantidade, qtd2)
+      values (v_nova, it.produto_id, v_dif, case when it.qtd2 is not null then greatest(it.qtd2 - coalesce(v_q2,0), 0) end);
+    elsif v_dif > 0 then
+      if not v_tem_dif then
+        insert into public.transferencias (origem_id, destino_id, situacao, requisicao_id, anterior_id, observacao, separado_por)
+        values (t.origem_id, t.destino_id, 'separada', t.requisicao_id, t.id,
+                format('Diferença do recebimento da transferência nº %s: voltou para separado na origem (enviar de novo ou cancelar).', t.id), auth.uid())
+        returning id into v_nova;
+        v_tem_dif := true;
+      end if;
+      insert into public.transferencia_itens (transferencia_id, produto_id, quantidade, qtd2, requisicao_item_id, programacao_id)
+      values (v_nova, it.produto_id, v_dif, case when it.qtd2 is not null then greatest(it.qtd2 - coalesce(v_q2,0), 0) end,
+              it.requisicao_item_id, it.programacao_id);
+      perform public._mov_local(it.produto_id, t.origem_id, 0, v_dif, 0, case when it.qtd2 is not null then greatest(it.qtd2 - coalesce(v_q2,0), 0) end,
+        jsonb_build_object('transferencia_id', v_nova, 'etapa', 'diferenca_volta', 'programacao_id', it.programacao_id,
+                           'observacao', format('Diferença do recebimento nº %s voltou para separado', t.id)));
+    end if;
+  end loop;
+  if v_tem_dif and public._texto(p,'observacao') is null then
+    raise exception 'Chegou menos do que foi enviado: escreva uma observação (o que aconteceu).';
+  end if;
+  update public.transferencias set situacao = 'recebida', recebido_por = auth.uid(), recebido_em = now(),
+         recebido_obs = public._texto(p,'observacao'), operador_id = coalesce(v_oper, operador_id)
+   where id = t.id;
+
+  -- v2.43: os LOTES de mistura acompanham o recebimento (o que não chegou fica em "divergência")
+  if v_mist or v_devol then
+    v_falta := v_env_tot - v_recebido_tot;
+    for l in select * from public.misturas_lotes where transferencia_id = t.id and situacao in ('agendado','enviado','devolvendo')
+              order by pesado_em desc, id desc for update loop
+      if v_falta > 0.00005 then
+        v_id := public._lote_dividir(l.id, least(l.quantidade, v_falta));
+        update public.misturas_lotes set situacao = 'divergencia', transferencia_id = v_nova, atualizado_em = now() where id = v_id;
+        v_falta := v_falta - least(l.quantidade, v_falta);
+      end if;
+    end loop;
+    update public.misturas_lotes set situacao = case when v_devol then 'pesagem' else 'recebido' end, atualizado_em = now()
+     where transferencia_id = t.id and situacao in ('agendado','enviado','devolvendo');
+    perform public._diario(case when v_devol then 'recebeu_devolucao' else 'recebeu' end,
+      jsonb_build_object('transferencia_id', t.id, 'quantidade', v_recebido_tot, 'origem_id', t.origem_id, 'destino_id', t.destino_id,
+        'programacao_id', (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id),
+        'ficha_id', (select min(ficha_id) from public.misturas_lotes where transferencia_id = t.id)));
+    if v_tem_dif then
+      perform public._diario('divergencia', jsonb_build_object('transferencia_id', t.id, 'quantidade', v_env_tot - v_recebido_tot,
+        'de', public._fmt(v_env_tot), 'para', public._fmt(v_recebido_tot), 'motivo', public._texto(p,'observacao'),
+        'origem_id', t.origem_id, 'destino_id', t.destino_id,
+        'programacao_id', (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id)));
+      perform public._avisar_engenharia('divergencia', format('%s: enviadas %s, recebidas %s bases (%s → %s). %s',
+        case when v_devol then 'Devolução da masseira' else 'Envio da pesagem' end, public._fmt(v_env_tot), public._fmt(v_recebido_tot),
+        public._nome_local(t.origem_id), public._nome_local(t.destino_id), coalesce(public._texto(p,'observacao'), '')),
+        (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id));
+    end if;
+  end if;
+  return v_nova;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.cancelar_transferencia(p_id bigint, p_motivo text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+-- enviada → volta para separada · separada → volta para o disponível (cancelada)
+declare t public.transferencias; it record;
+begin
+  select * into t from public.transferencias where id = p_id for update;
+  if not found then raise exception 'Transferência não encontrada.'; end if;
+  perform public._exigir_local(t.origem_id);
+  if nullif(btrim(coalesce(p_motivo,'')), '') is null then raise exception 'Informe o motivo do cancelamento.'; end if;
+  -- v2.46: a diferença não recebida voltando para a origem não se cancela (quem recebe só confirma)
+  if t.diferenca then raise exception 'Diferença não recebida não se cancela: o local de origem só confirma o recebimento.'; end if;
+  if t.situacao = 'enviada' then
+    for it in select * from public.transferencia_itens where transferencia_id = p_id loop
+      perform public._mov_local(it.produto_id, t.origem_id, 0, it.quantidade, 0, it.qtd2,
+        jsonb_build_object('transferencia_id', p_id, 'etapa', 'cancelamento_envio', 'motivo', btrim(p_motivo), 'programacao_id', it.programacao_id,
+                           'observacao', 'Envio cancelado: voltou para separado'));
+    end loop;
+    update public.transferencias set situacao = 'separada', enviado_por = null, enviado_em = null,
+           observacao = left(concat_ws(' | ', observacao, 'Envio cancelado: ' || btrim(p_motivo)), 2000) where id = p_id;
+  elsif t.situacao = 'separada' then
+    for it in select * from public.transferencia_itens where transferencia_id = p_id loop
+      perform public._mov_local(it.produto_id, t.origem_id, it.quantidade, -it.quantidade, it.qtd2, -it.qtd2,
+        jsonb_build_object('transferencia_id', p_id, 'etapa', 'cancelamento_separacao', 'motivo', btrim(p_motivo), 'programacao_id', it.programacao_id,
+                           'observacao', 'Separação cancelada: voltou para o disponível'));
+      if it.requisicao_item_id is not null then
+        update public.requisicao_itens set atendido = greatest(atendido - it.quantidade, 0) where id = it.requisicao_item_id;
+      end if;
+    end loop;
+    update public.transferencias set situacao = 'cancelada', cancelado_por = auth.uid(), cancelado_em = now(), cancelado_motivo = btrim(p_motivo)
+     where id = p_id;
+    if t.requisicao_id is not null then perform public._situacao_requisicao(t.requisicao_id); end if;
+  else
+    raise exception 'Esta transferência já está % e não pode ser cancelada.', t.situacao;
+  end if;
+end $function$;
+
+
+revoke execute on function public.receber_transferencia(jsonb) from public, anon;
+grant execute on function public.receber_transferencia(jsonb) to authenticated;
+revoke execute on function public.cancelar_transferencia(bigint, text) from public, anon;
+grant execute on function public.cancelar_transferencia(bigint, text) to authenticated;
+
+-- o que já chegou nas requisições (histórico)
+update public.requisicao_itens ri set recebido = s.tot
+  from (select ti.requisicao_item_id, sum(coalesce(ti.recebido, 0)) tot
+          from public.transferencia_itens ti join public.transferencias t on t.id = ti.transferencia_id
+         where t.situacao = 'recebida' and ti.requisicao_item_id is not null group by 1) s
+ where ri.id = s.requisicao_item_id and ri.recebido is null;
+
+-- diferenças antigas de ESTOQUE paradas em "Separadas" → fluxo novo (sai do separado da origem; vai para "A receber" dela)
+do $$
+declare t record; it record; v_ant public.transferencias;
+begin
+  for t in select x.* from public.transferencias x
+            where x.situacao = 'separada' and x.anterior_id is not null and not x.diferenca
+              and x.observacao like 'Diferença do recebimento da transferência%'
+              and not (x.origem_id = public._local_tipo('pesagem') and x.destino_id = public._local_tipo('maceiras'))
+              and not (x.origem_id = public._local_tipo('maceiras') and x.destino_id = public._local_tipo('pesagem'))
+            for update loop
+    select * into v_ant from public.transferencias where id = t.anterior_id;
+    for it in select * from public.transferencia_itens where transferencia_id = t.id loop
+      perform public._mov_local(it.produto_id, t.origem_id, 0, -it.quantidade, 0, -coalesce(it.qtd2, 0),
+        jsonb_build_object('transferencia_id', t.id, 'etapa', 'diferenca_convertida',
+                           'observacao', 'Diferença não recebida: saiu de "separado" e foi para "A receber" (v2.46)'));
+    end loop;
+    update public.transferencia_itens set requisicao_item_id = null where transferencia_id = t.id;
+    update public.transferencias
+       set origem_id = t.destino_id, destino_id = t.origem_id, situacao = 'enviada', diferenca = true, requisicao_id = null,
+           enviado_por = coalesce(v_ant.recebido_por, t.separado_por), enviado_em = coalesce(v_ant.recebido_em, t.separado_em),
+           observacao = left(format('Diferença não recebida: %s recebeu menos do que foi enviado na transferência nº %s. Motivo: %s',
+                                    public._nome_local(t.destino_id), t.anterior_id, coalesce(v_ant.recebido_obs, '(sem motivo)')), 2000)
+     where id = t.id;
+    if t.requisicao_id is not null then perform public._situacao_requisicao(t.requisicao_id); end if;
+  end loop;
+end $$;
+
+insert into public.versao_banco (versao, descricao)
+values ('2.46.0', 'Diferença não recebida volta para "A receber" da origem (ciência + volta ao estoque); requisição continua atendida')
+on conflict (versao) do nothing;
+
+-- CONFERÊNCIA
+select 'Diferença de estoque vai para "A receber" da origem' as item,
+       case when pg_get_functiondef('public.receber_transferencia(jsonb)'::regprocedure) like '%v_dif > 0 and v_estoque%'
+             and pg_get_functiondef('public.receber_transferencia(jsonb)'::regprocedure) like '%if t.diferenca then%' then 'OK' else 'ATENÇÃO' end as situacao
+union all
+select 'Diferença não recebida não se cancela',
+       case when pg_get_functiondef('public.cancelar_transferencia(bigint,text)'::regprocedure) like '%if t.diferenca then raise%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Produção (pesagem ↔ masseiras) com o fluxo de antes',
+       case when pg_get_functiondef('public.receber_transferencia(jsonb)'::regprocedure) like '%voltou para separado na origem%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Nenhuma diferença de estoque parada em "Separadas"',
+       case when not exists (select 1 from public.transferencias x where x.situacao = 'separada' and x.anterior_id is not null and not x.diferenca
+              and x.observacao like 'Diferença do recebimento da transferência%'
+              and not (x.origem_id = public._local_tipo('pesagem') and x.destino_id = public._local_tipo('maceiras'))
+              and not (x.origem_id = public._local_tipo('maceiras') and x.destino_id = public._local_tipo('pesagem'))) then 'OK' else 'ATENÇÃO' end
+union all
+select 'Funções fechadas para quem não tem login',
+       case when not has_function_privilege('anon', 'public.receber_transferencia(jsonb)', 'execute')
+             and not has_function_privilege('anon', 'public.cancelar_transferencia(bigint,text)', 'execute') then 'OK' else 'ATENÇÃO' end
+union all
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.46.0') then 'OK (2.46.0)' else 'ATENÇÃO' end;
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.47 (17/12/2026) · embalagens reais
+-- 1) Nomes: sigla "EP" (embalagem de produto) sempre maiúscula e as marcas das embalagens com a 1ª letra maiúscula
+--    (Prado, Gold Boys, Delamare, Chechel, Zelena, Schmidt, Guarany, Fornoya, Craft Bun, Suave Sabor, Amarelinha).
+-- 2) Custo: produto com custo R$ 0 pega o preço da 1ª compra (não faz média com o zero).
+-- 3) Parâmetro usar_minimo = calculado: usa o mínimo informado até ter 30 dias de consumo; depois, o calculado.
+-- Idempotente. Conferência no fim.
+-- =====================================================================
+create or replace function public.nome_padrao(t text)
+ returns text language plpgsql immutable set search_path to 'pg_catalog', 'pg_temp'
+as $function$
+declare
+  s text; sg text;
+begin
+  if t is null then return null; end if;
+  s := btrim(regexp_replace(t, '\s+', ' ', 'g'));
+  if s = '' then return ''; end if;
+  s := upper(left(s, 1)) || lower(substr(s, 2));
+  foreach sg in array array['PCP', 'PSS', 'PVC', 'UHT', 'BOPP', 'PEAD', 'PEBD', 'CNPJ', 'CPF', 'LTDA', 'EPI', 'EP'] loop
+    s := regexp_replace(s, '\m' || sg || '\M', sg, 'gi');
+  end loop;
+  -- v2.47: "EP" é prefixo (embalagem de produto): o nome do produto depois dele também começa com maiúscula
+  if s ~ '^EP ' then s := 'EP ' || upper(substr(s, 4, 1)) || substr(s, 5); end if;
+  -- v2.40 (dono, 02/12/2026): NOMES PRÓPRIOS (marcas) ficam com a 1ª letra maiúscula: "Farinha Nordeste".
+  -- v2.47: marcas das embalagens. Marca nova: acrescentar aqui (atualização do banco), a pedido do dono.
+  foreach sg in array array['Nordeste', 'Coamo', 'Anniela', 'Realta', 'Maria', 'Inês',
+                            'Prado', 'Gold Boys', 'Delamare', 'Chechel', 'Zelena', 'Schmidt', 'Guarany', 'Fornoya',
+                            'Craft Bun', 'Suave Sabor', 'Amarelinha'] loop
+    s := regexp_replace(s, '\m' || replace(sg, ' ', '\s+') || '\M', sg, 'gi');
+  end loop;
+  return s;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public._movimentar(p_produto bigint, p_tipo text, p_qtd numeric, p_custo numeric, p_extra jsonb DEFAULT '{}'::jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v public.produtos;
+  v_custo_mov numeric;
+  v_novo_medio numeric;
+  v_base numeric;
+  v_id bigint;
+  v_local bigint;
+  v_q2 numeric := (p_extra->>'qtd2')::numeric;
+  e public.estoque_local;
+begin
+  if p_qtd is null or p_qtd = 0 then
+    raise exception 'Quantidade zerada não gera movimento.';
+  end if;
+  select * into v from public.produtos where id = p_produto for update;
+  if not found then raise exception 'Produto % não encontrado.', p_produto; end if;
+  if not v.controla_estoque then return null; end if;   -- produto sem controle de estoque: não movimenta
+  v_local := coalesce((p_extra->>'local_id')::bigint, v.local_padrao_id, public._local_tipo('almoxarifado'));
+
+  insert into public.estoque_local (produto_id, local_id) values (p_produto, v_local) on conflict do nothing;
+  select * into e from public.estoque_local where produto_id = p_produto and local_id = v_local for update;
+
+  if coalesce(public._param('permitir_saldo_negativo'), 'sim') = 'nao' and p_qtd < 0
+     and (v.saldo + p_qtd < 0 or e.disponivel + p_qtd < 0) then
+    raise exception 'Saldo insuficiente de % (%) em %: disponível % %, saída de % %.',
+      v.codigo, v.descricao, public._nome_local(v_local), round(e.disponivel, 3), v.unidade_estoque, round(-p_qtd, 3), v.unidade_estoque;
+  end if;
+
+  v_novo_medio := v.custo_medio;
+  if p_custo is not null and p_custo >= 0 then
+    v_custo_mov := p_custo;
+    v_base := greatest(v.saldo, 0);
+    if v_base + p_qtd > 0 then
+      v_novo_medio := (v_base * v.custo_medio + p_qtd * p_custo) / (v_base + p_qtd);
+    end if;
+    -- v2.47 (dono, 17/12/2026): produto SEM CUSTO (R$ 0, ex.: embalagem implantada sem preço) pega o preço da 1ª compra
+    -- como custo, sem fazer média com o zero
+    if v_novo_medio < 0 or (v.saldo <= 0 and p_qtd > 0) or (coalesce(v.custo_medio, 0) = 0 and p_qtd > 0 and p_custo > 0) then
+      v_novo_medio := case when p_qtd > 0 then p_custo else v.custo_medio end;
+    end if;
+  else
+    v_custo_mov := v.custo_medio;
+  end if;
+
+  update public.produtos
+     set saldo = saldo + p_qtd, custo_medio = round(v_novo_medio, 6)
+   where id = p_produto;
+
+  -- 2ª medida (bobinas): entra/sai junto; se zerou o kg, zera as bobinas também
+  if v_q2 is null and v.unidade2 is not null and p_qtd < 0 and e.qtd2_disponivel > 0 and e.disponivel > 0 then
+    v_q2 := -round(e.qtd2_disponivel * least(-p_qtd / e.disponivel, 1), 4);
+  end if;
+  update public.estoque_local
+     set disponivel = disponivel + p_qtd,
+         qtd2_disponivel = case when disponivel + p_qtd <= 0.0001 and p_qtd < 0 then 0
+                                else greatest(qtd2_disponivel + coalesce(v_q2, 0), 0) end
+   where produto_id = p_produto and local_id = v_local;
+
+  insert into public.movimentos (produto_id, tipo, quantidade, qtd_informada, unidade_informada,
+      custo_unitario, valor, saldo_apos, motivo, observacao, destino, usuario_id,
+      recebimento_id, pedido_item_id, producao_id, inventario_id, corrige_id,
+      local_id, qtd_local, disp_delta, sep_delta, saldo_local_apos, qtd2,
+      transferencia_id, batelada_id, requisicao_id, programacao_id, operador_id, etapa)
+  values (p_produto, p_tipo, p_qtd,
+      (p_extra->>'qtd_informada')::numeric, p_extra->>'unidade_informada',
+      round(v_custo_mov, 6), round(p_qtd * v_custo_mov, 2), v.saldo + p_qtd,
+      public._texto(p_extra, 'motivo'), public._texto(p_extra, 'observacao'),
+      public._texto(p_extra, 'destino'), auth.uid(),
+      (p_extra->>'recebimento_id')::bigint, (p_extra->>'pedido_item_id')::bigint,
+      (p_extra->>'producao_id')::bigint, (p_extra->>'inventario_id')::bigint,
+      (p_extra->>'corrige_id')::bigint,
+      v_local, p_qtd, p_qtd, 0, e.disponivel + e.separado + p_qtd, v_q2,
+      (p_extra->>'transferencia_id')::bigint, (p_extra->>'batelada_id')::bigint,
+      (p_extra->>'requisicao_id')::bigint, (p_extra->>'programacao_id')::bigint,
+      (p_extra->>'operador_id')::bigint, public._texto(p_extra, 'etapa'))
+  returning id into v_id;
+  return v_id;
+end $function$;
+
+revoke execute on function public._movimentar(bigint, text, numeric, numeric, jsonb) from public, anon, authenticated;
+
+update public.parametros set valor = 'calculado' where chave = 'usar_minimo' and valor is distinct from 'calculado';
+
+insert into public.versao_banco (versao, descricao)
+select '2.47.0', 'Embalagens reais: sigla EP e marcas nos nomes; custo pela 1ª compra quando o custo é zero; mínimo calculado após 30 dias'
+ where not exists (select 1 from public.versao_banco where versao = '2.47.0');
+
+
+-- =====================================================================
+-- Artas · atualização do banco v2.48 (17/12/2026) · recebimento: "Informar compras" (sem nota) e "Avisei o comprador"
+-- 1) Mercadoria SEM NOTA FISCAL: o recebimento fica para o comprador dar ciência, com o aviso
+--    "O almoxarifado não soube informar o número da nota. Cheque com o fornecedor." (mesmo com pedido e cadastros certos).
+-- 2) Recebimento sem pedido ou com divergência: exige a confirmação "Avisei o comprador e ele autorizou receber".
+-- 3) Correção: recebimento SEM PEDIDO e SEM NOTA era recusado pela regra da v2.11 (nota obrigatória sem pedido),
+--    embora a tela oferecesse a opção; agora entra quando o motivo foi escrito (como no recebimento com pedido).
+-- Só troca a função registrar_recebimento (mesmos privilégios). Idempotente. Conferência no fim.
+-- =====================================================================
+create or replace function public.registrar_recebimento(p jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_ped public.pedidos; v_pi public.pedido_itens; v_prod public.produtos; v_rec bigint; it jsonb;
+  v_qbase numeric; v_custo numeric; v_fator numeric; v_fpi numeric; v_pend numeric; v_base_ped numeric;
+  v_preco_base numeric; v_n int := 0; v_det text[] := '{}'; v_ids bigint[] := '{}'; r record;
+  v_pedido bigint := (p->>'pedido_id')::bigint;
+  v_encerrar boolean := coalesce((p->>'encerrar_pendente')::boolean, false);
+begin
+  perform public._exigir('recebimento');
+  if v_pedido is not null then
+    select * into v_ped from public.pedidos where id = v_pedido for update;
+    if not found then raise exception 'Pedido não encontrado.'; end if;
+    if v_ped.status not in ('aberto','parcial') then
+      raise exception 'Pedido PC-% está % e não aceita recebimento.', lpad(v_pedido::text,6,'0'), v_ped.status;
+    end if;
+  end if;
+
+  -- v2.42 (R10): nota fiscal obrigatória; sem nota, só com o motivo
+  if public._texto(p,'nota_fiscal') is null and coalesce(length(public._texto(p,'motivo_sem_nota')), 0) < 5 then
+    raise exception 'Informe o número da nota fiscal ou, se veio sem nota, escreva o motivo.';
+  end if;
+  if length(public._texto(p,'nota_fiscal')) > 60 then raise exception 'Número da nota fiscal muito longo.'; end if;
+  insert into public.recebimentos (pedido_id, fornecedor_id, nota_fiscal, observacao, usuario_id, comprador_avisado, motivo_sem_nota)
+  values (v_pedido, coalesce(v_ped.fornecedor_id, (p->>'fornecedor_id')::bigint),
+          public._texto(p,'nota_fiscal'), public._texto(p,'observacao'), auth.uid(),
+          coalesce((p->>'comprador_avisado')::boolean, false),
+          case when public._texto(p,'nota_fiscal') is null then left(public._texto(p,'motivo_sem_nota'), 500) end)
+  returning id into v_rec;
+
+  for it in select * from jsonb_array_elements(coalesce(p->'itens','[]'::jsonb)) loop
+    if coalesce((it->>'quantidade')::numeric, 0) < 0 then
+      raise exception 'Quantidade recebida não pode ser negativa.';
+    end if;
+    select * into v_prod from public.produtos where id = (it->>'produto_id')::bigint;
+    v_fator := public._fator(v_prod.id, it->>'unidade');
+    v_qbase := coalesce((it->>'quantidade')::numeric, 0) * v_fator;
+    v_custo := null;
+    if it->>'pedido_item_id' is not null then
+      select * into v_pi from public.pedido_itens
+       where id = (it->>'pedido_item_id')::bigint and pedido_id = v_pedido for update;
+      if not found then raise exception 'Item não pertence ao pedido.'; end if;
+      v_ids := v_ids || v_pi.id;
+      v_fpi := public._fator(v_pi.produto_id, v_pi.unidade);
+      v_pend := greatest(v_pi.quantidade_base - v_pi.qtd_recebida_base, 0);
+      if v_qbase > v_pend + 0.0001 then
+        v_det := v_det || format('%s: veio A MAIS — pedido %s %s, recebido no total %s %s (+%s)', v_prod.descricao,
+          public._fmt(v_pi.quantidade), public._un(v_pi.unidade, v_pi.quantidade),
+          public._fmt((v_pi.qtd_recebida_base + v_qbase) / v_fpi), public._un(v_pi.unidade, (v_pi.qtd_recebida_base + v_qbase) / v_fpi),
+          public._fmt((v_pi.qtd_recebida_base + v_qbase - v_pi.quantidade_base) / v_fpi));
+      elsif v_qbase < v_pend - 0.0001 and v_encerrar then
+        v_det := v_det || format('%s: veio A MENOS — pedido %s %s, recebido no total %s %s (−%s); o restante não virá', v_prod.descricao,
+          public._fmt(v_pi.quantidade), public._un(v_pi.unidade, v_pi.quantidade),
+          public._fmt((v_pi.qtd_recebida_base + v_qbase) / v_fpi), public._un(v_pi.unidade, (v_pi.qtd_recebida_base + v_qbase) / v_fpi),
+          public._fmt((v_pi.quantidade_base - v_pi.qtd_recebida_base - v_qbase) / v_fpi));
+      end if;
+      v_base_ped := case when v_pi.quantidade_base > 0 then v_pi.valor_total / v_pi.quantidade_base end;
+      v_custo := v_base_ped;
+      if (it->>'preco_nota') is not null then
+        v_preco_base := (it->>'preco_nota')::numeric / v_fator;
+        if abs(v_preco_base * v_fpi - v_pi.preco_unitario) >= 0.005 then
+          v_det := v_det || format('%s: PREÇO diferente — pedido R$ %s por %s, nota R$ %s por %s', v_prod.descricao,
+            public._fmt2(v_pi.preco_unitario), v_pi.unidade, public._fmt2(v_preco_base * v_fpi), v_pi.unidade);
+          v_custo := v_preco_base;
+        end if;
+      end if;
+      if v_qbase = 0 then continue; end if;
+      update public.pedido_itens set qtd_recebida_base = qtd_recebida_base + v_qbase where id = v_pi.id;
+    else
+      if v_qbase = 0 then continue; end if;
+      if v_pedido is not null then
+        v_det := v_det || format('%s: item FORA do pedido (%s %s)', v_prod.descricao, public._fmt((it->>'quantidade')::numeric),
+          public._un(it->>'unidade', (it->>'quantidade')::numeric));
+      end if;
+      if coalesce(it->>'preco_nota', it->>'custo_unitario') is not null then
+        v_custo := coalesce(it->>'preco_nota', it->>'custo_unitario')::numeric / v_fator;
+      end if;
+    end if;
+    if (it->>'qtd2') is not null and (it->>'qtd2')::numeric < 0 then raise exception 'Nº de % não pode ser negativo.', coalesce(v_prod.unidade2,'volumes'); end if;
+    perform public._movimentar(v_prod.id, 'entrada', v_qbase, v_custo,
+      jsonb_build_object('recebimento_id', v_rec, 'pedido_item_id', (it->>'pedido_item_id')::bigint,
+                         'qtd_informada', (it->>'quantidade')::numeric, 'unidade_informada', it->>'unidade',
+                         'observacao', it->>'observacao', 'local_id', (it->>'local_id')::bigint,
+                         'qtd2', (it->>'qtd2')::numeric));
+    v_n := v_n + 1;
+  end loop;
+
+  if v_n = 0 then raise exception 'Nenhuma quantidade recebida foi informada.'; end if;
+
+  if v_pedido is null then
+    select array_agg(format('%s: %s %s', pr.descricao, public._fmt(m.qtd_informada), public._un(m.unidade_informada, m.qtd_informada)) order by m.id)
+      into v_det from public.movimentos m join public.produtos pr on pr.id = m.produto_id where m.recebimento_id = v_rec;
+    v_det := array['Recebido SEM PEDIDO de compra — ' || coalesce(array_to_string(v_det, '; '), 'itens sem controle de estoque')];
+  end if;
+
+  if v_pedido is not null then
+    if v_encerrar then
+      for r in select pi.*, pr.descricao from public.pedido_itens pi join public.produtos pr on pr.id = pi.produto_id
+                where pi.pedido_id = v_pedido and not (pi.id = any(v_ids))
+                  and pi.qtd_recebida_base < pi.quantidade_base - 0.0001 loop
+        v_det := v_det || format('%s: NÃO VEIO — faltam %s %s; o restante não virá', r.descricao,
+          public._fmt((r.quantidade_base - r.qtd_recebida_base) / public._fator(r.produto_id, r.unidade)),
+          public._un(r.unidade, (r.quantidade_base - r.qtd_recebida_base) / public._fator(r.produto_id, r.unidade)));
+      end loop;
+    end if;
+    if v_encerrar and exists (select 1 from public.pedido_itens where pedido_id = v_pedido
+                              and qtd_recebida_base < quantidade_base - 0.0001) then
+      update public.pedidos set status = 'encerrado',
+             motivo_cancelamento = 'Encerrado no recebimento: entrega menor que o pedido (o restante não virá).'
+       where id = v_pedido;
+    else
+      perform public._atualizar_status_pedido(v_pedido);
+    end if;
+  end if;
+
+  if coalesce(array_length(v_det, 1), 0) > 0 then
+    -- v2.48 (dono, 17/12): sem pedido ou com divergência, quem recebe CONFIRMA que avisou o comprador (nada automático)
+    if not coalesce((p->>'comprador_avisado')::boolean, false) then
+      raise exception 'Você avisou o comprador? Se sim, clique na opção "Avisei o comprador e ele autorizou receber".';
+    end if;
+    if public._texto(p,'observacao') is null then
+      raise exception 'Recebimento com divergência: escreva a ressalva (o que aconteceu e com quem foi combinado).';
+    end if;
+    update public.recebimentos set divergencia = true, divergencia_detalhe = array_to_string(v_det, E'\n') where id = v_rec;
+  end if;
+  -- v2.48 (dono, 17/12): veio SEM NOTA FISCAL ("Informar compras") = aviso para o comprador dar ciência, mesmo com
+  -- pedido, fornecedor e produto certinhos. Não exige ressalva (o motivo já é obrigatório).
+  if public._texto(p,'nota_fiscal') is null then
+    update public.recebimentos set divergencia = true,
+           divergencia_detalhe = concat_ws(E'\n', divergencia_detalhe,
+             'SEM NOTA FISCAL: o almoxarifado não soube informar o número da nota. Cheque com o fornecedor. Motivo informado: '
+             || coalesce(motivo_sem_nota, '-'))
+     where id = v_rec;
+  end if;
+  return v_rec;
+end $function$
+;
+
+-- 3) sem pedido: fornecedor obrigatório; nota obrigatória, a não ser que tenha vindo sem nota COM o motivo
+create or replace function public._recebimento_sem_pedido_ok()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.pedido_id is null then
+    if new.fornecedor_id is null then raise exception 'Escolha o fornecedor (se não estiver cadastrado, toque em "+ Pré-cadastro").'; end if;
+    if nullif(btrim(coalesce(new.nota_fiscal, '')), '') is null and coalesce(length(btrim(new.motivo_sem_nota)), 0) < 5 then
+      raise exception 'Informe o número da nota fiscal ou, se veio sem nota, toque em "Informar compras" e escreva o motivo.';
+    end if;
+  end if;
+  if new.nota_fiscal is not null and length(new.nota_fiscal) > 60 then raise exception 'Número da nota fiscal muito longo.'; end if;
+  return new;
+end $$;
+revoke execute on function public._recebimento_sem_pedido_ok() from public, anon, authenticated;
+
+revoke execute on function public.registrar_recebimento(jsonb) from public, anon;
+grant execute on function public.registrar_recebimento(jsonb) to authenticated;
+
+insert into public.versao_banco (versao, descricao)
+select '2.48.0', 'Recebimento: sem nota fiscal avisa o comprador (Informar compras); sem pedido ou com divergência exige "Avisei o comprador"; sem pedido e sem nota aceito com motivo'
+ where not exists (select 1 from public.versao_banco where versao = '2.48.0');
+
+-- CONFERÊNCIA (todas as linhas devem dizer OK)
+select 'Sem nota avisa o comprador' as verificacao,
+       case when pg_get_functiondef('public.registrar_recebimento(jsonb)'::regprocedure) like '%Cheque com o fornecedor%' then 'OK' else 'ATENÇÃO' end as resultado
+union all
+select 'Exige "Avisei o comprador"', case when pg_get_functiondef('public.registrar_recebimento(jsonb)'::regprocedure) like '%Você avisou o comprador?%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Continua security definer', case when (select prosecdef from pg_proc where oid = 'public.registrar_recebimento(jsonb)'::regprocedure) then 'OK' else 'ATENÇÃO' end
+union all
+select 'Fechada para quem não entrou', case when not has_function_privilege('anon', 'public.registrar_recebimento(jsonb)', 'execute') then 'OK' else 'ATENÇÃO' end
+union all
+select 'Sem pedido e sem nota aceito com motivo', case when pg_get_functiondef('public._recebimento_sem_pedido_ok()'::regprocedure) like '%motivo_sem_nota%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Versão 2.48.0 registrada', case when exists (select 1 from public.versao_banco where versao = '2.48.0') then 'OK' else 'ATENÇÃO' end;
+
+-- =====================================================================
 -- SÓ NO MODO DEMONSTRAÇÃO (v2.49): linhas e masseiras iguais às da fábrica
 -- (uma linha por masseira: Pão de forma 1 e 2, Hambúrguer 1 e 2, Hot e bisnaguinha 1 e 2).
 -- Não vai para o banco real.
@@ -13195,637 +13829,3 @@ select 'Funções que alguém SEM LOGIN pode executar',
    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 union all
 select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.49.0') then 'OK (2.49.0)' else 'ATENÇÃO' end;
-=======
-
--- =====================================================================
--- ATUALIZAÇÃO DO BANCO v2.44 (17/12/2026) · REQUISIÇÃO: SÓ QUEM PEDIU CANCELA
--- Pedido do dono depois do teste: o almoxarifado (quem ATENDE) conseguia cancelar a requisição do PCP; e qualquer
--- pessoa com o papel de pedir conseguia cancelar a de outra pessoa.
--- Regra nova (cancelar_requisicao):
---   • só QUEM FEZ a requisição (solicitante) cancela; o administrador também (emergência: pessoa saiu, erro).
---     O almoxarifado NÃO cancela: se não puder atender, a requisição fica pendente.
---   • "Cancelar" só se NADA foi separado nem enviado.
---   • "Encerrar o que falta" (já chegou uma parte) só se NÃO houver separação/envio em andamento.
--- Continua igual: a separação (antes de enviar) e o envio (antes de receber) são desfeitos por quem atende, em
--- Transferências (cancelar_transferencia); depois de recebida, nada muda.
--- Idempotente; conferência no fim.
--- =====================================================================
-
-create or replace function public.cancelar_requisicao(p_id bigint, p_motivo text)
-returns void
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare r public.requisicoes;
-begin
-  if not public.usuario_ativo() then raise exception 'Usuário inativo.' using errcode = '42501'; end if;
-  select * into r from public.requisicoes where id = p_id for update;
-  if not found then raise exception 'Requisição não encontrada.'; end if;
-  if not (r.solicitante_id = auth.uid() or 'admin' = any(public.meus_papeis())) then
-    raise exception 'Só quem fez a requisição pode cancelar.' using errcode = '42501';
-  end if;
-  if nullif(btrim(coalesce(p_motivo,'')), '') is null then raise exception 'Informe o motivo.'; end if;
-  if length(btrim(p_motivo)) > 300 then raise exception 'Motivo muito longo (até 300 letras).'; end if;
-  if r.situacao in ('atendida','encerrada','cancelada') then raise exception 'Esta requisição já está %.', r.situacao; end if;
-  if exists (select 1 from public.transferencias where requisicao_id = p_id and situacao in ('separada','enviada')) then
-    raise exception 'O almoxarifado já separou ou enviou material desta requisição. Espere chegar (ou o almoxarifado desfazer o envio) para cancelar o que falta.';
-  end if;
-  if exists (select 1 from public.requisicao_itens where requisicao_id = p_id and atendido > 0) then
-    -- já chegou uma parte: encerra o que falta
-    update public.requisicoes set situacao = 'encerrada', encerrada_em = now(), encerrada_por = auth.uid(), encerrada_motivo = btrim(p_motivo) where id = p_id;
-  else
-    update public.requisicoes set situacao = 'cancelada', encerrada_em = now(), encerrada_por = auth.uid(), encerrada_motivo = btrim(p_motivo) where id = p_id;
-  end if;
-end $$;
-revoke execute on function public.cancelar_requisicao(bigint, text) from public, anon;
-grant execute on function public.cancelar_requisicao(bigint, text) to authenticated;
-
-insert into public.versao_banco (versao, descricao)
-values ('2.44.0', 'Requisição: só quem pediu (ou o administrador) cancela; nunca com separação/envio em andamento')
-on conflict (versao) do nothing;
-
--- CONFERÊNCIA
-select 'Cancelar requisição: só quem pediu ou admin' as item,
-       case when pg_get_functiondef('public.cancelar_requisicao(bigint,text)'::regprocedure) like '%solicitante_id = auth.uid()%'
-             and pg_get_functiondef('public.cancelar_requisicao(bigint,text)'::regprocedure) not like '%_opera_local%' then 'OK' else 'ATENÇÃO' end as situacao
-union all
-select 'Cancelar requisição: bloqueia com separação/envio em andamento',
-       case when pg_get_functiondef('public.cancelar_requisicao(bigint,text)'::regprocedure) like '%situacao in (''separada'',''enviada'')%' then 'OK' else 'ATENÇÃO' end
-union all
-select 'Cancelar requisição: fechada para quem não tem login',
-       case when not has_function_privilege('anon', 'public.cancelar_requisicao(bigint,text)', 'execute')
-             and has_function_privilege('authenticated', 'public.cancelar_requisicao(bigint,text)', 'execute') then 'OK' else 'ATENÇÃO' end
-union all
-select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.44.0') then 'OK (2.44.0)' else 'ATENÇÃO' end;
-
-
--- =====================================================================
--- ATUALIZAÇÃO DO BANCO v2.46 (17/12/2026) · DIFERENÇA NÃO RECEBIDA VOLTA PARA "A RECEBER" DA ORIGEM
--- (a v2.45 está reservada para a Decisão 005, em espera; esta não mexe em nada dela)
--- Pedido do dono depois do teste: o PCP recebeu 1 kg de 1,550 kg; a diferença voltava para "Separadas" do almoxarifado.
--- Regra nova (SÓ material de ESTOQUE; pesagem ↔ masseiras continuam como antes):
---   • a diferença vira uma transferência "enviada" do destino para a ORIGEM, marcada como DIFERENÇA, com o motivo
---     escrito por quem recebeu; aparece em "A receber" da origem como "Diferença não recebida";
---   • quem trabalha na origem clica "Receber" (ciência: quem e quando) e TUDO volta para o disponível dela; sem mudar
---     quantidade, sem nova diferença, sem cancelar (se o estoque estiver errado, o acerto é por inventário);
---   • a REQUISIÇÃO continua como estava (atendida): a diferença é só informação; o item da requisição guarda agora o
---     que CHEGOU (requisicao_itens.recebido) para o histórico mostrar pedido × enviado × recebido;
---   • diferenças antigas de estoque que estavam em "Separadas" são convertidas para o fluxo novo.
--- Idempotente; conferência no fim.
--- =====================================================================
-
-alter table public.transferencias add column if not exists diferenca boolean not null default false;
-alter table public.requisicao_itens add column if not exists recebido numeric(14,4);
-
-CREATE OR REPLACE FUNCTION public.receber_transferencia(p jsonb)
- RETURNS bigint
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare t public.transferencias; it record; v_rec numeric; v_q2 numeric; v_dif numeric; v_nova bigint; v_tem_dif boolean := false;
-        v_oper bigint := (p->>'operador_id')::bigint; v_j jsonb;
-        v_pes bigint := public._local_tipo('pesagem'); v_mac bigint := public._local_tipo('maceiras');
-        v_devol boolean; v_mist boolean; l record; v_falta numeric; v_id bigint; v_recebido_tot numeric := 0; v_env_tot numeric := 0;
-        v_estoque boolean; v_ant public.transferencias;
-begin
-  select * into t from public.transferencias where id = (p->>'id')::bigint for update;
-  if not found then raise exception 'Transferência não encontrada.'; end if;
-  perform public._exigir_local(t.destino_id);
-  if v_oper is not null and not public._operador_ok(v_oper, p->>'pin') then raise exception 'Senha do padeiro incorreta.'; end if;
-  if v_oper is not null then perform set_config('artas.operador', v_oper::text, true); end if;
-  if t.situacao <> 'enviada' then raise exception 'Esta transferência está % (só dá para receber o que foi enviado).', t.situacao; end if;
-  -- v2.43: envio agendado só pode ser recebido a partir das 00:00 (Brasília) da data de produção
-  if t.liberar_em is not null and t.liberar_em > public._hoje() then
-    raise exception 'Este envio é para a produção de % (%): só pode ser recebido a partir das 00:00 desse dia.',
-      to_char(t.liberar_em, 'DD/MM'), (array['domingo','segunda','terça','quarta','quinta','sexta','sábado'])[extract(dow from t.liberar_em)::int + 1];
-  end if;
-  v_devol := (t.origem_id = v_mac and t.destino_id = v_pes);
-  v_mist := (t.origem_id = v_pes and t.destino_id = v_mac);
-  v_estoque := not (v_mist or v_devol);   -- v2.46: material de estoque (almoxarifado, depósito, PCP...); a produção segue como antes
-
-  -- v2.46: DIFERENÇA NÃO RECEBIDA voltando para a origem: quem recebe só confirma (ciência); volta TUDO para o
-  -- disponível do local (se o estoque estiver errado, o acerto é por inventário). Sem quantidade, sem nova diferença.
-  if t.diferenca then
-    select * into v_ant from public.transferencias where id = t.anterior_id;
-    for it in select * from public.transferencia_itens where transferencia_id = t.id loop
-      update public.transferencia_itens set recebido = it.quantidade, qtd2_recebido = it.qtd2 where id = it.id;
-      perform public._mov_local(it.produto_id, t.destino_id, it.quantidade, 0, it.qtd2, 0,
-        jsonb_build_object('transferencia_id', t.id, 'etapa', 'diferenca_recebida',
-                           'observacao', format('Diferença não recebida em %s (transferência nº %s) voltou ao estoque', public._nome_local(t.origem_id), t.anterior_id)));
-    end loop;
-    update public.transferencias set situacao = 'recebida', recebido_por = auth.uid(), recebido_em = now(),
-           recebido_obs = coalesce(public._texto(p,'observacao'), 'Ciente da diferença não recebida')
-     where id = t.id;
-    return null;
-  end if;
-  for it in select * from public.transferencia_itens where transferencia_id = t.id loop
-    select x into v_j from jsonb_array_elements(coalesce(p->'itens','[]'::jsonb)) x where (x->>'item_id')::bigint = it.id;
-    v_rec := coalesce((v_j->>'recebido')::numeric, it.quantidade);
-    v_q2 := coalesce((v_j->>'qtd2')::numeric, it.qtd2);
-    if v_rec < 0 then raise exception 'Quantidade recebida não pode ser negativa.'; end if;
-    if v_rec > it.quantidade + 0.0001 then raise exception 'Recebido maior que o enviado: confira (para sobras, use ajuste no destino).'; end if;
-    update public.transferencia_itens set recebido = v_rec, qtd2_recebido = v_q2 where id = it.id;
-    v_recebido_tot := v_recebido_tot + v_rec; v_env_tot := v_env_tot + it.quantidade;
-    -- v2.46: o que CHEGOU fica guardado no item da requisição (histórico: pedido × enviado × recebido)
-    if it.requisicao_item_id is not null then
-      update public.requisicao_itens set recebido = coalesce(recebido, 0) + v_rec where id = it.requisicao_item_id;
-    end if;
-    if v_rec > 0 then
-      perform public._mov_local(it.produto_id, t.destino_id, v_rec, 0, v_q2, 0,
-        jsonb_build_object('transferencia_id', t.id, 'etapa', 'recebimento', 'requisicao_id', t.requisicao_id, 'operador_id', v_oper,
-                           'programacao_id', it.programacao_id,
-                           'observacao', format('Recebido de %s', public._nome_local(t.origem_id))));
-    end if;
-    v_dif := round(it.quantidade - v_rec, 4);
-    if v_dif > 0 and v_estoque then
-      -- v2.46: a diferença NÃO volta para "separado": vai para "A receber" da ORIGEM como "Diferença não recebida".
-      -- A requisição continua como estava (atendida): a diferença é só informação no histórico.
-      if not v_tem_dif then
-        insert into public.transferencias (origem_id, destino_id, situacao, anterior_id, diferenca, observacao,
-                                           separado_por, separado_em, enviado_por, enviado_em)
-        values (t.destino_id, t.origem_id, 'enviada', t.id, true,
-                left(format('Diferença não recebida: %s recebeu menos do que foi enviado na transferência nº %s. Motivo: %s',
-                            public._nome_local(t.destino_id), t.id, coalesce(public._texto(p,'observacao'), '(sem motivo)')), 2000),
-                auth.uid(), now(), auth.uid(), now())
-        returning id into v_nova;
-        v_tem_dif := true;
-      end if;
-      insert into public.transferencia_itens (transferencia_id, produto_id, quantidade, qtd2)
-      values (v_nova, it.produto_id, v_dif, case when it.qtd2 is not null then greatest(it.qtd2 - coalesce(v_q2,0), 0) end);
-    elsif v_dif > 0 then
-      if not v_tem_dif then
-        insert into public.transferencias (origem_id, destino_id, situacao, requisicao_id, anterior_id, observacao, separado_por)
-        values (t.origem_id, t.destino_id, 'separada', t.requisicao_id, t.id,
-                format('Diferença do recebimento da transferência nº %s: voltou para separado na origem (enviar de novo ou cancelar).', t.id), auth.uid())
-        returning id into v_nova;
-        v_tem_dif := true;
-      end if;
-      insert into public.transferencia_itens (transferencia_id, produto_id, quantidade, qtd2, requisicao_item_id, programacao_id)
-      values (v_nova, it.produto_id, v_dif, case when it.qtd2 is not null then greatest(it.qtd2 - coalesce(v_q2,0), 0) end,
-              it.requisicao_item_id, it.programacao_id);
-      perform public._mov_local(it.produto_id, t.origem_id, 0, v_dif, 0, case when it.qtd2 is not null then greatest(it.qtd2 - coalesce(v_q2,0), 0) end,
-        jsonb_build_object('transferencia_id', v_nova, 'etapa', 'diferenca_volta', 'programacao_id', it.programacao_id,
-                           'observacao', format('Diferença do recebimento nº %s voltou para separado', t.id)));
-    end if;
-  end loop;
-  if v_tem_dif and public._texto(p,'observacao') is null then
-    raise exception 'Chegou menos do que foi enviado: escreva uma observação (o que aconteceu).';
-  end if;
-  update public.transferencias set situacao = 'recebida', recebido_por = auth.uid(), recebido_em = now(),
-         recebido_obs = public._texto(p,'observacao'), operador_id = coalesce(v_oper, operador_id)
-   where id = t.id;
-
-  -- v2.43: os LOTES de mistura acompanham o recebimento (o que não chegou fica em "divergência")
-  if v_mist or v_devol then
-    v_falta := v_env_tot - v_recebido_tot;
-    for l in select * from public.misturas_lotes where transferencia_id = t.id and situacao in ('agendado','enviado','devolvendo')
-              order by pesado_em desc, id desc for update loop
-      if v_falta > 0.00005 then
-        v_id := public._lote_dividir(l.id, least(l.quantidade, v_falta));
-        update public.misturas_lotes set situacao = 'divergencia', transferencia_id = v_nova, atualizado_em = now() where id = v_id;
-        v_falta := v_falta - least(l.quantidade, v_falta);
-      end if;
-    end loop;
-    update public.misturas_lotes set situacao = case when v_devol then 'pesagem' else 'recebido' end, atualizado_em = now()
-     where transferencia_id = t.id and situacao in ('agendado','enviado','devolvendo');
-    perform public._diario(case when v_devol then 'recebeu_devolucao' else 'recebeu' end,
-      jsonb_build_object('transferencia_id', t.id, 'quantidade', v_recebido_tot, 'origem_id', t.origem_id, 'destino_id', t.destino_id,
-        'programacao_id', (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id),
-        'ficha_id', (select min(ficha_id) from public.misturas_lotes where transferencia_id = t.id)));
-    if v_tem_dif then
-      perform public._diario('divergencia', jsonb_build_object('transferencia_id', t.id, 'quantidade', v_env_tot - v_recebido_tot,
-        'de', public._fmt(v_env_tot), 'para', public._fmt(v_recebido_tot), 'motivo', public._texto(p,'observacao'),
-        'origem_id', t.origem_id, 'destino_id', t.destino_id,
-        'programacao_id', (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id)));
-      perform public._avisar_engenharia('divergencia', format('%s: enviadas %s, recebidas %s bases (%s → %s). %s',
-        case when v_devol then 'Devolução da masseira' else 'Envio da pesagem' end, public._fmt(v_env_tot), public._fmt(v_recebido_tot),
-        public._nome_local(t.origem_id), public._nome_local(t.destino_id), coalesce(public._texto(p,'observacao'), '')),
-        (select min(programacao_id) from public.transferencia_itens where transferencia_id = t.id));
-    end if;
-  end if;
-  return v_nova;
-end $function$;
-
-CREATE OR REPLACE FUNCTION public.cancelar_transferencia(p_id bigint, p_motivo text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
--- enviada → volta para separada · separada → volta para o disponível (cancelada)
-declare t public.transferencias; it record;
-begin
-  select * into t from public.transferencias where id = p_id for update;
-  if not found then raise exception 'Transferência não encontrada.'; end if;
-  perform public._exigir_local(t.origem_id);
-  if nullif(btrim(coalesce(p_motivo,'')), '') is null then raise exception 'Informe o motivo do cancelamento.'; end if;
-  -- v2.46: a diferença não recebida voltando para a origem não se cancela (quem recebe só confirma)
-  if t.diferenca then raise exception 'Diferença não recebida não se cancela: o local de origem só confirma o recebimento.'; end if;
-  if t.situacao = 'enviada' then
-    for it in select * from public.transferencia_itens where transferencia_id = p_id loop
-      perform public._mov_local(it.produto_id, t.origem_id, 0, it.quantidade, 0, it.qtd2,
-        jsonb_build_object('transferencia_id', p_id, 'etapa', 'cancelamento_envio', 'motivo', btrim(p_motivo), 'programacao_id', it.programacao_id,
-                           'observacao', 'Envio cancelado: voltou para separado'));
-    end loop;
-    update public.transferencias set situacao = 'separada', enviado_por = null, enviado_em = null,
-           observacao = left(concat_ws(' | ', observacao, 'Envio cancelado: ' || btrim(p_motivo)), 2000) where id = p_id;
-  elsif t.situacao = 'separada' then
-    for it in select * from public.transferencia_itens where transferencia_id = p_id loop
-      perform public._mov_local(it.produto_id, t.origem_id, it.quantidade, -it.quantidade, it.qtd2, -it.qtd2,
-        jsonb_build_object('transferencia_id', p_id, 'etapa', 'cancelamento_separacao', 'motivo', btrim(p_motivo), 'programacao_id', it.programacao_id,
-                           'observacao', 'Separação cancelada: voltou para o disponível'));
-      if it.requisicao_item_id is not null then
-        update public.requisicao_itens set atendido = greatest(atendido - it.quantidade, 0) where id = it.requisicao_item_id;
-      end if;
-    end loop;
-    update public.transferencias set situacao = 'cancelada', cancelado_por = auth.uid(), cancelado_em = now(), cancelado_motivo = btrim(p_motivo)
-     where id = p_id;
-    if t.requisicao_id is not null then perform public._situacao_requisicao(t.requisicao_id); end if;
-  else
-    raise exception 'Esta transferência já está % e não pode ser cancelada.', t.situacao;
-  end if;
-end $function$;
-
-
-revoke execute on function public.receber_transferencia(jsonb) from public, anon;
-grant execute on function public.receber_transferencia(jsonb) to authenticated;
-revoke execute on function public.cancelar_transferencia(bigint, text) from public, anon;
-grant execute on function public.cancelar_transferencia(bigint, text) to authenticated;
-
--- o que já chegou nas requisições (histórico)
-update public.requisicao_itens ri set recebido = s.tot
-  from (select ti.requisicao_item_id, sum(coalesce(ti.recebido, 0)) tot
-          from public.transferencia_itens ti join public.transferencias t on t.id = ti.transferencia_id
-         where t.situacao = 'recebida' and ti.requisicao_item_id is not null group by 1) s
- where ri.id = s.requisicao_item_id and ri.recebido is null;
-
--- diferenças antigas de ESTOQUE paradas em "Separadas" → fluxo novo (sai do separado da origem; vai para "A receber" dela)
-do $$
-declare t record; it record; v_ant public.transferencias;
-begin
-  for t in select x.* from public.transferencias x
-            where x.situacao = 'separada' and x.anterior_id is not null and not x.diferenca
-              and x.observacao like 'Diferença do recebimento da transferência%'
-              and not (x.origem_id = public._local_tipo('pesagem') and x.destino_id = public._local_tipo('maceiras'))
-              and not (x.origem_id = public._local_tipo('maceiras') and x.destino_id = public._local_tipo('pesagem'))
-            for update loop
-    select * into v_ant from public.transferencias where id = t.anterior_id;
-    for it in select * from public.transferencia_itens where transferencia_id = t.id loop
-      perform public._mov_local(it.produto_id, t.origem_id, 0, -it.quantidade, 0, -coalesce(it.qtd2, 0),
-        jsonb_build_object('transferencia_id', t.id, 'etapa', 'diferenca_convertida',
-                           'observacao', 'Diferença não recebida: saiu de "separado" e foi para "A receber" (v2.46)'));
-    end loop;
-    update public.transferencia_itens set requisicao_item_id = null where transferencia_id = t.id;
-    update public.transferencias
-       set origem_id = t.destino_id, destino_id = t.origem_id, situacao = 'enviada', diferenca = true, requisicao_id = null,
-           enviado_por = coalesce(v_ant.recebido_por, t.separado_por), enviado_em = coalesce(v_ant.recebido_em, t.separado_em),
-           observacao = left(format('Diferença não recebida: %s recebeu menos do que foi enviado na transferência nº %s. Motivo: %s',
-                                    public._nome_local(t.destino_id), t.anterior_id, coalesce(v_ant.recebido_obs, '(sem motivo)')), 2000)
-     where id = t.id;
-    if t.requisicao_id is not null then perform public._situacao_requisicao(t.requisicao_id); end if;
-  end loop;
-end $$;
-
-insert into public.versao_banco (versao, descricao)
-values ('2.46.0', 'Diferença não recebida volta para "A receber" da origem (ciência + volta ao estoque); requisição continua atendida')
-on conflict (versao) do nothing;
-
--- CONFERÊNCIA
-select 'Diferença de estoque vai para "A receber" da origem' as item,
-       case when pg_get_functiondef('public.receber_transferencia(jsonb)'::regprocedure) like '%v_dif > 0 and v_estoque%'
-             and pg_get_functiondef('public.receber_transferencia(jsonb)'::regprocedure) like '%if t.diferenca then%' then 'OK' else 'ATENÇÃO' end as situacao
-union all
-select 'Diferença não recebida não se cancela',
-       case when pg_get_functiondef('public.cancelar_transferencia(bigint,text)'::regprocedure) like '%if t.diferenca then raise%' then 'OK' else 'ATENÇÃO' end
-union all
-select 'Produção (pesagem ↔ masseiras) com o fluxo de antes',
-       case when pg_get_functiondef('public.receber_transferencia(jsonb)'::regprocedure) like '%voltou para separado na origem%' then 'OK' else 'ATENÇÃO' end
-union all
-select 'Nenhuma diferença de estoque parada em "Separadas"',
-       case when not exists (select 1 from public.transferencias x where x.situacao = 'separada' and x.anterior_id is not null and not x.diferenca
-              and x.observacao like 'Diferença do recebimento da transferência%'
-              and not (x.origem_id = public._local_tipo('pesagem') and x.destino_id = public._local_tipo('maceiras'))
-              and not (x.origem_id = public._local_tipo('maceiras') and x.destino_id = public._local_tipo('pesagem'))) then 'OK' else 'ATENÇÃO' end
-union all
-select 'Funções fechadas para quem não tem login',
-       case when not has_function_privilege('anon', 'public.receber_transferencia(jsonb)', 'execute')
-             and not has_function_privilege('anon', 'public.cancelar_transferencia(bigint,text)', 'execute') then 'OK' else 'ATENÇÃO' end
-union all
-select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.46.0') then 'OK (2.46.0)' else 'ATENÇÃO' end;
-
-
--- =====================================================================
--- Artas · atualização do banco v2.47 (17/12/2026) · embalagens reais
--- 1) Nomes: sigla "EP" (embalagem de produto) sempre maiúscula e as marcas das embalagens com a 1ª letra maiúscula
---    (Prado, Gold Boys, Delamare, Chechel, Zelena, Schmidt, Guarany, Fornoya, Craft Bun, Suave Sabor, Amarelinha).
--- 2) Custo: produto com custo R$ 0 pega o preço da 1ª compra (não faz média com o zero).
--- 3) Parâmetro usar_minimo = calculado: usa o mínimo informado até ter 30 dias de consumo; depois, o calculado.
--- Idempotente. Conferência no fim.
--- =====================================================================
-create or replace function public.nome_padrao(t text)
- returns text language plpgsql immutable set search_path to 'pg_catalog', 'pg_temp'
-as $function$
-declare
-  s text; sg text;
-begin
-  if t is null then return null; end if;
-  s := btrim(regexp_replace(t, '\s+', ' ', 'g'));
-  if s = '' then return ''; end if;
-  s := upper(left(s, 1)) || lower(substr(s, 2));
-  foreach sg in array array['PCP', 'PSS', 'PVC', 'UHT', 'BOPP', 'PEAD', 'PEBD', 'CNPJ', 'CPF', 'LTDA', 'EPI', 'EP'] loop
-    s := regexp_replace(s, '\m' || sg || '\M', sg, 'gi');
-  end loop;
-  -- v2.47: "EP" é prefixo (embalagem de produto): o nome do produto depois dele também começa com maiúscula
-  if s ~ '^EP ' then s := 'EP ' || upper(substr(s, 4, 1)) || substr(s, 5); end if;
-  -- v2.40 (dono, 02/12/2026): NOMES PRÓPRIOS (marcas) ficam com a 1ª letra maiúscula: "Farinha Nordeste".
-  -- v2.47: marcas das embalagens. Marca nova: acrescentar aqui (atualização do banco), a pedido do dono.
-  foreach sg in array array['Nordeste', 'Coamo', 'Anniela', 'Realta', 'Maria', 'Inês',
-                            'Prado', 'Gold Boys', 'Delamare', 'Chechel', 'Zelena', 'Schmidt', 'Guarany', 'Fornoya',
-                            'Craft Bun', 'Suave Sabor', 'Amarelinha'] loop
-    s := regexp_replace(s, '\m' || replace(sg, ' ', '\s+') || '\M', sg, 'gi');
-  end loop;
-  return s;
-end $function$;
-
-CREATE OR REPLACE FUNCTION public._movimentar(p_produto bigint, p_tipo text, p_qtd numeric, p_custo numeric, p_extra jsonb DEFAULT '{}'::jsonb)
- RETURNS bigint
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare
-  v public.produtos;
-  v_custo_mov numeric;
-  v_novo_medio numeric;
-  v_base numeric;
-  v_id bigint;
-  v_local bigint;
-  v_q2 numeric := (p_extra->>'qtd2')::numeric;
-  e public.estoque_local;
-begin
-  if p_qtd is null or p_qtd = 0 then
-    raise exception 'Quantidade zerada não gera movimento.';
-  end if;
-  select * into v from public.produtos where id = p_produto for update;
-  if not found then raise exception 'Produto % não encontrado.', p_produto; end if;
-  if not v.controla_estoque then return null; end if;   -- produto sem controle de estoque: não movimenta
-  v_local := coalesce((p_extra->>'local_id')::bigint, v.local_padrao_id, public._local_tipo('almoxarifado'));
-
-  insert into public.estoque_local (produto_id, local_id) values (p_produto, v_local) on conflict do nothing;
-  select * into e from public.estoque_local where produto_id = p_produto and local_id = v_local for update;
-
-  if coalesce(public._param('permitir_saldo_negativo'), 'sim') = 'nao' and p_qtd < 0
-     and (v.saldo + p_qtd < 0 or e.disponivel + p_qtd < 0) then
-    raise exception 'Saldo insuficiente de % (%) em %: disponível % %, saída de % %.',
-      v.codigo, v.descricao, public._nome_local(v_local), round(e.disponivel, 3), v.unidade_estoque, round(-p_qtd, 3), v.unidade_estoque;
-  end if;
-
-  v_novo_medio := v.custo_medio;
-  if p_custo is not null and p_custo >= 0 then
-    v_custo_mov := p_custo;
-    v_base := greatest(v.saldo, 0);
-    if v_base + p_qtd > 0 then
-      v_novo_medio := (v_base * v.custo_medio + p_qtd * p_custo) / (v_base + p_qtd);
-    end if;
-    -- v2.47 (dono, 17/12/2026): produto SEM CUSTO (R$ 0, ex.: embalagem implantada sem preço) pega o preço da 1ª compra
-    -- como custo, sem fazer média com o zero
-    if v_novo_medio < 0 or (v.saldo <= 0 and p_qtd > 0) or (coalesce(v.custo_medio, 0) = 0 and p_qtd > 0 and p_custo > 0) then
-      v_novo_medio := case when p_qtd > 0 then p_custo else v.custo_medio end;
-    end if;
-  else
-    v_custo_mov := v.custo_medio;
-  end if;
-
-  update public.produtos
-     set saldo = saldo + p_qtd, custo_medio = round(v_novo_medio, 6)
-   where id = p_produto;
-
-  -- 2ª medida (bobinas): entra/sai junto; se zerou o kg, zera as bobinas também
-  if v_q2 is null and v.unidade2 is not null and p_qtd < 0 and e.qtd2_disponivel > 0 and e.disponivel > 0 then
-    v_q2 := -round(e.qtd2_disponivel * least(-p_qtd / e.disponivel, 1), 4);
-  end if;
-  update public.estoque_local
-     set disponivel = disponivel + p_qtd,
-         qtd2_disponivel = case when disponivel + p_qtd <= 0.0001 and p_qtd < 0 then 0
-                                else greatest(qtd2_disponivel + coalesce(v_q2, 0), 0) end
-   where produto_id = p_produto and local_id = v_local;
-
-  insert into public.movimentos (produto_id, tipo, quantidade, qtd_informada, unidade_informada,
-      custo_unitario, valor, saldo_apos, motivo, observacao, destino, usuario_id,
-      recebimento_id, pedido_item_id, producao_id, inventario_id, corrige_id,
-      local_id, qtd_local, disp_delta, sep_delta, saldo_local_apos, qtd2,
-      transferencia_id, batelada_id, requisicao_id, programacao_id, operador_id, etapa)
-  values (p_produto, p_tipo, p_qtd,
-      (p_extra->>'qtd_informada')::numeric, p_extra->>'unidade_informada',
-      round(v_custo_mov, 6), round(p_qtd * v_custo_mov, 2), v.saldo + p_qtd,
-      public._texto(p_extra, 'motivo'), public._texto(p_extra, 'observacao'),
-      public._texto(p_extra, 'destino'), auth.uid(),
-      (p_extra->>'recebimento_id')::bigint, (p_extra->>'pedido_item_id')::bigint,
-      (p_extra->>'producao_id')::bigint, (p_extra->>'inventario_id')::bigint,
-      (p_extra->>'corrige_id')::bigint,
-      v_local, p_qtd, p_qtd, 0, e.disponivel + e.separado + p_qtd, v_q2,
-      (p_extra->>'transferencia_id')::bigint, (p_extra->>'batelada_id')::bigint,
-      (p_extra->>'requisicao_id')::bigint, (p_extra->>'programacao_id')::bigint,
-      (p_extra->>'operador_id')::bigint, public._texto(p_extra, 'etapa'))
-  returning id into v_id;
-  return v_id;
-end $function$;
-
-revoke execute on function public._movimentar(bigint, text, numeric, numeric, jsonb) from public, anon, authenticated;
-
-update public.parametros set valor = 'calculado' where chave = 'usar_minimo' and valor is distinct from 'calculado';
-
-insert into public.versao_banco (versao, descricao)
-select '2.47.0', 'Embalagens reais: sigla EP e marcas nos nomes; custo pela 1ª compra quando o custo é zero; mínimo calculado após 30 dias'
- where not exists (select 1 from public.versao_banco where versao = '2.47.0');
-
-
--- =====================================================================
--- Artas · atualização do banco v2.48 (17/12/2026) · recebimento: "Informar compras" (sem nota) e "Avisei o comprador"
--- 1) Mercadoria SEM NOTA FISCAL: o recebimento fica para o comprador dar ciência, com o aviso
---    "O almoxarifado não soube informar o número da nota. Cheque com o fornecedor." (mesmo com pedido e cadastros certos).
--- 2) Recebimento sem pedido ou com divergência: exige a confirmação "Avisei o comprador e ele autorizou receber".
--- 3) Correção: recebimento SEM PEDIDO e SEM NOTA era recusado pela regra da v2.11 (nota obrigatória sem pedido),
---    embora a tela oferecesse a opção; agora entra quando o motivo foi escrito (como no recebimento com pedido).
--- Só troca a função registrar_recebimento (mesmos privilégios). Idempotente. Conferência no fim.
--- =====================================================================
-create or replace function public.registrar_recebimento(p jsonb)
- RETURNS bigint
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare
-  v_ped public.pedidos; v_pi public.pedido_itens; v_prod public.produtos; v_rec bigint; it jsonb;
-  v_qbase numeric; v_custo numeric; v_fator numeric; v_fpi numeric; v_pend numeric; v_base_ped numeric;
-  v_preco_base numeric; v_n int := 0; v_det text[] := '{}'; v_ids bigint[] := '{}'; r record;
-  v_pedido bigint := (p->>'pedido_id')::bigint;
-  v_encerrar boolean := coalesce((p->>'encerrar_pendente')::boolean, false);
-begin
-  perform public._exigir('recebimento');
-  if v_pedido is not null then
-    select * into v_ped from public.pedidos where id = v_pedido for update;
-    if not found then raise exception 'Pedido não encontrado.'; end if;
-    if v_ped.status not in ('aberto','parcial') then
-      raise exception 'Pedido PC-% está % e não aceita recebimento.', lpad(v_pedido::text,6,'0'), v_ped.status;
-    end if;
-  end if;
-
-  -- v2.42 (R10): nota fiscal obrigatória; sem nota, só com o motivo
-  if public._texto(p,'nota_fiscal') is null and coalesce(length(public._texto(p,'motivo_sem_nota')), 0) < 5 then
-    raise exception 'Informe o número da nota fiscal ou, se veio sem nota, escreva o motivo.';
-  end if;
-  if length(public._texto(p,'nota_fiscal')) > 60 then raise exception 'Número da nota fiscal muito longo.'; end if;
-  insert into public.recebimentos (pedido_id, fornecedor_id, nota_fiscal, observacao, usuario_id, comprador_avisado, motivo_sem_nota)
-  values (v_pedido, coalesce(v_ped.fornecedor_id, (p->>'fornecedor_id')::bigint),
-          public._texto(p,'nota_fiscal'), public._texto(p,'observacao'), auth.uid(),
-          coalesce((p->>'comprador_avisado')::boolean, false),
-          case when public._texto(p,'nota_fiscal') is null then left(public._texto(p,'motivo_sem_nota'), 500) end)
-  returning id into v_rec;
-
-  for it in select * from jsonb_array_elements(coalesce(p->'itens','[]'::jsonb)) loop
-    if coalesce((it->>'quantidade')::numeric, 0) < 0 then
-      raise exception 'Quantidade recebida não pode ser negativa.';
-    end if;
-    select * into v_prod from public.produtos where id = (it->>'produto_id')::bigint;
-    v_fator := public._fator(v_prod.id, it->>'unidade');
-    v_qbase := coalesce((it->>'quantidade')::numeric, 0) * v_fator;
-    v_custo := null;
-    if it->>'pedido_item_id' is not null then
-      select * into v_pi from public.pedido_itens
-       where id = (it->>'pedido_item_id')::bigint and pedido_id = v_pedido for update;
-      if not found then raise exception 'Item não pertence ao pedido.'; end if;
-      v_ids := v_ids || v_pi.id;
-      v_fpi := public._fator(v_pi.produto_id, v_pi.unidade);
-      v_pend := greatest(v_pi.quantidade_base - v_pi.qtd_recebida_base, 0);
-      if v_qbase > v_pend + 0.0001 then
-        v_det := v_det || format('%s: veio A MAIS — pedido %s %s, recebido no total %s %s (+%s)', v_prod.descricao,
-          public._fmt(v_pi.quantidade), public._un(v_pi.unidade, v_pi.quantidade),
-          public._fmt((v_pi.qtd_recebida_base + v_qbase) / v_fpi), public._un(v_pi.unidade, (v_pi.qtd_recebida_base + v_qbase) / v_fpi),
-          public._fmt((v_pi.qtd_recebida_base + v_qbase - v_pi.quantidade_base) / v_fpi));
-      elsif v_qbase < v_pend - 0.0001 and v_encerrar then
-        v_det := v_det || format('%s: veio A MENOS — pedido %s %s, recebido no total %s %s (−%s); o restante não virá', v_prod.descricao,
-          public._fmt(v_pi.quantidade), public._un(v_pi.unidade, v_pi.quantidade),
-          public._fmt((v_pi.qtd_recebida_base + v_qbase) / v_fpi), public._un(v_pi.unidade, (v_pi.qtd_recebida_base + v_qbase) / v_fpi),
-          public._fmt((v_pi.quantidade_base - v_pi.qtd_recebida_base - v_qbase) / v_fpi));
-      end if;
-      v_base_ped := case when v_pi.quantidade_base > 0 then v_pi.valor_total / v_pi.quantidade_base end;
-      v_custo := v_base_ped;
-      if (it->>'preco_nota') is not null then
-        v_preco_base := (it->>'preco_nota')::numeric / v_fator;
-        if abs(v_preco_base * v_fpi - v_pi.preco_unitario) >= 0.005 then
-          v_det := v_det || format('%s: PREÇO diferente — pedido R$ %s por %s, nota R$ %s por %s', v_prod.descricao,
-            public._fmt2(v_pi.preco_unitario), v_pi.unidade, public._fmt2(v_preco_base * v_fpi), v_pi.unidade);
-          v_custo := v_preco_base;
-        end if;
-      end if;
-      if v_qbase = 0 then continue; end if;
-      update public.pedido_itens set qtd_recebida_base = qtd_recebida_base + v_qbase where id = v_pi.id;
-    else
-      if v_qbase = 0 then continue; end if;
-      if v_pedido is not null then
-        v_det := v_det || format('%s: item FORA do pedido (%s %s)', v_prod.descricao, public._fmt((it->>'quantidade')::numeric),
-          public._un(it->>'unidade', (it->>'quantidade')::numeric));
-      end if;
-      if coalesce(it->>'preco_nota', it->>'custo_unitario') is not null then
-        v_custo := coalesce(it->>'preco_nota', it->>'custo_unitario')::numeric / v_fator;
-      end if;
-    end if;
-    if (it->>'qtd2') is not null and (it->>'qtd2')::numeric < 0 then raise exception 'Nº de % não pode ser negativo.', coalesce(v_prod.unidade2,'volumes'); end if;
-    perform public._movimentar(v_prod.id, 'entrada', v_qbase, v_custo,
-      jsonb_build_object('recebimento_id', v_rec, 'pedido_item_id', (it->>'pedido_item_id')::bigint,
-                         'qtd_informada', (it->>'quantidade')::numeric, 'unidade_informada', it->>'unidade',
-                         'observacao', it->>'observacao', 'local_id', (it->>'local_id')::bigint,
-                         'qtd2', (it->>'qtd2')::numeric));
-    v_n := v_n + 1;
-  end loop;
-
-  if v_n = 0 then raise exception 'Nenhuma quantidade recebida foi informada.'; end if;
-
-  if v_pedido is null then
-    select array_agg(format('%s: %s %s', pr.descricao, public._fmt(m.qtd_informada), public._un(m.unidade_informada, m.qtd_informada)) order by m.id)
-      into v_det from public.movimentos m join public.produtos pr on pr.id = m.produto_id where m.recebimento_id = v_rec;
-    v_det := array['Recebido SEM PEDIDO de compra — ' || coalesce(array_to_string(v_det, '; '), 'itens sem controle de estoque')];
-  end if;
-
-  if v_pedido is not null then
-    if v_encerrar then
-      for r in select pi.*, pr.descricao from public.pedido_itens pi join public.produtos pr on pr.id = pi.produto_id
-                where pi.pedido_id = v_pedido and not (pi.id = any(v_ids))
-                  and pi.qtd_recebida_base < pi.quantidade_base - 0.0001 loop
-        v_det := v_det || format('%s: NÃO VEIO — faltam %s %s; o restante não virá', r.descricao,
-          public._fmt((r.quantidade_base - r.qtd_recebida_base) / public._fator(r.produto_id, r.unidade)),
-          public._un(r.unidade, (r.quantidade_base - r.qtd_recebida_base) / public._fator(r.produto_id, r.unidade)));
-      end loop;
-    end if;
-    if v_encerrar and exists (select 1 from public.pedido_itens where pedido_id = v_pedido
-                              and qtd_recebida_base < quantidade_base - 0.0001) then
-      update public.pedidos set status = 'encerrado',
-             motivo_cancelamento = 'Encerrado no recebimento: entrega menor que o pedido (o restante não virá).'
-       where id = v_pedido;
-    else
-      perform public._atualizar_status_pedido(v_pedido);
-    end if;
-  end if;
-
-  if coalesce(array_length(v_det, 1), 0) > 0 then
-    -- v2.48 (dono, 17/12): sem pedido ou com divergência, quem recebe CONFIRMA que avisou o comprador (nada automático)
-    if not coalesce((p->>'comprador_avisado')::boolean, false) then
-      raise exception 'Você avisou o comprador? Se sim, clique na opção "Avisei o comprador e ele autorizou receber".';
-    end if;
-    if public._texto(p,'observacao') is null then
-      raise exception 'Recebimento com divergência: escreva a ressalva (o que aconteceu e com quem foi combinado).';
-    end if;
-    update public.recebimentos set divergencia = true, divergencia_detalhe = array_to_string(v_det, E'\n') where id = v_rec;
-  end if;
-  -- v2.48 (dono, 17/12): veio SEM NOTA FISCAL ("Informar compras") = aviso para o comprador dar ciência, mesmo com
-  -- pedido, fornecedor e produto certinhos. Não exige ressalva (o motivo já é obrigatório).
-  if public._texto(p,'nota_fiscal') is null then
-    update public.recebimentos set divergencia = true,
-           divergencia_detalhe = concat_ws(E'\n', divergencia_detalhe,
-             'SEM NOTA FISCAL: o almoxarifado não soube informar o número da nota. Cheque com o fornecedor. Motivo informado: '
-             || coalesce(motivo_sem_nota, '-'))
-     where id = v_rec;
-  end if;
-  return v_rec;
-end $function$
-;
-
--- 3) sem pedido: fornecedor obrigatório; nota obrigatória, a não ser que tenha vindo sem nota COM o motivo
-create or replace function public._recebimento_sem_pedido_ok()
-returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-begin
-  if new.pedido_id is null then
-    if new.fornecedor_id is null then raise exception 'Escolha o fornecedor (se não estiver cadastrado, toque em "+ Pré-cadastro").'; end if;
-    if nullif(btrim(coalesce(new.nota_fiscal, '')), '') is null and coalesce(length(btrim(new.motivo_sem_nota)), 0) < 5 then
-      raise exception 'Informe o número da nota fiscal ou, se veio sem nota, toque em "Informar compras" e escreva o motivo.';
-    end if;
-  end if;
-  if new.nota_fiscal is not null and length(new.nota_fiscal) > 60 then raise exception 'Número da nota fiscal muito longo.'; end if;
-  return new;
-end $$;
-revoke execute on function public._recebimento_sem_pedido_ok() from public, anon, authenticated;
-
-revoke execute on function public.registrar_recebimento(jsonb) from public, anon;
-grant execute on function public.registrar_recebimento(jsonb) to authenticated;
-
-insert into public.versao_banco (versao, descricao)
-select '2.48.0', 'Recebimento: sem nota fiscal avisa o comprador (Informar compras); sem pedido ou com divergência exige "Avisei o comprador"; sem pedido e sem nota aceito com motivo'
- where not exists (select 1 from public.versao_banco where versao = '2.48.0');
-
--- CONFERÊNCIA (todas as linhas devem dizer OK)
-select 'Sem nota avisa o comprador' as verificacao,
-       case when pg_get_functiondef('public.registrar_recebimento(jsonb)'::regprocedure) like '%Cheque com o fornecedor%' then 'OK' else 'ATENÇÃO' end as resultado
-union all
-select 'Exige "Avisei o comprador"', case when pg_get_functiondef('public.registrar_recebimento(jsonb)'::regprocedure) like '%Você avisou o comprador?%' then 'OK' else 'ATENÇÃO' end
-union all
-select 'Continua security definer', case when (select prosecdef from pg_proc where oid = 'public.registrar_recebimento(jsonb)'::regprocedure) then 'OK' else 'ATENÇÃO' end
-union all
-select 'Fechada para quem não entrou', case when not has_function_privilege('anon', 'public.registrar_recebimento(jsonb)', 'execute') then 'OK' else 'ATENÇÃO' end
-union all
-select 'Sem pedido e sem nota aceito com motivo', case when pg_get_functiondef('public._recebimento_sem_pedido_ok()'::regprocedure) like '%motivo_sem_nota%' then 'OK' else 'ATENÇÃO' end
-union all
-select 'Versão 2.48.0 registrada', case when exists (select 1 from public.versao_banco where versao = '2.48.0') then 'OK' else 'ATENÇÃO' end;
--- ==============================================================

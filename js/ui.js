@@ -365,7 +365,9 @@ export function Cartao({ titulo, valor, sub, cor = '', aoClicar, variacao }) {
 // Cabeçalho de tela: seta "voltar" discreta + título + ações (exportar, novo...)
 // aoVoltar: volta dentro da própria tela (ex.: da conferência para a lista);
 // sem ele, volta para a tela anterior (ou para o Início).
-export function Cabecalho({ titulo, sub, children, aoVoltar, semVoltar, semTrilha }) {
+// pendencias (v2.49, premissa de 17/12): ETIQUETAS DE PENDÊNCIA compactas AO LADO DO TÍTULO (nada de faixa).
+// Só aparecem quando há algo pendente. Use <EtiquetaPendencia> (uma por pendência).
+export function Cabecalho({ titulo, sub, children, aoVoltar, semVoltar, semTrilha, pendencias }) {
   const app = useApp();
   const voltar = aoVoltar || (app && app.rota !== 'inicio' ? app.voltar : null);
   const t = app && app.trilha;
@@ -377,10 +379,18 @@ export function Cabecalho({ titulo, sub, children, aoVoltar, semVoltar, semTrilh
   <div class="cabecalho">
     <div class="cabecalho-titulo">
       ${!semVoltar && voltar && html`<button class="btn-voltar" title="Voltar" aria-label="Voltar" onClick=${voltar}><${Seta} /></button>`}
-      <div><h1>${titulo}</h1>${sub && html`<p class="sub">${sub}</p>`}</div>
+      <div><div class="titulo-pend"><h1>${titulo}</h1>${pendencias && html`<div class="etiq-pend-lista" role="status">${pendencias}</div>`}</div>${sub && html`<p class="sub">${sub}</p>`}</div>
     </div>
     ${children && html`<div class="cabecalho-acoes">${children}</div>`}
   </div>`;
+}
+// ETIQUETA DE PENDÊNCIA (v2.49): botão compacto em forma de pílula, ao lado do título da tela.
+// cor: 'vermelho' (é você quem resolve) · 'azul' (toque para fazer) · 'cinza' (só para saber).
+// Sempre ícone + número + texto curto + a ação ("Receber", "Resolver", "Ver"); a pílula inteira é o botão (≥ 44 px).
+export function EtiquetaPendencia({ cor = 'vermelho', icone, numero, texto, acao, aoTocar, desativado }) {
+  const ico = icone || (cor === 'cinza' ? 'info' : cor === 'azul' ? 'caminhao' : 'aviso');
+  return html`<button type="button" class=${'etiq-pend etiq-pend-' + cor} onClick=${aoTocar} disabled=${desativado}>
+    <${Icone} nome=${ico} tam=${18} />${numero != null && html`<b class="etiq-pend-num">${numero}</b>`}<span class="etiq-pend-txt">${texto}</span>${acao && html`<span class="etiq-pend-acao">${acao} ›</span>`}</button>`;
 }
 const Seta = () => html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>`;
 

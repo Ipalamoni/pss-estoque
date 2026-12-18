@@ -2348,6 +2348,8 @@ html[data-tema="escuro"] .btn-pre { color: var(--cor); }
   .escolher-mais .btn-pre { padding: 0 9px; font-size: .85rem; }
 }
 .rsp-forn { max-width: 620px; }
+
+/* =====================================================================
    VERSÃO 2.49 — decisão 005: Produção Masseiras em blocos por LINHA, paradas, massa de outra linha,
    botão discreto padrão (contorno fino, texto cinza, ícone; nunca texto sublinhado), Apontar perda na pesagem
    Cores com significado fixo: verde = batendo/já batido · azul = toque/pode iniciar · amarelo = atenção ·
@@ -2530,3 +2532,30 @@ html[data-tema="escuro"] .lm-mac.s-vermelho { --c: #e0574b; --cf: #3b2321; --ct:
 .quadro-cartao .qc-nome { white-space: normal; overflow: visible; }
 .qc-acoes .qc-mover { flex: 1 1 120px; max-width: none; min-width: 0; }
 .lm-batendo .ep-botao { min-height: 72px; height: auto; width: 100%; }
+
+/* =====================================================================
+   VERSÃO 2.49 — ETIQUETAS DE PENDÊNCIA ao lado do título (premissa de 17/12: pendência não vira faixa)
+   Pílula compacta: ícone + número + texto curto + ação. Vermelho = você resolve · azul = toque para fazer ·
+   cinza = só para saber. Alvo de toque ≥ 44 px; quebra para a linha de baixo quando não cabe.
+   ===================================================================== */
+.titulo-pend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+.etiq-pend-lista { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.etiq-pend { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px; border-radius: 999px;
+  border: 1.5px solid var(--tom); background: var(--tom-f); color: var(--texto); font: inherit; font-size: .9rem;
+  line-height: 1.2; cursor: pointer; --tom: var(--vermelho); --tom-f: var(--vermelho-f); text-align: left; max-width: 100%; }
+.etiq-pend > .icone { color: var(--tom); flex-shrink: 0; }
+.etiq-pend-num { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.etiq-pend-txt { min-width: 0; }
+.etiq-pend-acao { font-weight: 700; color: var(--tom); white-space: nowrap; margin-left: 2px; }
+.etiq-pend-azul { --tom: var(--azul); --tom-f: var(--azul-f); }
+.etiq-pend-cinza { --tom: var(--texto-2); --tom-f: var(--fundo); border-width: 1px; }
+.etiq-pend:hover:not(:disabled) { filter: brightness(.97); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.etiq-pend:focus-visible { outline: 3px solid var(--foco, var(--azul)); outline-offset: 2px; }
+.etiq-pend:disabled { cursor: default; opacity: .7; }
+@media (max-width: 640px) {
+  .titulo-pend { gap: 6px; }
+  .etiq-pend { font-size: .84rem; padding: 3px 10px; gap: 5px; }
+}
+.pp-topo { justify-content: space-between; align-items: center; }
+.lm-so-ver { margin: 0 0 10px; }
+.cabecalho-acoes .lm-atalho { min-height: 44px; }
