@@ -264,3 +264,23 @@ O Code mandou 7 dúvidas (as 5 da proposta + 2: em que bloco conta a massa empre
   do empréstimo, o card "Na pesagem" com "Apontar perda", os avisos da pesagem e o quadro das masseiras do PCP.
 - NÃO publicar nem mexer no banco real antes do OK nos prints. Antes do banco real: token novo do Supabase (o Code
   avisa e diz exatamente o que gerar), BACKUP COMPLETO + ensaio numa cópia com os dados reais; CHANGELOG e ANDAMENTO.
+
+### Ajustes do dono em 18/12/2026 (antes de levar os prints ao chat)
+- **Premissa de 17/12 aplicada**: os avisos da Pesagem e o "Chegando da pesagem" do tablet das masseiras NÃO são faixas:
+  viram **etiquetas de pendência** compactas AO LADO DO TÍTULO da tela (pílula com ícone + número + texto curto + ação:
+  "1 base com diferença no recebimento · Resolver", "2 bases chegando da pesagem · Receber"). Só aparecem quando há
+  pendência. Saem a faixa grande "CHEGOU BASE DA PESAGEM" e o botão "Chegando da pesagem: 0". "Pesagem avulsa" e
+  "Saída avulsa" ficam à direita do título. O aviso de MUDANÇA da programação ("Entendi" + senha) continua faixa
+  (regra 2.1 do CLAUDE.md: precisa de assinatura).
+- **Mudança na resposta 2** (FINALIZAR BATELADA): sai do topo da tela a faixa "Masseiras em produção" com os botões
+  grandes (com 6 masseiras batendo viravam 6 botões e empurravam as masseiras para baixo). Finaliza-se SÓ pela
+  masseira: o quadrado mostra, em tamanho normal, "Batendo · 12 min" + a massa + quem iniciou (ex.: João); ao tocar, o
+  pop-up abre com **"Finalizar batelada" como PRIMEIRO botão, grande e verde, no topo** (pede nome + senha, como hoje);
+  fila e "Hoje nesta masseira" ficam abaixo. Passou do tempo médio da batelada: o quadrado mostra a linha discreta
+  "Pronta para finalizar?" (sem botão). Incluído nos prints (quadrado batendo + pop-up com Finalizar no topo).
+- **Correção achada na revisão** (o Code, 18/12): o número "Na fila" mostrava programado − já batido (= "falta", que a
+  decisão proíbe no tablet). Agora é o que o item 12 diz: bases JÁ RECEBIDAS na masseira esperando bater (no bloco e
+  no pop-up). O pop-up também deixou de mostrar "N na pesagem" (item 14: sem números da pesagem).
+- **Numeração**: enquanto a 005 esperava, o site foi até a v2.48 (bancos v2.46 a v2.48). A 005 passa a ser **v2.49**
+  (site 2.49.0, `banco/atualizar-banco-v2.49.sql`, aplicado DEPOIS da v2.48; nenhuma função em comum com as v2.46-v2.48,
+  conferido). Testes refeitos no banco juntado: 83 OK, 0 falha (regras + ataque); CONFERÊNCIA toda OK, 2 vezes.
