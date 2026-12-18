@@ -25,7 +25,7 @@ const INSTRUCAO = {
 
 export function FaixaAviso({ avisos, setor = 'masseira', podeConfirmar, aoEntendi, esperando }) {
   const { dados } = useApp();
-  // v2.45: agrupa por LINHA (a fila é da linha: as masseiras dela veem o mesmo aviso); na pesagem é um grupo só
+  // v2.49: agrupa por LINHA (a fila é da linha: as masseiras dela veem o mesmo aviso); na pesagem é um grupo só
   const grupos = new Map();
   [...avisos].sort((a, b) => a.id - b.id).forEach((a) => {
     const k = setor === 'pesagem' ? 0 : linhaDoAviso(dados, a) || 0;
@@ -74,7 +74,7 @@ export function useAlertaSonoro(qtdAvisos) {
   }, [qtdAvisos]);
 }
 
-// v2.45: linha do aviso (avisos de antes da v2.45 tinham só a masseira)
+// v2.49: linha do aviso (avisos de antes da v2.49 tinham só a masseira)
 export const linhaDoAviso = (dados, a) => a.linha_id || dados.mapa.maceira.get(a.maceira_id)?.linhas?.[0] || null;
 
 // v2.31: só vale o aviso da produção DE HOJE (mudança no decorrer do dia). O da masseira fica GUARDADO

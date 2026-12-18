@@ -42,7 +42,7 @@ export function OrdemPesagem({ dia, feito, engenharia, pesagem, aoPesar, somar }
         <p>A pesagem e o padeiro recebem o aviso. O padeiro termina o que já tem a base na mão e faz esta assim que a base chegar.</p>` }))) return;
     if (await executar(() => api.rpc('programacao_urgente', { p_id: p.id }), 'Marcada como urgente. Pesagem e masseira avisadas.')) await recarregar(true);
   }
-  // cada LINHA (v2.45): primeiro o que já foi pesado (mantém a ordem atual), depois na ordem da pesagem
+  // cada LINHA (v2.49): primeiro o que já foi pesado (mantém a ordem atual), depois na ordem da pesagem
   async function aplicarNasMasseiras() {
     const porMac = new Map();
     doDia.filter((p) => p.linha_id).forEach((p) => porMac.set(p.linha_id, [...(porMac.get(p.linha_id) || []), p]));

@@ -69,7 +69,7 @@ export function SeloTempo({ estado, min, grande }) {
   return html`<span class=${'selo-tempo t-' + e.cor + (grande ? ' grande' : '')}><${IconeTempo} nome=${e.icone} /> ${e.rotulo}${min !== undefined && min !== null ? html` · <b>${tempoTexto(min)}</b>` : ''}</span>`;
 }
 
-// v2.45 (decisão 005): ESTADO de cada masseira. A fila é da LINHA (as masseiras da mesma linha puxam a mesma fila).
+// v2.49 (decisão 005): ESTADO de cada masseira. A fila é da LINHA (as masseiras da mesma linha puxam a mesma fila).
 // Só sinalização, nunca trava (menos a PARADA, que o banco também impede):
 //  vermelho = parada (manutenção ou sem carrinho/forma) · verde = batendo · azul = livre, pode iniciar
 //  amarelo = livre há mais de 1,5 × T com base esperando · cinza = aguardando (pesagem, programação)

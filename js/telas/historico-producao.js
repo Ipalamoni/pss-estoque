@@ -96,7 +96,7 @@ export function TelaHistoricoProducao() {
     });
     bruto.bats.forEach((b) => {
       const rec = M.ficha.get(b.ficha_id)?.nome;
-      // v2.45: batelada de massa de OUTRA linha (empréstimo) leva a marca "emprestada"
+      // v2.49: batelada de massa de OUTRA linha (empréstimo) leva a marca "emprestada"
       add({ k: `ini${b.id}`, quando: b.iniciada_em, acao: 'iniciou', padeiro: padeiro(b.operador_id), usuario: pessoa(b.usuario_id), masseira: masseira(b.maceira_id),
         receita: rec, qtd: '1 batelada', obs: `nº ${b.id}${b.emprestimo_id ? ` · emprestada (massa da ${linha(progMap.get(b.programacao_id)?.linha_id) || 'outra linha'})` : ''}`, fora: b.fora_da_ordem, emp: !!b.emprestimo_id });
       if (b.situacao === 'finalizada') add({ k: `fin${b.id}`, quando: b.finalizada_em, acao: 'finalizou', padeiro: padeiro(b.finalizada_operador_id), usuario: pessoa(b.finalizada_por), masseira: masseira(b.maceira_id),

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Artas · atualização do banco v2.45 (decisão 005 do chat, 16/12/2026)
+-- Artas · atualização do banco v2.49 (decisão 005 do chat, 16/12/2026)
 -- FILA COMPARTILHADA POR LINHA, PARADAS DE MASSEIRA, MASSA DE OUTRA LINHA e AJUSTES DA PESAGEM.
 --
 -- Rodar inteiro no SQL Editor do Supabase (pode rodar de novo: é idempotente). No fim, a CONFERÊNCIA deve dizer OK.
@@ -192,7 +192,7 @@ begin
   perform public._exigir('producao_config');
   if public._texto(p,'nome') is null then raise exception 'Informe o nome da masseira.'; end if;
   if v_local is null then raise exception 'Cadastre antes o local Produção Masseiras.'; end if;
-  -- v2.45 (decisão 005): cada masseira atende UMA linha só
+  -- v2.49 (decisão 005): cada masseira atende UMA linha só
   if cardinality(v_lin) > 1 then raise exception 'Cada masseira atende uma linha só: escolha uma.'; end if;
   if cardinality(v_lin) = 1 and not exists (select 1 from public.linhas_producao where id = v_lin[1]) then raise exception 'Linha inválida.'; end if;
   if v_id is null then
@@ -233,7 +233,7 @@ begin
   if not exists (select 1 from public.fichas_tecnicas where id = v_ficha and ativo) then
     raise exception 'Receita não encontrada ou inativa.';
   end if;
-  -- v2.45 (decisão 005): programa-se para a LINHA (as masseiras da linha puxam a mesma fila); padrão = linha da receita
+  -- v2.49 (decisão 005): programa-se para a LINHA (as masseiras da linha puxam a mesma fila); padrão = linha da receita
   if v_lin is null and v_id is null then
     select linha_id into v_lin from public.fichas_tecnicas where id = v_ficha;
   end if;
@@ -366,7 +366,7 @@ begin
   if (p->>'maceira_id') is null or not exists (select 1 from public.maceiras where id = (p->>'maceira_id')::bigint) then
     raise exception 'Escolha a masseira.'; end if;
   select * into v_m from public.maceiras where id = (p->>'maceira_id')::bigint;
-  -- v2.45 (decisão 005): masseira PARADA não inicia batelada (a outra da linha segue puxando a fila)
+  -- v2.49 (decisão 005): masseira PARADA não inicia batelada (a outra da linha segue puxando a fila)
   select * into v_par from public.paradas_masseira where maceira_id = v_m.id and fim is null;
   if found then
     raise exception 'A % está parada (%) desde as %. Quando ela voltar, toque em "%".', v_m.nome,
@@ -374,7 +374,7 @@ begin
       to_char(v_par.inicio at time zone 'America/Sao_Paulo', 'HH24:MI'),
       case v_par.tipo when 'manutencao' then 'A máquina voltou a funcionar' else 'Voltar a produzir' end;
   end if;
-  -- v2.45: a fila é da LINHA. Massa de outra linha só com "Fazer massa de outra linha" (empréstimo aberto nesta masseira)
+  -- v2.49: a fila é da LINHA. Massa de outra linha só com "Fazer massa de outra linha" (empréstimo aberto nesta masseira)
   if v_prog.id is not null and v_prog.linha_id is not null and cardinality(v_m.linhas) > 0 and not (v_prog.linha_id = any(v_m.linhas)) then
     select id into v_emp from public.masseira_emprestimos where maceira_id = v_m.id and fim is null and ficha_id = v_prog.ficha_id
        and (inicio at time zone 'America/Sao_Paulo')::date = public._hoje();
@@ -428,7 +428,7 @@ begin
   update public.bateladas set itens = v_itens where id = v_b;
   insert into public.batelada_custos (batelada_id, custo_mistura, custo_maceira, custo_total, detalhe)
   values (v_b, v_cm, v_cmac, v_cm + v_cmac, jsonb_build_object('maceira', v_det));
-  -- v2.45: a massa emprestada terminou (todas as bateladas do dia desta massa na linha dona já iniciadas) = o empréstimo
+  -- v2.49: a massa emprestada terminou (todas as bateladas do dia desta massa na linha dona já iniciadas) = o empréstimo
   -- termina sozinho, em qualquer masseira que esteja com ela (falta de base por um tempo NÃO encerra: é "aguardando a pesagem")
   for t in select e2.id from public.masseira_emprestimos e2 where e2.fim is null and e2.ficha_id = v_ficha
              and not exists (select 1 from public.programacoes g where g.data = public._hoje() and g.ficha_id = e2.ficha_id
@@ -490,7 +490,7 @@ declare v_q numeric := (p->>'quantidade')::numeric; v_dest public.programacoes; 
         v_x numeric; v_id bigint; v_motivo text := nullif(btrim(coalesce(p->>'motivo', '')), ''); v_falta numeric;
         v_data_ant date; v_reenviar record;
 begin
-  -- v2.45 (decisão 005): mudar o dia (remarcar/antecipar) é SÓ da engenharia
+  -- v2.49 (decisão 005): mudar o dia (remarcar/antecipar) é SÓ da engenharia
   perform public._exigir('programacao');
   perform public._operador_acao(p, null);
   if v_motivo is null or length(v_motivo) < 3 then raise exception 'Informe o motivo.'; end if;
@@ -597,7 +597,7 @@ begin
     end if;
     raise exception 'Este lançamento é automático da produção: corrija pela própria tela de origem.';
   end if;
-  -- v2.45 (decisão 005, regra C): a baixa dos pós de uma PESAGEM nunca se corrige, nem pelo administrador
+  -- v2.49 (decisão 005, regra C): a baixa dos pós de uma PESAGEM nunca se corrige, nem pelo administrador
   -- (os pós já foram misturados na base; corrigir devolveria pó ao saldo com o balde ainda existindo)
   if o.producao_id is not null then
     raise exception 'A baixa dos pós de uma pesagem não se corrige: eles já viraram a base. Pesou certo e lançou errado? Faça um AJUSTE DE ESTOQUE do pó em Estoque › Inventário (local Pesagem), com o motivo. Base que não vai ser usada: "Apontar perda" na Pesagem.';
@@ -1087,7 +1087,7 @@ drop function if exists public.dividir_programacao(bigint, numeric, bigint);
 drop function if exists public._texto_ordem_masseira(bigint, date);
 
 insert into public.versao_banco (versao, descricao)
-values ('2.45.0', 'Fila compartilhada por linha, paradas de masseira, massa de outra linha, diferença resolvida na pesagem, mudar o dia só engenharia, baixa dos pós nunca corrigida')
+values ('2.49.0', 'Fila compartilhada por linha, paradas de masseira, massa de outra linha, diferença resolvida na pesagem, mudar o dia só engenharia, baixa dos pós nunca corrigida')
 on conflict (versao) do nothing;
 
 -- ---------------------------------------------------------------------
@@ -1147,4 +1147,4 @@ select 'Funções que alguém SEM LOGIN pode executar',
  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 union all
-select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.45.0') then 'OK (2.45.0)' else 'ATENÇÃO' end;
+select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.49.0') then 'OK (2.49.0)' else 'ATENÇÃO' end;

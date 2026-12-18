@@ -2288,7 +2288,67 @@ html[data-tema="escuro"] .abas-muitas.tem-mais::after { background: linear-gradi
 }
 
 /* =====================================================================
-   VERSÃO 2.45 — decisão 005: Produção Masseiras em blocos por LINHA, paradas, massa de outra linha,
+   VERSÃO 2.44.1/2.44.2 — cartão da requisição: produto em destaque, Pedido × Enviado em números grandes
+   (cor do Enviado = situação: laranja nada enviado · azul em parte · verde tudo; sempre com texto/ícone)
+   ===================================================================== */
+.req-itens { gap: 10px; }
+.req-item { display: flex; flex-direction: column; gap: 6px; background: var(--fundo); border: 1px solid var(--borda);
+  border-radius: 8px; padding: 10px 12px; --tom: var(--laranja); --tom-f: var(--laranja-f); }
+.req-item.t-azul { --tom: var(--azul); --tom-f: var(--azul-f); }
+.req-item.t-verde { --tom: var(--verde); --tom-f: var(--verde-f); }
+.req-prod { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.req-prod b { color: var(--verde); font-size: 1.08rem; line-height: 1.25; }
+.req-prod small { color: var(--texto-2); font-size: .8rem; font-weight: 600; letter-spacing: .02em; }
+.req-numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.req-num { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; background: var(--cartao); border: 1px solid var(--borda);
+  border-radius: 8px; padding: 6px 10px; min-width: 0; }
+.req-num small { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-2); }
+.req-num b { font-size: 1.35rem; line-height: 1.2; color: var(--texto); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.req-num span { font-size: .82rem; color: var(--texto-2); }
+.req-num.enviado { background: var(--tom-f); border-color: transparent; }
+.req-num.enviado small, .req-num.enviado b, .req-num.enviado span { color: var(--tom); }
+.req-item .barra-fina { margin-top: 0; }
+.req-item .barra-fina i { background: var(--tom); }
+.req-situ, .req-estoque { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .9rem; color: var(--texto-2); }
+.req-estoque b { color: var(--texto); }
+.req-situ.verde { color: var(--verde); font-weight: 600; } .req-situ.azul { color: var(--azul); font-weight: 600; }
+.req-estoque.laranja { color: var(--laranja); font-weight: 600; }
+.conf-entendido { display: block; color: var(--texto); }
+.lista-conferir { margin: 6px 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+/* VERSÃO 2.46 — diferença não recebida voltando para a origem */
+.transf-cartao.s-diferenca { border-left-color: var(--laranja); }
+.dif-texto { margin: 0; font-size: .95rem; cursor: pointer; }
+.dif-motivo { margin: 0; background: var(--laranja-f); color: var(--texto); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.dif-motivo small { color: var(--laranja); font-weight: 700; }
+
+/* =====================================================================================================
+   VERSÃO 2.48 — RECEBER MERCADORIA: "Informar compras" (sem nota) e botões "+ Pré-cadastro" (dono, 17/12/2026)
+   ===================================================================================================== */
+.nf-sem { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.nf-sem .nota { margin: 0; }
+.nf-sem .btn-peq { min-height: 44px; }
+.nf-sem .nf-ativo { background: var(--laranja-f); border-color: var(--laranja); color: var(--texto); font-weight: 700; }
+.nf-sem-aviso { flex: 1 1 260px; color: var(--texto); line-height: 1.35; }
+/* pré-cadastro: botão discreto, verde-claro da paleta, com o nome escrito ao lado do + */
+.btn-pre { flex: 0 0 auto; min-height: 44px; padding: 0 12px; white-space: nowrap; font-weight: 700; font-size: .92rem;
+  background: var(--cor-clara); color: var(--cor-escura); border: 1px solid var(--borda); border-radius: 10px; }
+.btn-pre:hover:not(:disabled) { border-color: var(--cor); }
+html[data-tema="escuro"] .btn-pre { color: var(--cor); }
+/* item do recebimento sem pedido: o produto ganha mais espaço; quantidade, preço e total vão um pouco para o lado */
+.rsp-item { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .7fr); }
+@media (max-width: 1100px) {
+  .rsp-item { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .8fr); }
+  .rsp-item .rsp-prod { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .rsp-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rsp-item > .rsp-campo:first-of-type { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .escolher-mais .btn-pre { padding: 0 9px; font-size: .85rem; }
+}
+.rsp-forn { max-width: 620px; }
+   VERSÃO 2.49 — decisão 005: Produção Masseiras em blocos por LINHA, paradas, massa de outra linha,
    botão discreto padrão (contorno fino, texto cinza, ícone; nunca texto sublinhado), Apontar perda na pesagem
    Cores com significado fixo: verde = batendo/já batido · azul = toque/pode iniciar · amarelo = atenção ·
    vermelho = parada · cinza claro = aguardando. Sempre com ícone + texto.

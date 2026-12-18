@@ -8,7 +8,7 @@
 // O mesmo painel aparece na tela "Programação e pesagem" (aba Pesagem), sem pedir a senha (quem entrou é quem fez).
 // =====================================================================
 import { html, useState, useEffect, useApp, Cabecalho, Modal, Campo, Numero, Escolher, Carregando, Abas, useAcao, avisar, n } from '../ui.js';
-// v2.45 (decisão 005): "Apontar perda" direto no card (antes no "Mais ações"); "Mudar o dia" só a engenharia;
+// v2.49 (decisão 005): "Apontar perda" direto no card (antes no "Mais ações"); "Mudar o dia" só a engenharia;
 // avisos da pesagem com o que fazer e um botão; a diferença no recebimento a própria pesagem resolve.
 import { num, qu, hojeISO, somarDias, diaLocal } from '../util.js';
 import { Icone } from '../icones.js';
@@ -41,10 +41,10 @@ function agrupar(lista) {
   return [...m.values()];
 }
 const porTransfDe = (ls) => [...ls.reduce((m, l) => m.set(l.transferencia_id, [...(m.get(l.transferencia_id) || []), l]), new Map()).values()];
-// v2.45: "Apontar perda" direto no card: contorno vermelho, ícone de lixeira (nada de "Mais ações")
+// v2.49: "Apontar perda" direto no card: contorno vermelho, ícone de lixeira (nada de "Mais ações")
 const BotaoPerda = ({ aoTocar }) => html`<button type="button" class="btn btn-perigo-contorno btn-acao" onClick=${aoTocar}><${Icone} nome="lixeira" tam=${20} /> Apontar perda</button>`;
 
-// AVISOS DA PESAGEM (v2.45, decisão 005 › B): cada aviso diz o que aconteceu e tem um botão.
+// AVISOS DA PESAGEM (v2.49, decisão 005 › B): cada aviso diz o que aconteceu e tem um botão.
 // VERMELHO só o que a pesagem resolve (diferença no recebimento, devolução para receber); CINZA = só para saber.
 function AvisosPesagem({ difEnvio, devolucoes, naoRecebidos, passouNa, eng, irPara }) {
   const [ver, setVer] = useState(null);
@@ -75,7 +75,7 @@ export function PainelPesagem({ comOperador = (f) => f(null), engenharia }) {
   const { dados, podeFazer } = useApp();
   const h = hojeISO();
   const pesa = podeFazer('saida_receita');
-  const eng = podeFazer('programacao');     // v2.45: mudar o dia (remarcar/antecipar) é só da engenharia
+  const eng = podeFazer('programacao');     // v2.49: mudar o dia (remarcar/antecipar) é só da engenharia
   const [aba, setAba] = useState('apesar');
   const [pop, setPop] = useState(null);             // { tipo, ...dados do pop-up, op }
   const abrir = (tipo, x) => comOperador((op) => setPop({ tipo, ...x, op }));

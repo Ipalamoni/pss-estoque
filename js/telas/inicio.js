@@ -151,7 +151,7 @@ function InicioOperacao() {
       ${verPedidos && !atrasadosNaLista && html`<${Cartao} titulo="Pedidos atrasados" valor=${atrasados.length} sub="nenhum atraso" aoClicar=${() => ir('pedidos', { filtro: 'atrasados' })} />`}
       ${verPedidos && html`<${Cartao} titulo="Chegam em 7 dias" valor=${proximos.length} sub="pedidos com entrega prevista" aoClicar=${() => ir('pedidos', { filtro: 'semana' })} />`}
       ${verPedidos && html`<${Cartao} titulo="Recebimentos a conferir" valor=${divPend.length} cor=${divPend.length ? 'c-laranja' : ''}
-        sub=${divPend.length ? 'com divergência ou sem pedido' : 'nenhum pendente'} aoClicar=${() => ir('pedidos', { pendencias: true })} />`}
+        sub=${divPend.length ? 'com divergência, sem pedido ou sem nota' : 'nenhum pendente'} aoClicar=${() => ir('pedidos', { pendencias: true })} />`}
     </div>
 
     <h2 class="titulo-bloco">Atalhos</h2>

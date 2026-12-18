@@ -7,23 +7,99 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
-## 16/12/2026 · v2.45.0 (app + banco) · EM TESTE NO MODO DEMONSTRAÇÃO (não publicada; aguarda o OK do dono nos prints)
-- Decisão 005 do chat. **Banco v2.45** (`banco/atualizar-banco-v2.45.sql`): a programação vai para a LINHA (`linha_id`);
-  as masseiras da mesma linha puxam a MESMA fila e cada batelada guarda a masseira que bateu; cada masseira atende uma
-  linha só (para se houver masseira com duas linhas); sai o "Dividir". Tabelas novas **paradas de masseira**
-  (manutenção / sem carrinho ou forma) e **massa de outra linha** (empréstimo), só inclusão + fechamento, com auditoria;
-  masseira parada não inicia batelada. Pesagem resolve a **diferença no recebimento** (enviar de novo ou apontar perda).
-  Remarcar base de dia que passou é só da engenharia. **Brecha fechada**: a baixa dos pós de uma pesagem não se corrige
-  mais (nem pelo administrador); o acerto é por AJUSTE DE ESTOQUE do pó no Inventário, com motivo.
-- **Produção Masseiras**: um bloco por linha (Programado, barra "% já batido", Já batido e Na fila) e um quadrado por
-  masseira com o estado (verde batendo, azul livre, amarelo livre há muito tempo com base esperando, cinza aguardando,
-  vermelho parada, com ícones novos de masseira quebrada e carrinho). Pop-up com a fila da linha (quem bateu quanto),
-  Iniciar / Receber e iniciar, FINALIZAR, "Hoje nesta masseira" e 3 botões discretos: massa de outra linha (3 passos),
-  parada sem carrinho ou forma, parada para manutenção. Sai a faixa "Como usar".
-- **Pesagem**: sai "Mais ações"; "Apontar perda" direto no cartão (todo "Descartar" virou "Apontar perda"); quantidade
-  começa em 1 e pode ser digitada; avisos compactos que dizem o que fazer (vermelho só o que a pesagem resolve).
-- Quadro do PCP, programação, painel e histórico por linha (o histórico mostra paradas, massa de outra linha e a marca
-  "emprestada"). Botão discreto padrão no app inteiro (contorno fino, texto cinza; nada de texto sublinhado).
+## 17/12/2026 · v2.48.0 (app + banco) · PUBLICADA (banco de produção aplicado com CONFERÊNCIA 6 × OK; site na `main`)
+- **Receber mercadoria** (pedido do dono): a caixinha "A mercadoria veio sem nota fiscal" virou o botão pequeno
+  **"Informar compras"** (mesma função: libera deixar a nota em branco, com o motivo). O comprador recebe o aviso
+  **"O almoxarifado não soube informar o número da nota. Cheque com o fornecedor."**, mesmo quando pedido, fornecedor e
+  produto estão certos (contagem "sem nota fiscal" no aviso compacto e item próprio no sininho).
+- **"Avisei o comprador e ele autorizou receber"** começa desmarcado; sem marcar, o sistema pergunta "Você avisou o
+  comprador? Se sim, clique na opção…" e leva até a caixinha (recebimento sem pedido e com divergência; o banco exige).
+- Botões **"+ Pré-cadastro"** (fornecedor e produto) em verde-claro discreto, com o nome escrito; produto com mais
+  espaço e quantidade/preço um pouco para o lado; revisado em celular, tablet e computador, nos dois temas.
+- **Banco v2.48**: `registrar_recebimento` marca o sem nota para o comprador dar ciência e exige a confirmação do aviso;
+  **correção**: recebimento SEM pedido e SEM nota era recusado (regra da v2.11) apesar de a tela oferecer a opção;
+  agora entra quando o motivo é escrito.
+
+## 17/12/2026 · Banco v2.47 · APLICADO · Limpeza dos testes + 69 embalagens reais
+- Dados de teste apagados; matéria-prima de volta ao ponto de partida; 69 embalagens reais da planilha do dono
+  (EM001-EM069, Almoxarifado, baixa por requisição). Backup completo v2.44.7 feito antes.
+- Banco: "EP" e marcas novas na padronização de nomes; produto sem custo pega o preço da 1ª compra (sem média com
+  zero); mínimo calculado pelo consumo (`usar_minimo = calculado`).
+- `zerar_demonstracao.sql`: as próximas limpezas não mexem mais nas embalagens.
+
+## 17/12/2026 · Ferramenta (sem mudança no site) · Vídeos de treinamento + manuais da requisição atualizados
+- Roteiro ÚNICO `ferramentas/manuais/requisicao-roteiro.cjs`: o mesmo passo a passo gera os prints dos 3 manuais
+  (modo manual) e grava o vídeo (modo video: legenda, cursor, voz sintética em cada passo). Casos: 20 kg → 20 kg;
+  20 kg → bobina inteira de 21 kg; 200 caixas → 198 recebidas pelo celular com motivo e as 2 voltando ao almoxarifado;
+  comprador vendo o antes e o depois. Recebimento pelo celular numa moldura (`celular.html`, só na cópia de demonstração).
+- `ferramentas/videos/fala.py` (voz piper pt_BR-faber, aprovada pelo dono) e `montar_video.py` (corta as telas
+  carregando, encaixa as falas, cartões de abertura/fim; completo + 1 curto por pessoa + .srt).
+- `requisicao-pdf.cjs` com os textos novos (cada passo aponta a foto pelo nome; título de seção nunca sozinho no fim
+  da página); `gerar_manuais.sh` com `VIDEO=1`. Saiu o `requisicao-prints.cjs` (roteiro antigo).
+
+## 17/12/2026 · v2.44.7 (app) + banco v2.46 · APLICADO E PUBLICADO · Diferença não recebida volta para "A receber" da origem
+- Pedido do dono depois do teste (PCP recebeu 1 kg de 1,550 kg): a diferença NÃO volta mais para "Separadas". Vai para
+  "A receber" de quem enviou, num cartão laranja "Diferença não recebida" com o que não chegou e o motivo escrito por
+  quem recebeu (com nome e hora). O almoxarifado (responsável ou assistente) clica "Receber" (ciência: quem e quando) e
+  tudo volta para o estoque dele; sem mudar quantidade, sem cancelar; se o estoque estiver errado, acerto por inventário.
+- A REQUISIÇÃO continua "Atendida": a diferença é só informação. O histórico das requisições (e o Excel) mostra
+  "pedido · enviado · recebido (não chegou X, voltou ao estoque)". Vale igual para bobinas (mandou 21, era de 19).
+- Só material de ESTOQUE: pesagem ↔ masseiras (bases) continuam como antes (a Decisão 005 mexe nessa parte).
+- Banco v2.46 (a v2.45 fica para a Decisão 005): `receber_transferencia` (diferença → transferência "enviada" para a
+  origem marcada `diferenca`; ciência sem quantidade; `requisicao_itens.recebido`), `cancelar_transferencia` (diferença
+  não se cancela); a diferença antiga do teste (nº 73) convertida; conferência 6 × OK; ataque de teste no banco real
+  (almoxarifado e PCP tentando cancelar: recusados). Testado antes no demonstração (conversão de diferença antiga,
+  fluxo novo, sem motivo, cancelamentos, PCP recebendo no lugar do almoxarifado, assistente dando ciência; telas em
+  390/800/1280 px, claro e escuro).
+
+## 17/12/2026 · v2.44.6 (só app) · PUBLICADA · Requisições: enviar mais do que foi pedido é normal (bobinas)
+- Correção pedida pelo dono: o aviso só aparece quando vai enviar MAIS DO QUE TEM no estoque. Mais do que foi
+  pedido não avisa nada: bobina não é padronizada (pediu 20 kg, vai a bobina fechada de 21 ou 19 kg). A dica embaixo do
+  campo ("Vai enviar: 6,200 kg (6 kg e 200 g)") continua, sem o "mais do que foi pedido".
+- Testado no modo demonstração (estoque 300 kg: enviar 301 → aviso; pedido de 2 kg, enviar 3 → envia direto).
+
+## 17/12/2026 · v2.44.5 (só app) · PUBLICADA · Requisições: confirmar quando enviar mais do que tem ou do que foi pedido
+- Decisão do dono: enviar MAIS DO QUE TEM no estoque (ou mais do que foi pedido) NÃO trava (pode ser problema de
+  inventário), mas pede confirmação: "Confira antes de enviar · É isso mesmo? Você contou certo?", com a lista do que
+  passou e "Se o estoque ficar negativo, o acerto é feito depois pelo inventário" (botões "Voltar e corrigir" /
+  "Sim, contei certo").
+- Embaixo do campo "Separado", como o sistema entendeu o número: "Vai enviar: 6,200 kg (6 kg e 200 g)" ou
+  "6.200,000 kg · mais do que foi pedido" (o ponto separa milhar: evita o erro do teste, 6.200 kg num pedido de 5,5 kg).
+- Testado no modo demonstração (claro 1280 e escuro 390: aviso aparece; "Voltar" não grava; "Sim" grava).
+
+## 17/12/2026 · v2.44.4 (app) + banco v2.44 · Requisições: só quem pediu cancela
+- Pedido do dono depois do teste: o almoxarifado conseguia cancelar a requisição do PCP. Agora o botão "Cancelar" /
+  "Encerrar o que falta" só aparece para QUEM FEZ a requisição (e para o administrador), e some enquanto houver
+  separação ou envio em andamento. O almoxarifado só atende (ou desfaz a própria separação/envio em Transferências).
+- Banco v2.44 APLICADO em produção (17/12, depois do backup completo v2.44.4): `cancelar_requisicao` só aceita quem
+  pediu (solicitante) ou o administrador; recusa com separação/envio em andamento; motivo até 300 letras.
+  Conferência 4 × OK; ataque de teste no banco real (como almoxarifado, transação desfeita): recusado. Testado antes no
+  banco de demonstração (11 casos: almoxarifado, assistente, outro do PCP, sem motivo, quem pediu, com separação,
+  depois de desfazer a separação, admin, sem login).
+
+## 17/12/2026 · v2.44.3 (só app) · PUBLICADA · Requisições: sem "Consumo no setor" em local de armazenagem
+- Pedido do dono: Almoxarifado e Depósito só GUARDAM, não consomem. A aba "Consumo no setor" some para quem só
+  trabalha nesses locais (almoxarifado e assistente) e a lista de locais do consumo não mostra mais Almoxarifado nem
+  Depósito. PCP e demais setores continuam iguais. Testado no modo demonstração (almoxarifado, assistente, PCP).
+- Criadas no site mais 2 embalagens FICTÍCIAS para o teste: EM066 (kg, 100 kg) e EM067 (un, 500 un), no Almoxarifado.
+
+## 17/12/2026 · v2.44.2 (só app) · PUBLICADA · Requisições: cartão com destaque visual
+- Proposta pedida pelo dono (prints aprovados em 2 rodadas). Cada produto numa caixinha própria; **nome em verde**
+  (cor da marca) com o código ao lado; **Pedido** e **Enviado** em dois quadradinhos com número grande, CENTRALIZADOS;
+  em kg quebrado aparece embaixo "20 kg e 450 g".
+- Cor do **Enviado** e da barrinha = situação: laranja (nada enviado), azul (em parte, com "faltam X"), verde (tudo);
+  sempre com ícone + texto ("Aguardando o almoxarifado enviar", "Enviado em parte", "Enviado tudo").
+- Testado no modo demonstração (PCP e almoxarifado; 390/800/1280 px; claro e escuro; sem erros). Banco sem mudança.
+
+## 17/12/2026 · v2.44.1 (só app) · PUBLICADA · Requisições: cartão mais claro
+- Pedido do dono depois de testar a requisição ("0 de 20,45" estava confuso). Cada item do cartão agora diz
+  **Pedido: 20,450 kg** e **Enviado: 0 kg** (com "faltam X" quando foi enviado só uma parte); kg sempre com 3 casas
+  (20,450 kg = 20 kg e 450 g); unidade sem casas à toa.
+- Linha de situação com ícone + texto: "Aguardando o almoxarifado enviar" ou "Enviado tudo".
+- Estoque de quem atende no próprio cartão: "No Almoxarifado: 100,000 kg"; em laranja com ícone de aviso quando não
+  dá: "Sem estoque no Almoxarifado" ou "No Almoxarifado só tem X".
+- Testado no modo demonstração (PCP e almoxarifado; 390/800/1280 px; claro e escuro; pendente, parcial e sem estoque;
+  sem erros). Banco sem mudança.
 
 ## 15/12/2026 · v2.44.0 (só app) · PUBLICADA · Decisão 004: abas em formato de pasta
 - **Todas as abas do sistema** (19 telas) viram pastas: faixa um pouco mais escura que o fundo, cada aba uma caixa com

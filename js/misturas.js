@@ -97,7 +97,7 @@ export function Numeros({ itens }) {
 }
 
 // passo − / + com o número grande (28px) na cor do aviso
-// v2.45 (decisão 005): o número também é um CAMPO para digitar (validado de "min" até "max"); − e + continuam
+// v2.49 (decisão 005): o número também é um CAMPO para digitar (validado de "min" até "max"); − e + continuam
 export function Passo({ valor, aoMudar, max, min = 1, cor = 'amarelo', rotulo }) {
   const v = Number(valor) || 0;
   const minimo = Math.min(min, max);
@@ -367,7 +367,7 @@ export function ModalDevolver({ programacaoId, nome, data, sobra, operador, aoFe
 }
 
 // ------------------------------ 8) APONTAR PERDA da base (só na pesagem; antes "Descartar") ------------------------------
-// v2.45 (decisão 005): botão direto no card, quantidade começa em 1 (− / + e campo para digitar)
+// v2.49 (decisão 005): botão direto no card, quantidade começa em 1 (− / + e campo para digitar)
 export const MOTIVOS_DESCARTE = [['contaminacao', 'Contaminação'], ['caiu', 'Caiu ou derramou'], ['sujeira', 'Sujeira ou corpo estranho'],
   ['tempo', 'Passou do tempo de uso'], ['outro', 'Outro motivo (escrever)']];
 export function ModalDescartar({ lotes, nome, padrao, operador, aoFechar }) {
@@ -396,7 +396,7 @@ export function ModalDescartar({ lotes, nome, padrao, operador, aoFechar }) {
   </${Pop}>`;
 }
 
-// ------------------------------ DIFERENÇA NO RECEBIMENTO: a pesagem resolve (v2.45, decisão 005) ------------------------------
+// ------------------------------ DIFERENÇA NO RECEBIMENTO: a pesagem resolve (v2.49, decisão 005) ------------------------------
 // A masseira recebeu menos do que foi enviado. Os baldes que faltaram: achou = "Enviar de novo"; perdeu = "Apontar perda".
 // Nada volta a ser pó: a base continua base (se a produção era de um dia que passou, fica na pesagem esperando a engenharia).
 export function ModalResolverDiferenca({ transferenciaId, lotes, nome, operador, aoFechar }) {
@@ -532,7 +532,7 @@ export function AlertasProducao({ engenharia }) {
     </${Modal}>`}`;
 }
 
-// v2.45 (decisão 005, resposta 4): base de dia que passou parada na pesagem: SÓ a engenharia remarca (aqui, item por item)
+// v2.49 (decisão 005, resposta 4): base de dia que passou parada na pesagem: SÓ a engenharia remarca (aqui, item por item)
 function RemarcarAtrasadas({ atras, ficha }) {
   const { dados } = useApp();
   const h = hojeISO();

@@ -3,13 +3,24 @@
 // + CONSUMO NO SETOR (baixa manual por bobina ou por kg)
 // =====================================================================
 import { html, useState, useEffect, useApp, Cabecalho, Abas, Tabela, Etiqueta, Modal, Campo, Numero, Escolher, Vazio, Carregando, useAcao, confirmar, avisar, n, useFiltroMudou } from '../ui.js';
-import { num, qu, dataHora, hojeISO, somarDias, operaLocal, pode, SITUACAO_REQ, mensagemErro, contem } from '../util.js';
+import { num, qu, plural, dataHora, hojeISO, somarDias, operaLocal, pode, SITUACAO_REQ, mensagemErro, contem } from '../util.js';
 import { Icone } from '../icones.js';
 import { nomeLocal, saldoLocal, localTipo, minutos, tempoTexto, horaDia } from '../producao-util.js';
 import { Exportar } from '../exportar.js';
 
 const COR = { pendente: 'laranja', parcial: 'azul', atendida: 'verde', encerrada: 'cinza', cancelada: 'cinza' };
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
+// v2.44.1: no cartão, kg sempre com 3 casas (20,450 kg = 20 kg e 450 g); unidade sem casas à toa
+const qtdReq = (q, un) => `${num(q, 3, Number(q) && String(un || '').toLowerCase() === 'kg' ? 3 : 0)} ${plural(un, q)}`;
+// "20 kg e 450 g" embaixo do número em kg quebrado (para quem lê 20,450 e não tem certeza)
+const kgEmGramas = (q, un) => {
+  if (String(un || '').toLowerCase() !== 'kg') return '';
+  const g = Math.round(Number(q) * 1000); const kg = Math.floor(g / 1000); const resto = g % 1000;
+  return resto && kg ? `${kg} kg e ${resto} g` : '';
+};
+// v2.44.3: almoxarifado e depósito só guardam (não consomem): não aparecem no Consumo no setor
+const ARMAZENAGEM = new Set(['almoxarifado', 'deposito']);
+const localDeConsumo = (papeis, l) => l.ativo && !ARMAZENAGEM.has(l.tipo) && operaLocal(papeis, l);
 const mediaBobina = (s) => (s && s.qtd2 > 0 ? s.disponivel / s.qtd2 : null);
 
 export function TelaRequisicoes() {
@@ -17,7 +28,7 @@ export function TelaRequisicoes() {
   const admin = papeis.includes('admin');
   const meus = new Set(dados.locais.filter((l) => operaLocal(papeis, l)).map((l) => l.id));
   const podePedir = pode(papeis, 'requisicao');
-  const podeConsumir = pode(papeis, 'consumo');
+  const podeConsumir = pode(papeis, 'consumo') && dados.locais.some((l) => localDeConsumo(papeis, l));
   const comItens = (r) => ({ ...r, itens: dados.reqItens.filter((i) => i.requisicao_id === r.id) });
   const atender = dados.requisicoes.filter((r) => admin || meus.has(r.origem_id)).map(comItens);
   const minhas = dados.requisicoes.filter((r) => podePedir || meus.has(r.destino_id)).map(comItens);
@@ -47,10 +58,12 @@ export function TelaRequisicoes() {
 }
 
 function CartaoReq({ r, acao }) {
-  const { dados, api, papeis, recarregar } = useApp();
+  const { dados, api, papeis, usuario, recarregar } = useApp();
   const [ocupado, executar] = useAcao();
-  const podeEncerrar = pode(papeis, 'requisicao') || operaLocal(papeis, dados.mapa.local.get(r.origem_id));
-  const chegando = dados.transferencias.filter((t) => t.requisicao_id === r.id && t.situacao !== 'recebida');
+  const chegando = dados.transferencias.filter((t) => t.requisicao_id === r.id && (t.situacao === 'separada' || t.situacao === 'enviada'));
+  // v2.44.4 (banco v2.44): só QUEM PEDIU (ou o administrador) cancela; nunca com separação/envio em andamento.
+  // Quem atende (almoxarifado) não cancela: se não puder atender, a requisição fica pendente.
+  const podeEncerrar = (papeis.includes('admin') || (usuario?.user_id && usuario.user_id === r.solicitante_id)) && !chegando.length;
   async function encerrar() {
     let motivo = '';
     const parcial = r.itens.some((i) => Number(i.atendido) > 0);
@@ -63,9 +76,31 @@ function CartaoReq({ r, acao }) {
     <div class="transf-topo"><span class="transf-num">Requisição nº ${r.id}</span><${Etiqueta} cor=${COR[r.situacao]}>${SITUACAO_REQ[r.situacao]}</${Etiqueta}>
       <small class="transf-tempo">pedido <b>${horaDia(r.criado_em)}</b> · ${(dados.mapa.perfil.get(r.solicitante_id)?.nome || '').split(' ')[0]}</small></div>
     <div class="transf-rota"><span>Atende: ${nomeLocal(dados, r.origem_id)}</span><span class="seta">→</span><b>${nomeLocal(dados, r.destino_id)}</b></div>
-    <ul class="req-itens">${r.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id); const pct = Math.min(100, (Number(i.atendido) / Number(i.quantidade)) * 100);
-      return html`<li><div class="req-linha"><b>${p?.descricao}</b><span>${qu(i.atendido, p?.unidade_estoque)} de ${qu(i.quantidade, p?.unidade_estoque)}${i.qtd2 ? ` (${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'})` : ''}</span></div>
-        <div class="barra-fina"><i style=${`width:${pct}%`}></i></div></li>`; })}</ul>
+    <ul class="req-itens">${r.itens.map((i) => {
+      const p = dados.mapa.produto.get(i.produto_id); const un = p?.unidade_estoque;
+      const ped = Number(i.quantidade); const env = Number(i.atendido); const falta = Math.max(0, ped - env);
+      const pct = Math.min(100, (env / ped) * 100);
+      const aberta = r.situacao === 'pendente' || r.situacao === 'parcial';
+      const disp = saldoLocal(dados, i.produto_id, r.origem_id).disponivel;
+      const origem = nomeLocal(dados, r.origem_id);
+      // v2.44.2: cor do Enviado = situação (laranja: nada ainda · azul: parte · verde: tudo)
+      const tom = falta <= 0.0001 ? 'verde' : env > 0 ? 'azul' : 'laranja';
+      return html`<li class=${'req-item t-' + tom}>
+        <div class="req-prod"><b>${p?.descricao}</b>${p?.codigo && html`<small>${p.codigo}</small>`}</div>
+        <div class="req-numeros">
+          <div class="req-num"><small>Pedido</small><b>${qtdReq(ped, un)}</b>${kgEmGramas(ped, un) && html`<span>${kgEmGramas(ped, un)}</span>`}${i.qtd2 ? html`<span>${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'}</span>` : ''}</div>
+          <div class="req-num enviado"><small>Enviado</small><b>${qtdReq(env, un)}</b>${aberta && env > 0 && falta > 0.0001 ? html`<span>faltam ${qtdReq(falta, un)}</span>` : ''}</div>
+        </div>
+        <div class="barra-fina"><i style=${`width:${pct}%`}></i></div>
+        ${falta <= 0.0001 ? html`<p class="req-situ verde"><${Icone} nome="check" tam=${15} /> Enviado tudo</p>`
+          : aberta && env <= 0 ? html`<p class="req-situ"><${Icone} nome="relogio" tam=${15} /> Aguardando o almoxarifado enviar</p>`
+          : aberta ? html`<p class="req-situ azul"><${Icone} nome="caminhao" tam=${15} /> Enviado em parte</p>` : ''}
+        ${aberta && falta > 0.0001 && (disp <= 0
+          ? html`<p class="req-estoque laranja"><${Icone} nome="aviso" tam=${15} /> Sem estoque no ${origem}</p>`
+          : disp < falta - 0.0001
+            ? html`<p class="req-estoque laranja"><${Icone} nome="aviso" tam=${15} /> No ${origem} só tem ${qtdReq(disp, un)}</p>`
+            : html`<p class="req-estoque">No ${origem}: <b>${qtdReq(disp, un)}</b></p>`)}
+      </li>`; })}</ul>
     ${r.observacao && html`<p class="nota">${r.observacao}</p>`}
     ${chegando.length > 0 && html`<p class="nota azul"><${Icone} nome="caminhao" tam=${14} /> ${chegando.map((t) => `nº ${t.id} ${t.situacao === 'enviada' ? `enviada ${horaDia(t.enviado_em)}` : `separada ${horaDia(t.separado_em)}`}`).join(' · ')}</p>`}
     <div class="transf-acoes">${acao}${podeEncerrar && html`<button class="btn btn-perigo-sec" disabled=${ocupado} onClick=${encerrar}>${r.itens.some((i) => Number(i.atendido) > 0) ? 'Encerrar o que falta' : 'Cancelar'}</button>`}</div>
@@ -128,6 +163,17 @@ function Atender({ r, aoFechar }) {
     if (!itens.length) return avisar('Marque pelo menos um item e informe a quantidade separada.', 'erro');
     const falta = itens.find((it) => { const p = dados.mapa.produto.get(it.produto_id); return p.unidade2 && it.qtd2 == null; });
     if (falta) return avisar(`Informe quantas ${dados.mapa.produto.get(falta.produto_id).unidade2}s de ${dados.mapa.produto.get(falta.produto_id).descricao} foram separadas.`, 'erro');
+    // v2.44.5/2.44.6 (pedido do dono): MAIS DO QUE TEM no estoque NÃO trava, mas pede confirmação (pode ser erro de
+    // digitação ou de inventário; se ficar negativo, o acerto é por inventário). Mais do que foi PEDIDO é normal (bobina
+    // não é padronizada: pediu 20 kg, vai a bobina inteira de 21 ou 19 kg) e não avisa nada.
+    const origem = nomeLocal(dados, r.origem_id);
+    const conferir = itens.flatMap((it) => {
+      const p = dados.mapa.produto.get(it.produto_id); const un = p.unidade_estoque;       const tem = saldoLocal(dados, it.produto_id, r.origem_id).disponivel;
+      return it.quantidade > tem + 0.0001 ? [html`<li><b>${p.descricao}</b>: vai enviar <b>${qtdReq(it.quantidade, un)}</b> e o ${origem} tem <b>${qtdReq(tem, un)}</b> no sistema.</li>`] : [];
+    });
+    if (conferir.length && !(await confirmar({ titulo: 'Confira antes de enviar', ok: 'Sim, contei certo', cancelar: 'Voltar e corrigir',
+      mensagem: html`<p>Você está enviando mais do que tem no estoque:</p><ul class="lista-conferir">${conferir}</ul>
+        <p><b>É isso mesmo? Você contou certo?</b></p><p class="nota">Se o estoque ficar negativo, o acerto é feito depois pelo inventário.</p>` }))) return;
     if (await executar(() => api.rpc('criar_transferencia', { p: { origem_id: r.origem_id, destino_id: r.destino_id, requisicao_id: r.id, itens, enviar, observacao: obs || r.observacao || null } }),
       enviar ? 'Separado e enviado. O PCP precisa receber.' : 'Separado. Envie quando sair.')) { await recarregar(true); aoFechar(); }
   }
@@ -141,7 +187,8 @@ function Atender({ r, aoFechar }) {
           <b>${p?.descricao}</b><span class="conf-info">pediu ${qu(i.quantidade, p?.unidade_estoque)}${i.qtd2 ? ` (${num(i.qtd2, 0)} ${p?.unidade2})` : ''} · já foi ${qu(i.atendido, p?.unidade_estoque)} · falta ${qu(falta, p?.unidade_estoque)}</span></label>
         ${v.marcado && html`<div class="conf-entrada"><span>Separado</span><${Numero} valor=${v.q} aoMudar=${(x) => mudar(i.id, { q: x })} /><span>${p?.unidade_estoque}</span>
           ${p?.unidade2 && html`<${Numero} valor=${v.q2} aoMudar=${(x) => mudar(i.id, { q2: x })} placeholder="qtd" /><span>${p.unidade2}s</span>`}</div>
-          <small class=${s.disponivel < (n(v.q) || 0) ? 'texto-vermelho' : 'texto-cinza'}>Aqui tem ${qu(s.disponivel, p?.unidade_estoque)}${p?.unidade2 && s.qtd2 ? ` em ${num(s.qtd2, 0)} ${p.unidade2}s${m ? ` (média ${num(m, 2)} ${p.unidade_estoque} cada)` : ''}` : ''}</small>`}
+          ${n(v.q) > 0 && html`<small class="conf-entendido">Vai enviar: <b>${qtdReq(n(v.q), p?.unidade_estoque)}</b>${kgEmGramas(n(v.q), p?.unidade_estoque) ? ` (${kgEmGramas(n(v.q), p?.unidade_estoque)})` : ''}</small>`}
+          <small class=${s.disponivel < (n(v.q) || 0) ? 'texto-vermelho' : 'texto-cinza'}>${s.disponivel < (n(v.q) || 0) ? html`<${Icone} nome="aviso" tam=${13} /> ` : ''}Aqui tem ${qu(s.disponivel, p?.unidade_estoque)}${p?.unidade2 && s.qtd2 ? ` em ${num(s.qtd2, 0)} ${p.unidade2}s${m ? ` (média ${num(m, 2)} ${p.unidade_estoque} cada)` : ''}` : ''}</small>`}
       </div>`; })}</div>
     <label class="check destaque"><input type="checkbox" checked=${enviar} onChange=${(e) => setEnviar(e.target.checked)} /> Já sair agora (separar e enviar juntos)</label>
     <${Campo} rotulo="Observação"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
@@ -150,7 +197,7 @@ function Atender({ r, aoFechar }) {
 
 function Consumo() {
   const { dados, papeis, api, recarregar } = useApp();
-  const locais = dados.locais.filter((l) => l.ativo && operaLocal(papeis, l));
+  const locais = dados.locais.filter((l) => localDeConsumo(papeis, l));
   const pcp = localTipo(dados, 'pcp');
   const [loc, setLoc] = useState(locais.find((l) => l.id === pcp?.id)?.id || locais[0]?.id || null);
   const [vals, setVals] = useState({});
@@ -164,7 +211,7 @@ function Consumo() {
     if (!itens.length) return avisar('Informe quanto foi consumido.', 'erro');
     if (await executar(() => api.rpc('registrar_consumo', { p: { local_id: loc, itens, observacao: obs || null } }), 'Consumo baixado.')) { setVals({}); setObs(''); await recarregar(true); }
   }
-  if (!locais.length) return html`<${Vazio} texto="Você não opera nenhum local." />`;
+  if (!locais.length) return html`<${Vazio} texto="Você não trabalha em nenhum local de consumo." />`;
   return html`<div class="cartao-bloco">
     <div class="filtros"><span>Local:</span><select class="entrada" value=${loc} onChange=${(e) => { setLoc(Number(e.target.value)); setVals({}); }}>${locais.map((l) => html`<option value=${l.id}>${nomeLocal(dados, l.id)}</option>`)}</select></div>
     ${!prods.length ? html`<${Vazio} texto="Nada para consumir neste local. O material chega por requisição/transferência." />`
@@ -198,14 +245,17 @@ function Historico() {
     return () => { vivo = false; };
   }, [de, ate, dados.carregadoEm]);
   if (!r) return html`<${Carregando} />`;
-  const texto = (x) => x.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id); return `${p?.descricao}: ${num(i.atendido, 3)}/${num(i.quantidade, 3)} ${p?.unidade_estoque}`; }).join(' · ');
+  // v2.46: pedido × enviado × recebido (a diferença fica só como informação; a requisição continua atendida)
+  const texto = (x) => x.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id); const un = p?.unidade_estoque;
+    const rec = i.recebido == null ? null : Number(i.recebido); const faltou = rec == null ? 0 : Number(i.atendido) - rec;
+    return `${p?.descricao}: pedido ${qtdReq(i.quantidade, un)} · enviado ${qtdReq(i.atendido, un)}${rec != null ? ` · recebido ${qtdReq(rec, un)}` : ''}${faltou > 0.0001 ? ` (não chegou ${qtdReq(faltou, un)}, voltou ao estoque)` : ''}`; }).join(' · ');
   const linhas = r.rs.map((x) => ({ ...x, itens: r.its.filter((i) => i.requisicao_id === x.id) })).filter((x) => contem(`${x.id} ${texto(x)} ${x.observacao || ''}`, busca));
   return html`<div class="filtros filtros-com-acoes"><label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label> <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
       <div class="busca"><input class="entrada busca" type="search" aria-label="Buscar" placeholder="Buscar" value=${busca} onInput=${(e) => setBusca(e.target.value)} /></div>
       <div class="filtros-acoes"><${Exportar} titulo="Relatório de requisições" filtros=${`${de} a ${ate}`} arquivo="requisicoes" linhas=${linhas} colunas=${[
         { titulo: 'Nº', valor: (x) => x.id }, { titulo: 'Data', valor: (x) => dataHora(x.criado_em) }, { titulo: 'Situação', valor: (x) => SITUACAO_REQ[x.situacao] },
         { titulo: 'Pediu', valor: (x) => dados.mapa.perfil.get(x.solicitante_id)?.nome || '' }, { titulo: 'Atende', valor: (x) => nomeLocal(dados, x.origem_id) },
-        { titulo: 'Para', valor: (x) => nomeLocal(dados, x.destino_id) }, { titulo: 'Itens (atendido/pedido)', valor: texto, largura: 60 }, { titulo: 'Motivo encerramento', valor: (x) => x.encerrada_motivo || '' }]} /></div></div>
+        { titulo: 'Para', valor: (x) => nomeLocal(dados, x.destino_id) }, { titulo: 'Itens (pedido · enviado · recebido)', valor: texto, largura: 70 }, { titulo: 'Motivo encerramento', valor: (x) => x.encerrada_motivo || '' }]} /></div></div>
     <${Tabela} linhas=${linhas} vazio="Nenhuma requisição no período." colunas=${[
       { chave: 'id', titulo: 'Nº', num: true }, { chave: 'criado_em', titulo: 'Data', render: (x) => dataHora(x.criado_em) },
       { chave: 'sit', titulo: 'Situação', valor: (x) => x.situacao, render: (x) => html`<${Etiqueta} cor=${COR[x.situacao]}>${SITUACAO_REQ[x.situacao]}</${Etiqueta}>` },

@@ -1,5 +1,5 @@
 // =====================================================================
-// QUADRO DAS MASSEIRAS (PCP) · v2.45 (decisão 005): cada coluna é uma LINHA (com as masseiras dela no
+// QUADRO DAS MASSEIRAS (PCP) · v2.49 (decisão 005): cada coluna é uma LINHA (com as masseiras dela no
 // cabeçalho); arraste os cartões para mudar de linha ou de ordem. Setas para quem usa o dedo. "Dividir" saiu.
 // =====================================================================
 import { html, useState, useApp, Modal, Campo, Etiqueta, Carregando, useAcao, avisar } from '../ui.js';
@@ -18,7 +18,7 @@ export function QuadroMaceiras({ dia, setDia, SeletorDia }) {
   const [ocupado, executar] = useAcao();
   const fx = new Map((fluxo?.fluxo || []).map((x) => [x.programacao_id, x]));
   const progs = dados.programacoes.filter((p) => p.data === dia && p.situacao === 'ativa' && !p.finalizada_em);
-  // v2.45 (decisão 005): uma coluna por LINHA (as masseiras da linha puxam a mesma fila); "Sem linha" no fim
+  // v2.49 (decisão 005): uma coluna por LINHA (as masseiras da linha puxam a mesma fila); "Sem linha" no fim
   const macsDa = (lid) => dados.maceiras.filter((m) => m.ativa && (m.linhas || [])[0] === lid);
   const linhasAtivas = (dados.linhas || []).filter((l) => l.ativo !== false && (macsDa(l.id).length || progs.some((p) => p.linha_id === l.id)));
   const daCol = (id) => progs.filter((p) => (p.linha_id || null) === id).sort((a, b) => (a.prioridade ?? 999) - (b.prioridade ?? 999) || a.id - b.id);

@@ -338,7 +338,7 @@ function ModalProgramar({ pg, inicial, feito, aoFechar }) {
   const [q, setQ] = useState(pg ? virg(pg.quantidade) : '');
   const [obs, setObs] = useState(pg?.observacao || '');
   const [alterar, setAlterar] = useState(!!(pg?.itens_alterados || inicial.alterar));
-  // v2.45 (decisão 005): programa-se para a LINHA (as masseiras dela puxam a mesma fila)
+  // v2.49 (decisão 005): programa-se para a LINHA (as masseiras dela puxam a mesma fila)
   const [mac, setMac] = useState(pg ? pg.linha_id || '' : inicial.linha_id || '');
   const [op, setOp] = useState(pg?.operador_id || '');
   const pas = useProdutosComerciais();

@@ -176,7 +176,7 @@ function AvisoPrazoCorrecao({ mov, aoFechar }) {
   </${Modal}>`;
 }
 
-// v2.45 (decisão 005, regra C): a baixa dos PÓS de uma pesagem nunca se corrige (nem o administrador): os pós já
+// v2.49 (decisão 005, regra C): a baixa dos PÓS de uma pesagem nunca se corrige (nem o administrador): os pós já
 // viraram a base. Pesou certo e lançou errado = AJUSTE DE ESTOQUE do pó (Inventário, local Pesagem, com o motivo).
 function AvisoPosDaPesagem({ mov, aoFechar }) {
   const { ir, podeFazer, dados } = useApp();

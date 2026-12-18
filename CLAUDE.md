@@ -39,6 +39,9 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
   6. CRIAR O MÓDULO DE MANUTENÇÃO.
   7. CRIAR O MÓDULO DE LOGÍSTICA.
   8. FAZER ESTÁGIO NA LOGÍSTICA.
+  Acrescentado pelo dono em 17/12/2026:
+  9. AJUSTAR O ESTOQUE DA EM060 (Caixa forma do pão de alho) PARA 7.000 un (e conferir o preço R$ 106,50/un do lançamento #1410).
+  10. IMPLANTAR 49.816 un de estoque na PRE-00402 (Calço cx pão de hambúrguer craft bum), hoje zerada.
   Detalhes no ANDAMENTO.md (pendência "LEMBRETE ATIVO"). Item concluído: tirar daqui e do ANDAMENTO.
 - Toda conversa nova: ler o `ANDAMENTO.md` antes de começar. Ao fim de cada entrega, atualizar o
   `ANDAMENTO.md` (situação, versões, pendências) e o `CHANGELOG.md` (o que mudou, no topo) e fazer commit junto.
@@ -98,6 +101,8 @@ ajuste das farinhas de 30/11), com os mesmos saldos, para ele simular do zero.
 - O ponto de partida e a lista de usuários protegidos ficam SÓ no banco (schema `demo_base`, fora da API do site;
   `demo_base.info` › `usuarios_protegidos`). Nunca nomes nem ids no repositório. Cadastros, usuários, padeiros, pedidos
   de compra, frota, ERP e auditoria nunca são tocados.
+- EMBALAGENS (categoria embalagem) NUNCA são tocadas pela limpeza desde 17/12/2026 (banco v2.47): são as 69 reais
+  da planilha do dono; nem saldos, nem lançamentos, nem transferências/requisições/recebimentos que as movimentaram.
 - USUÁRIO PROTEGIDO: o comprador que está fazendo cadastros reais (o dono disse quem). Se a trava parar, mostrar ao
   dono o que é dele e perguntar antes de qualquer coisa.
 FIM DOS TESTES (quando o dono pedir): apagar TUDO que foi teste, MENOS o que foi feito pelo usuário protegido. Fazer
@@ -324,6 +329,11 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
 - **Estoque**: todo lançamento passa por `_movimentar` (saldo do produto, saldo por local, custo médio ponderado nas
   entradas com custo). Nada se apaga: erro se corrige com lançamento de correção (prazos na regra 2.1 acima) ou por
   inventário. Saída sem saldo depende de `permitir_saldo_negativo`. Bobinas: 2ª medida (qtd2) anda junto.
+- **Transferências e requisições** (v2.44.4–v2.46): requisição só é cancelada por QUEM PEDIU (ou admin) e nunca com
+  separação/envio em andamento; o almoxarifado só atende. Enviar mais do que tem no estoque pede confirmação (não trava);
+  mais do que foi pedido é normal (bobinas). Diferença no recebimento (material de estoque) vai para "A receber" da
+  ORIGEM como "Diferença não recebida" (motivo de quem recebeu); "Receber" = ciência e volta ao estoque; a requisição
+  continua atendida (histórico pedido · enviado · recebido). Pesagem ↔ masseiras seguem a regra própria.
 - **Compras**: recebimento com diferença de quantidade/preço exige ressalva; sem pedido entra no estoque e fica
   "divergente"; o comprador (ou admin) dá ciência (`dar_ciencia_divergencia`). Pré-cadastro no recebimento é revisado
   pelo comprador. Sugestão de compra e mínimo calculado pelo consumo médio (janela, nível de serviço, prazo).

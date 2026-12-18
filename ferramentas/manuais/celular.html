@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Só para os vídeos e manuais de treinamento: mostra o sistema dentro de uma moldura de celular (390 px).
+     O gerar_manuais.sh copia esta página para a cópia do site em modo demonstração; ela não vai para o site oficial. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Celular</title>
+<style>
+  body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;gap:56px;background:linear-gradient(135deg,#1d2a2a,#2b3a36);font-family:system-ui,Segoe UI,Arial,sans-serif}
+  .tel{width:390px;height:744px;border:14px solid #0d0f10;border-radius:44px;overflow:hidden;background:#fff;box-shadow:0 18px 50px #000a;position:relative}
+  iframe{width:100%;height:100%;border:0;display:block}
+  .lado{color:#fff;max-width:360px}
+  .lado small{display:block;font-size:17px;letter-spacing:1.5px;text-transform:uppercase;opacity:.75;margin-bottom:8px}
+  .lado b{display:block;font-size:30px;line-height:1.25;margin-bottom:14px}
+  .lado span{font-size:19px;line-height:1.45;opacity:.9}
+</style></head>
+<body>
+  <div class="tel"><iframe id="app" title="Artas no celular"></iframe></div>
+  <div class="lado"><small>No celular</small><b>Conferir na frente de quem entregou</b><span>Quem entrega conta junto com quem recebe. Chegou diferente? Corrige o número e escreve o motivo.</span></div>
+  <script>document.getElementById('app').src = 'index.html' + (location.hash || '#inicio');</script>
+</body></html>

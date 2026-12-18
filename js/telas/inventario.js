@@ -10,7 +10,7 @@ export function TelaInventario() {
   const aprova = podeFazer('aprovar_ajuste');   // v2.42 (R5): comprador dá o OK no ajuste acima do limite
   const esperando = (dados.ajustesAguardando || []).length;
   const [aba, setAba] = useState(estadoRota?.aba || (conta ? 'contagem' : aprova ? 'aprovar' : 'historico'));
-  const [inicial] = useState(estadoRota);   // v2.45: vindo do Kardex (baixa dos pós): já abre no local e no produto
+  const [inicial] = useState(estadoRota);   // v2.49: vindo do Kardex (baixa dos pós): já abre no local e no produto
   useEffect(() => { if (estadoRota) setEstadoRota(null); }, []);
   const abas = [conta && { id: 'contagem', icone: 'contagem', titulo: 'Nova contagem' },
     aprova && { id: 'aprovar', icone: 'check', titulo: 'Aguardando seu OK', conta: esperando || 0, cor: 'amarelo' },

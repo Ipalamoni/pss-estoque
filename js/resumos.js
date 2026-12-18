@@ -123,8 +123,10 @@ export function AvisoRecebimentos({ aoVer }) {
   const pend = recebimentosParaCiencia(dados);
   if (!pend.length) return null;
   const sem = pend.filter((r) => !r.pedido_id).length;
-  const dif = pend.length - sem;
-  const det = [dif && `${dif} com diferença do pedido`, sem && `${sem} sem pedido`].filter(Boolean).join(' · ');
+  // v2.48: "sem nota" conta à parte; "com diferença" = com pedido e com alguma diferença além da falta da nota
+  const semNF = pend.filter((r) => !r.nota_fiscal).length;
+  const dif = pend.filter((r) => r.pedido_id && String(r.divergencia_detalhe || '').split('\n').some((l) => l && !l.startsWith('SEM NOTA FISCAL'))).length;
+  const det = [dif && `${dif} com diferença do pedido`, sem && `${sem} sem pedido`, semNF && `${semNF} sem nota fiscal`].filter(Boolean).join(' · ');
   return html`<div class="avisos-linha" role="status"><div class="aviso-chip"><${Icone} nome="aviso" tam=${18} />
     <span><b>${pl(pend.length, 'recebimento', 'recebimentos')}</b> para dar ciência (${det})</span>
     <button type="button" class="btn btn-destaque btn-peq" onClick=${() => (aoVer ? aoVer() : ir('pedidos', { pendencias: true }))}>Ver e dar ciência</button></div></div>`;

@@ -1,6 +1,6 @@
 // =====================================================================
 // PRODUÇÃO MASSEIRAS — tela do padeiro (pensada para tablet)
-// v2.45 (decisão 005): um BLOCO por LINHA (as masseiras da mesma linha puxam a MESMA fila), um quadrado por
+// v2.49 (decisão 005): um BLOCO por LINHA (as masseiras da mesma linha puxam a MESMA fila), um quadrado por
 // masseira com o estado (verde batendo · azul livre · amarelo livre há muito tempo com base esperando ·
 // cinza aguardando · vermelho parada). Paradas (manutenção / sem carrinho ou forma) e massa de outra linha
 // (empréstimo) ficam registradas no banco, com o padeiro (nome + senha de 6 números).
@@ -50,10 +50,10 @@ export function TelaMaceiras() {
   const [avulsa, setAvulsa] = useState(false);
   const [devolver, setDevolver] = useState(null);   // v2.43: { programacaoId, nome, data, sobra }
   const [perder, setPerder] = useState(null);       // v2.43: batelada que está batendo
-  const [parar, setParar] = useState(null);         // v2.45: { m, tipo }
-  const [voltar, setVoltar] = useState(null);       // v2.45: { m, parada }
-  const [emprestar, setEmprestar] = useState(null); // v2.45: masseira
-  const [pararEmp, setPararEmp] = useState(null);   // v2.45: { m, emprestimo }
+  const [parar, setParar] = useState(null);         // v2.49: { m, tipo }
+  const [voltar, setVoltar] = useState(null);       // v2.49: { m, parada }
+  const [emprestar, setEmprestar] = useState(null); // v2.49: masseira
+  const [pararEmp, setPararEmp] = useState(null);   // v2.49: { m, emprestimo }
   const [ciente, setCiente] = useState(false);   // "Entendi" do aviso: escolher nome + senha
   const sobras = useSobras();
   const avisos = avisosPendentes(dados, 'masseira');

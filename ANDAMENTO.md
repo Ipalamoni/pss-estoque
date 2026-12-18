@@ -5,11 +5,112 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 👉 LISTA PARA CONTINUAR (consolidada a pedido do dono em 17/12/2026, depois da v2.48.0) · 33 itens
+A) Fazer JUNTO com o dono (lembrete ativo, no fim de cada resposta) · 8
+ 1. Roteiro de testes de compras, transferências e produção.
+ 2. Dividir o sistema em módulos.
+ 3. Dono testar o apontamento da temperatura da massa (v2.41).
+ 4. Automatizar a despesa de manutenção da frota.
+ 5. Checar os relatórios de manutenção da frota.
+ 6. Criar o módulo de manutenção.
+ 7. Criar o módulo de logística.
+ 8. Fazer estágio na logística.
+B) Produção (masseiras e pesagem) · 3
+ 9. Decisão 005 (v2.45, EM ESPERA): pronta no ramo `claude/pensive-edison-fo9lp8`; dono leva os prints ao chat e traz
+    o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
+10. Conferir o defeito "masseira batendo não aparecia como falta finalizar" (depois da 005).
+11. Bug na visualização das masseiras: o dono manda o print ao chat (vira decisão).
+C) Para o dono conferir ou responder · 4
+12. Assistir os vídeos e manuais da requisição e dizer se quer ajuste.
+13. Confirmar se o código da planilha das embalagens é o código do ERP.
+14. Testar a tela nova de Receber mercadoria (v2.48: "Informar compras", "Avisei o comprador", "+ Pré-cadastro").
+15. Backup completo novo (o último é o v2.44.7; depois vieram os bancos v2.47 e v2.48): quando o dono pedir.
+D) Dependem do dono (configuração e cadastros) · 10
+16. Tablet: desligar o reinício automático, ligar "Permanecer ativo", Galaxy Store em "Nunca".
+17. Cadastrar os operadores reais (padeiros e balança) e criar o usuário do tablet da balança.
+18. Dar ao engenheiro os papéis engenharia + gestor da produção.
+19. Cadastrar fichas por massa, produtos comerciais, tempos e tolerâncias; 2ª etapa do rendimento em pacotes.
+20. Usuário `conferencia` (do Claude): tirar os papéis Integração e Padeiro.
+21. Registro da marca Artas no INPI.
+22. Segurança: revogar tokens antigos do Supabase; GitHub com 2º e-mail e verificação em 2 etapas.
+23. Backups antigos (24/11 e 30/11) e backup do sistema de VENDAS (e onde roda o programa dele).
+24. Conferir no `artas.log` do servidor as linhas "Enviado ao VENDAS".
+25. Comprar os tablets.
+E) Propostas esperando OK do dono · 6
+26. Relatório de temperatura das massas para a Qualidade.
+27. Faturar hoje: coluna "O que falta" sem rolagem lateral no tablet.
+28. Padeiro criar a própria senha no 1º acesso.
+29. Rendimento em pacotes (programação em pacotes; peso do pacote para outras gramaturas).
+30. Subtítulo cortado embaixo do nome da masseira (o dono ia conferir).
+31. Opcionais: esconder custos também no banco para pesagem/padeiro; levar os testes para o repositório.
+F) Fim da fase de testes · 1
+32. Limpeza final de tudo que foi teste, menos o que o usuário protegido fez (só com a conferência e o OK do dono).
+G) Futuro já decidido · 1 (3 frentes)
+33. Estoque de pão pronto no Faturamento; módulo de embalagem; frota lendo o Firebird direto.
+
 ## 👉 RETOMAR AQUI (05/12/2026): o dono vai abrir uma CONVERSA NOVA
 - Documento de passagem atualizado: `CONTEXTO_PROJETO.md` (situação, combinados, pendências e a mensagem de abertura).
 - Pedido em aberto: VARREDURA DE SEGURANÇA com o Claude Security. Não rodou nesta sessão (sem o modo Workflow). Para
   rodar: `enableWorkflows: true` no `.claude/settings.json` do repositório (ou /config › Dynamic workflows), sessão
   nova, pedir de novo.
+
+## ✅ 17/12/2026 · v2.48.0 + BANCO v2.48 · RECEBER MERCADORIA: "INFORMAR COMPRAS" E "AVISEI O COMPRADOR" · APLICADO E PUBLICADO
+- Pedido do dono (print da tela "Recebimento sem pedido"): botão "Informar compras" no lugar da caixinha de sem nota;
+  aviso ao comprador "O almoxarifado não soube informar o número da nota. Cheque com o fornecedor." (também com pedido
+  certinho); "Avisei o comprador" desmarcado e cobrado com pergunta; "+ Pré-cadastro" verde-claro com o nome escrito.
+- Correção achada no caminho: sem pedido + sem nota era recusado pelo banco (regra da v2.11); agora entra com o motivo.
+- Testes: banco de demonstração (7 casos, inclusive sem login e papel sem acesso); tela no modo demonstração
+  (almoxarifado recebe sem pedido e sem nota → pergunta do aviso → entra → comprador vê o aviso compacto e o sininho);
+  390/800/1280 px, claro e escuro, sem rolagem lateral; produção: CONFERÊNCIA 6 × OK.
+
+## ✅ 17/12/2026 · v2.44.7 + BANCO v2.46 · DIFERENÇA NÃO RECEBIDA VOLTA PARA "A RECEBER" DA ORIGEM · APLICADO E PUBLICADO
+- Diferença no recebimento (só material de estoque) vai para "A receber" de quem enviou ("Diferença não recebida" +
+  motivo); "Receber" = ciência e volta ao estoque; requisição continua atendida (histórico: pedido · enviado · recebido).
+- Banco v2.46 aplicado (conferência 6 × OK; ataque de teste recusado). Nº 73 do teste convertida (está em "A receber"
+  do almoxarifado). A nº 62 (masseira → pesagem, produção) ficou como estava.
+- ⚠ Ao aplicar a Decisão 005 (banco v2.45, ramo `claude/pensive-edison-fo9lp8`): ela NÃO redefine receber/cancelar
+  transferência (conferido em 17/12), mas o arquivo dela vem DEPOIS no nome e ANTES no número; conferir de novo na hora
+  e levar este arquivo v2.46 junto para o `banco-demo.sql` do ramo.
+
+## ✅ 17/12/2026 · v2.44.6 AVISO SÓ ACIMA DO ESTOQUE · PUBLICADA (só site)
+- Mais do que foi PEDIDO é normal (bobina não é padronizada: pede 20 kg, vai 21 ou 19 kg): não avisa. Só mais do que
+  TEM no estoque pede "É isso mesmo? Você contou certo?".
+
+## ✅ 17/12/2026 · v2.44.5 CONFIRMAR ENVIO ACIMA DO ESTOQUE/PEDIDO · PUBLICADA (só site)
+- Decisão do dono: não trava; pede "É isso mesmo? Você contou certo?" e o negativo se acerta no inventário. Campo mostra
+  como o número foi entendido ("6 kg e 200 g" × "6.200 kg").
+
+## ✅ 17/12/2026 · v2.44.4 + BANCO v2.44 · REQUISIÇÃO: SÓ QUEM PEDIU CANCELA · APLICADO E PUBLICADO
+- Achado do dono no teste: o almoxarifado (e qualquer pessoa do PCP) conseguia cancelar a requisição de outra pessoa.
+  Agora só QUEM PEDIU (ou o administrador) cancela, e nunca com separação/envio em andamento; o almoxarifado só
+  atende ou desfaz a própria separação/envio (Transferências; depois de recebida, nada muda). Tela + banco.
+- Banco v2.44 aplicado em produção (conferência 4 × OK; ataque de teste como almoxarifado: recusado).
+
+## ✅ 17/12/2026 · BACKUP COMPLETO v2.44.7 (`backup_artas_v2.44.7_2026-12-17.zip`, 9.2M; código `05f0e04`)
+- Feito ANTES da limpeza e do banco v2.47 (banco de produção em 2.46.0; 177 produtos, 313 lançamentos).
+  SHA-256 1b7b5fa913231af691b565be8b5a8578962de9664797eb467f1edd413e39dcee.
+- Varredura desde `07cdc5a`: v2.44.5 a v2.44.7 (telas), banco v2.44 e v2.46 (entraram no banco completo), ferramenta
+  de vídeos (`ferramentas/videos/`); nada novo fora do repositório.
+- Testes: arquivos 183/183 idênticos; RESTAURAÇÃO OK (55/55; segurança igual: 164 funções, 50 tabelas, 81 gatilhos);
+  RECONSTRUÇÃO OK.
+
+## ✅ 17/12/2026 · BACKUP COMPLETO v2.44.4 entregue (`backup_artas_v2.44.4_2026-12-17.zip`, 9.2M; código `07cdc5a`)
+- Feito ANTES do banco v2.44 (banco de produção em 2.43.0). SHA-256 762d255c3b013f476d953efe0cb8cb6f162e4f9aa7dce5f1e43bab00e4d2de9a.
+- Varredura desde `6aded9e`: v2.44.0 a v2.44.4 (só telas), ferramenta dos manuais (`ferramentas/manuais/`), produtos
+  fictícios de teste EM065-EM067 (dados); nada novo fora do repositório (token do Supabase renovado: "claude-artas-4").
+- Testes: arquivos 176/176 idênticos; RESTAURAÇÃO OK (55 conferências, segurança igual à de produção item por item);
+  RECONSTRUÇÃO OK (10 telas iguais ao site oficial). Senha nova do usuário `conferencia` gerada e guardada só no rascunho.
+
+## ✅ 17/12/2026 · v2.44.3 SEM "CONSUMO NO SETOR" NO ALMOXARIFADO/DEPÓSITO · PUBLICADA (só site)
+- A aba some para quem só trabalha em local de armazenagem; a lista de locais do consumo não tem mais Almoxarifado nem Depósito.
+
+## ✅ 17/12/2026 · v2.44.2 REQUISIÇÕES: CARTÃO COM DESTAQUE VISUAL · PUBLICADA (só site)
+- Nome do produto em verde + código; Pedido × Enviado em quadradinhos com número grande, centralizados; cor do
+  Enviado pela situação (laranja/azul/verde, sempre com texto). Aprovado pelo dono pelos prints.
+
+## ✅ 17/12/2026 · v2.44.1 REQUISIÇÕES: CARTÃO MAIS CLARO · PUBLICADA (só site; banco sem mudança)
+- Cartão da requisição: "Pedido: 20,450 kg · Enviado: 0 kg (· faltam X)", situação com ícone e o estoque de quem
+  atende ("Sem estoque no Almoxarifado" em laranja). Detalhes no CHANGELOG.
 
 ## ✅ 15/12/2026 · v2.44.0 DECISÃO 004 · ABAS EM FORMATO DE PASTA · PUBLICADA (só site; banco sem mudança)
 - Abas em pasta com ícone + nome em todas as telas; ativa verde-escura com traço laranja (escuro: opção B); contagem
@@ -104,13 +205,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   mudar o dia só engenharia, base pesada nunca volta a matéria-prima, fila por LINHA, blocos por linha no tablet, paradas
   de masseira, massa de outra linha). Gravada em `docs/decisoes/2026-12-16_ajustes-pesagem-masseiras.md` com a PROPOSTA
   TÉCNICA (banco v2.45 + telas v2.45.0) e 7 perguntas ao dono. 16/12: OK do dono + respostas (no arquivo da decisão).
-  🔵 EM ANDAMENTO no modo demonstração; NÃO publicar nem mexer no banco real antes do OK nos prints.
-  16/12: banco v2.45 + telas v2.45.0 prontos no ramo `claude/pensive-edison-fo9lp8` (NÃO na `main`): 83 testes das regras
-  pelo banco + ataque (sem login, sem perfil, padeiro, pesagem, diretoria) todos OK; banco aplicado 2× sem erro; limpeza
-  da fase de testes ajustada às tabelas novas. Prints entregues ao dono (tablet em pé/deitado, celular, PC, claro/escuro,
-  nomes longos e números de 4 dígitos). AGUARDANDO o OK do dono nos prints. Depois do OK: token novo do Supabase,
-  backup completo, ensaio numa cópia com os dados reais (parar se houver masseira com 2 linhas), aplicar, publicar.
-  Achado: brecha na correção de
+  🔵 EM ANDAMENTO no modo demonstração; NÃO publicar nem mexer no banco real antes do OK nos prints. Achado: brecha na correção de
   lançamento (a baixa dos pós da pesagem podia ser corrigida em até 1 h, devolvendo pós ao saldo): entra na v2.45.
   Token do Supabase dos segredos de rede recusado (401) em 16/12: renovar antes de aplicar o banco.
 - 15/12/2026 · DECISÃO 004 (abas em formato de pasta, `docs/decisoes/`) + 1ª revisão dos prints: aplicada e publicada
@@ -252,6 +347,17 @@ Acrescentados pelo dono em 15/12/2026 (pedido no chat; escopo de cada um a detal
 6. **Criar o módulo de manutenção.**
 7. **Criar o módulo de logística.**
 8. **Fazer estágio na logística.**
+
+Acrescentado pelo dono em 17/12/2026 ("deixa isso aqui para ajustarmos com 7.000 no estoque, me lembre"):
+9. **Ajustar o estoque da EM060 (Caixa forma do pão de alho) para 7.000 un.** Em 17/12 o sistema tinha 23.000 un
+   (Almoxarifado 18.000 da carga + 5.000 do recebimento nº 12, lançamento #1410, já transferidas ao PCP). Fazer JUNTO
+   com o dono, por Inventário (motivo + observação). Confirmar com ele: 7.000 no total ou num local só.
+   Conferir também o PREÇO do lançamento #1410: R$ 106,50 por unidade (5.000 un = R$ 532.500,00) parece preço de
+   caixa/milheiro lançado como unidade; o custo médio da EM060 ficou R$ 106,50.
+10. **Implantar 49.816 un na PRE-00402 (Calço cx pão de hambúrguer craft bum)** (dono, 17/12/2026: "anota aí").
+   Em 17/12: embalagem, ativa, controla estoque, local padrão Almoxarifado, saldo 0, sem custo; o código "PRE-"
+   ficou do pré-cadastro (já revisado). Fazer JUNTO com o dono por Inventário (motivo Outros, "não foi contado na
+   contagem inicial"); confirmar o local e se há custo a informar.
 Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
 
 ## ✅ 08/12/2026 · v2.41.0 TEMPERATURA DA MASSA · banco APLICADO em produção (6 × OK) e site publicado
@@ -276,31 +382,32 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   formulário seguro do chat fechou sozinho de novo; funcionou pelo "Adicionar segredo" do ambiente.
 
 ## 📋 PENDÊNCIAS EM ABERTO (lista consolidada em 30/11/2026; detalhes nas seções abaixo)
-🔜 LIMPEZA DOS TESTES + EMBALAGENS REAIS (pedido do dono em 16-17/12/2026; respostas 1-9 "OK em tudo"):
-- Apagar o operacional dos testes; MATÉRIA-PRIMA (e escritório/limpeza/outros) volta à carga inicial (zerar_demonstracao,
-  versão da `main`/v2.44, sem as tabelas da v2.45). NÃO tocar: o que o usuário protegido (comprador) fez, usuários,
-  padeiros, masseiras, linhas, fichas, fornecedores, frota, auditoria.
-- EMBALAGENS: apagar as fictícias (as que tiverem vínculo protegido: desativar) e carregar as 69 REAIS da planilha do dono
-  (Estoque_Emb_16_12_2026.xlsx, fica só com o dono/rascunho; não vai ao repositório). Regras combinadas: "EP " na frente
-  dos 55 itens com nome de produto acabado (não nos 14 que já dizem Caixa/Embalagem/Forma: códigos 29, 40, 86, 90 a
-  98, 104 e 105 da planilha); corrigir SÓ estes erros de digitação: BISNAGUNHA/BISNAGULHA→Bisnaguinha,
-  SCHIMTD/SHIMIDT→Schmidt, TRASPARENTE/TRASPARETE/TRANSPARENT→Transparente, "UM" (C/ 8 UM, 12 UM, 14 UM)→UN, CRAFT BUM→Craft
-  Bun, FORNOLHA→Fornoya, PANEONE→Panetone, FORMAR→Forma, "TRAD P SS"→Trad PSS (o resto do nome fica igual à planilha);
-  quantidades: tirar "KG", vírgula decimal; colunas Situação e Qtd. mínima a comprar não entram; código da planilha
-  fica no "Código no ERP" se for do ERP (confirmar), o sistema dá o EMxxx; marcas com 1ª maiúscula (Prado, Gold Boys, Delamare, Chechel, Zelena, Schmidt, Guarany, Fornoya,
-  Craft Bun, Suave Sabor, Amarelinha); bobina em kg (sem contar bobinas), resto em un; local Almoxarifado; baixa SÓ por
-  requisição; fornecedor e preço em branco; mínimo da planilha como ponto de partida.
-- Banco (pequena atualização, testar no demo): sigla "EP" maiúscula em nome_padrao + marcas novas; produto SEM CUSTO
-  (R$ 0) pega o preço da 1ª compra como custo (não fazer média com zero); parâmetro usar_minimo = calculado (vale para
-  todos: informado até 30 dias de histórico, depois o calculado). Opcional: 1ª compra recebida preenche o fornecedor
-  principal vazio.
-- Tirar as embalagens de dentro das fichas técnicas (embalagem agora sai por requisição).
-- Próximas limpezas de teste NÃO mexem mais nas embalagens (viraram dado real): ajustar zerar_demonstracao.
-- ANTES: dono testa o fluxo da requisição no sistema (manuais em PDF entregues em 17/12: PCP, almoxarifado, comprador)
-  e dá o OK; token novo do Supabase (o atual venceu); backup completo; conferência mostrada ao dono.
-- MANUAIS DA REQUISIÇÃO: o dono vai pedir ALTERAÇÕES na tela da requisição e depois os MESMOS manuais ATUALIZADOS
-  (um PDF por pessoa, prints com números de onde clicar). Gerador guardado em `ferramentas/manuais/` (ver LEIA-ME):
-  `bash ferramentas/manuais/gerar_manuais.sh <saída> "Nome PCP,Nome almox,Nome comprador"` (os nomes o dono informa).
+✅ LIMPEZA DOS TESTES + EMBALAGENS REAIS · FEITA EM 17/12/2026 (OK do dono) · banco v2.47
+- Antes: backup completo v2.44.7 (abaixo). Conferência e ensaio em produção (transação desfeita) antes de aplicar.
+- SAÍRAM (dados de teste): 263 lançamentos fora da carga, 25 programações, 18 pesagens, 6 bateladas, 22 bases,
+  25 transferências, 5 requisições, 52 avisos da produção, 39 linhas do diário, as embalagens fictícias (EM001-EM064
+  antigas com saldo zero e as de teste EM065-EM067; a EM015 estava com −3). Nada do usuário protegido, nenhuma em
+  ficha ou pedido. Cópias para desfazer: `backup_demo_20261217_0153` e `backup_embalagens_20261217_0153`.
+- MATÉRIA-PRIMA, escritório, limpeza e outros: de volta ao ponto de partida (0 diferenças; saldo = soma dos locais).
+- EMBALAGENS REAIS: 69 da planilha do dono (16/12), códigos EM001-EM069 na ordem da planilha, grupos Bobina/Caixa/
+  Forma/Embalagem; 24.862,5 kg (bobinas) + 2.188.811 un; tudo no Almoxarifado; baixa só por requisição; custo 0
+  (pega o preço da 1ª compra); fornecedor em branco; mínimo da planilha. 69 de 69 conferem (planilha de conferência
+  entregue ao dono; fica fora do repositório). Nenhuma embalagem dentro de ficha técnica.
+- Ficaram intactos: usuários (11), fichas (54) e itens (433), masseiras (6), operadores (8), fornecedores (46), frota.
+- Banco v2.47 (aplicado; conferência 6 × OK no demo e em produção): sigla "EP" (e "EP " + letra maiúscula) e marcas
+  novas no nome_padrao; produto com custo 0 pega o custo da 1ª entrada com preço (sem média com zero);
+  usar_minimo = calculado.
+- `zerar_demonstracao.sql` NÃO mexe mais nas embalagens (viraram dado real): nem saldos, nem lançamentos, nem as
+  transferências/requisições/recebimentos que movimentaram embalagem. Ensaio em produção OK.
+- PENDENTE DO DONO: confirmar se o código da planilha (2, 3, 4...) é o código do ERP (para preencher "Código no ERP").
+- ✅ VÍDEO DE TREINAMENTO + MANUAIS DA REQUISIÇÃO (17/12/2026, entregues ao dono): 4 vídeos MP4 com legenda + voz
+  sintética (completo 5,6 min; PCP/Juliano 2,5; Almoxarifado/Carlos 2,2; Comprador/Ivan 1,3) + legenda .srt + 3 manuais
+  PDF (Juliano, Carlos, Ivan) com as telas novas. Roteiro: bobina 20 kg → 20; bobina 20 kg → bobina inteira de 21 kg
+  (separa e envia de uma vez); 200 caixas → 198 recebidas pelo CELULAR com motivo; 2 caixas voltam ao almoxarifado
+  ("Diferença não recebida" → Receber); comprador vê 1.000 → 802 caixas (Estoque por local + Kardex). Gerador único em
+  `ferramentas/manuais/` (roteiro = prints e vídeo) + `ferramentas/videos/` (voz piper pt_BR-faber, montagem). Ver os
+  LEIA-ME. Entregues pela pasta `manuais-requisicao/` (fora do git). Conferidos: fotos uma a uma, quadros do vídeo a
+  cada 10 s, sincronia voz × tela, transcrição da voz. PENDENTE DO DONO: assistir e dizer se quer ajuste.
 
 ⏸ EM ESPERA (pedido do dono em 16/12/2026: "deixa em stand-by, depois eu volto aqui"):
 - DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no
