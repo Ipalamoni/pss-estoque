@@ -7,6 +7,21 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 18/12/2026 · v2.49.0 (app + banco v2.49) · DECISÃO 005 · NO RAMO, AGUARDANDO O OK NOS PRINTS (não publicada)
+- **Fila compartilhada por LINHA** (sai o "Dividir"); quadro das masseiras do PCP em colunas por linha.
+- **Produção Masseiras** em blocos por linha (Programado, % já batido, Já batido, Na fila = bases recebidas esperando),
+  um quadrado por masseira colorido pelo estado (batendo, livre, livre há muito tempo, aguardando, parada).
+- **Finalizar só pela masseira**: sem a faixa "Masseiras em produção" no topo; o pop-up abre com FINALIZAR BATELADA no
+  topo; o quadrado mostra "Batendo · N min" + quem iniciou e "Pronta para finalizar?" depois do tempo médio.
+- **Paradas de masseira** (manutenção; sem carrinho ou forma) e **massa de outra linha** (empréstimo), com registro
+  que não se apaga, Diário da produção e aviso à engenharia.
+- **Pesagem**: "Apontar perda" direto no card (quantidade começa em 1, campo digitável); mudar o dia só a engenharia;
+  a pesagem resolve a diferença no recebimento ("Enviar de novo" ou "Apontar perda"); base pesada nunca volta a ser pó
+  (correção da baixa dos pós recusada para todos).
+- **Etiquetas de pendência ao lado do título** (premissa de 17/12): avisos da Pesagem e "bases chegando da pesagem"
+  das masseiras viram pílulas compactas com a ação; nada de faixa.
+- Botão discreto padrão (`btn-discreto`) no lugar dos botões que pareciam texto sublinhado.
+
 ## 17/12/2026 · v2.48.0 (app + banco) · PUBLICADA (banco de produção aplicado com CONFERÊNCIA 6 × OK; site na `main`)
 - **Receber mercadoria** (pedido do dono): a caixinha "A mercadoria veio sem nota fiscal" virou o botão pequeno
   **"Informar compras"** (mesma função: libera deixar a nota em branco, com o motivo). O comprador recebe o aviso

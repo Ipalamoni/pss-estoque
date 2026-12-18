@@ -2559,3 +2559,9 @@ html[data-tema="escuro"] .lm-mac.s-vermelho { --c: #e0574b; --cf: #3b2321; --ct:
 .pp-topo { justify-content: space-between; align-items: center; }
 .lm-so-ver { margin: 0 0 10px; }
 .cabecalho-acoes .lm-atalho { min-height: 44px; }
+.cabecalho:has(.etiq-pend-lista) .cabecalho-acoes { margin-left: auto; }
+/* v2.49 (mudança na resposta 2, 18/12): finalizar só pela masseira; no pop-up o FINALIZAR é o 1º botão, no topo */
+.lm-batendo-topo { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.lm-batendo-topo .ep-botao { width: 100%; min-height: 72px; height: auto; }
+.lm-batendo-topo > .btn-discreto { align-self: center; }
+.lm-mac-pronta { font-size: .85rem; color: var(--texto-2); font-style: italic; line-height: 1.2; }
