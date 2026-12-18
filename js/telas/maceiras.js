@@ -190,7 +190,7 @@ function BlocoLinha({ bl, sems, fluxo, agora, mudou, aoAbrir }) {
 // texto do quadrado em 3 linhas curtas: estado · detalhe · tempo
 function textoEstado(dados, s) {
   switch (s.estado) {
-    case 'batendo': return [`Batendo ·\u00a0${String(tempoTexto(s.min)).replace(/ /g, '\u00a0')}`, dados.mapa.ficha.get(s.batendo.ficha_id)?.nome,   // quebra só depois de "Batendo"
+    case 'batendo': return [`Batendo · ${String(tempoTexto(s.min)).replace(/ /g, '\u00a0')}`, dados.mapa.ficha.get(s.batendo.ficha_id)?.nome,   // "12 min" nunca se parte
       dados.mapa.operador.get(s.batendo.b?.operador_id)?.nome || ''];
     case 'livre': return ['Livre', 'pode iniciar', `livre há ${tempoTexto(s.min)}`];
     case 'livre_atencao': return ['Livre', 'tem base esperando', `livre há ${tempoTexto(s.min)}`];
@@ -203,7 +203,7 @@ function textoEstado(dados, s) {
 function Quadrado({ m, s, aoAbrir }) {
   const { dados } = useApp();
   const fEmp = s.emprestimo && dados.mapa.ficha.get(s.emprestimo.ficha_id)?.nome;
-  const icoEstado = ICONE_ESTADO[s.estado];
+  const icoEstado = s.estado === 'batendo' ? null : ICONE_ESTADO[s.estado];   // batendo: o texto "Batendo · N min" precisa do espaço
   const [t, sub, tempo] = textoEstado(dados, s);
   // v2.49 (dono 18/12): passou do tempo médio da batelada → linha discreta, sem botão (finalizar é no pop-up)
   const prontaFinalizar = s.estado === 'batendo' && s.T > 0 && s.batendo.min >= s.T;
@@ -686,7 +686,7 @@ function ReceberMisturas({ chegando, operador, aoFechar }) {
   return html`<${Modal} titulo="Receber base da pesagem" aoFechar=${aoFechar} largo
     rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Fechar</button>${chegando.length > 1 && html`<button class="btn btn-pri btn-grande" disabled=${ocupado} onClick=${receberTudo}>Receber tudo</button>`}`}>
     ${!chegando.length ? html`<${Vazio} texto="Nada a caminho agora." />` : html`<div class="lista-receber">${chegando.map((t) => html`<div class="receber-item" key=${t.id}>
-      <div><b>Transferência nº ${t.id}</b><small>enviado ${t.enviado_em ? `há ${tempoTexto(minutos(t.enviado_em))}` : ''}</small>
+      <div><b>Transferência nº ${t.id}</b> <small>· enviada ${t.enviado_em ? `há ${tempoTexto(minutos(t.enviado_em))}` : ''}</small>
         <ul>${dados.transfItens.filter((i) => i.transferencia_id === t.id).map((i) => html`<li><b>${num(i.quantidade, 0)}</b> × ${dados.mapa.produto.get(i.produto_id)?.descricao}</li>`)}</ul></div>
       <button class="btn btn-pri btn-grande" disabled=${ocupado} onClick=${() => receber(t)}>Receber</button></div>`)}</div>`}
   </${Modal}>`;
