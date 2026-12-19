@@ -24,8 +24,8 @@ A) Fazer JUNTO com o dono (lembrete ativo, no fim de cada resposta) · 8
  7. Criar o módulo de logística.
  8. Fazer estágio na logística.
 B) Produção (masseiras e pesagem) · 3
- 9. Decisão 005 (v2.45, EM ESPERA): pronta no ramo `claude/pensive-edison-fo9lp8`; dono leva os prints ao chat e traz
-    o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
+ 9. Decisão 005 (agora v2.49): 18/12 juntada com a v2.48 + ajustes do dono (etiquetas de pendência ao lado do título;
+    Finalizar só pela masseira); prints novos entregues; dono confere e leva ao chat; publicar só com o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
 10. Conferir o defeito "masseira batendo não aparecia como falta finalizar" (depois da 005).
 11. Bug na visualização das masseiras: o dono manda o print ao chat (vira decisão).
 C) Para o dono conferir ou responder · 4
@@ -417,14 +417,22 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   LEIA-ME. Entregues pela pasta `manuais-requisicao/` (fora do git). Conferidos: fotos uma a uma, quadros do vídeo a
   cada 10 s, sincronia voz × tela, transcrição da voz. PENDENTE DO DONO: assistir e dizer se quer ajuste.
 
-⏸ EM ESPERA (pedido do dono em 16/12/2026: "deixa em stand-by, depois eu volto aqui"):
+⏸ EM ESPERA (pedido do dono em 16/12/2026: "deixa em stand-by, depois eu volto aqui"; RETOMADA em 18/12):
+- 18/12/2026 (dono retomou): a 005 virou **v2.49** (o site já estava na v2.48; banco `atualizar-banco-v2.49.sql`, aplicado
+  depois da v2.48). Ajustes do dono aplicados: (1) premissa de 17/12: avisos da Pesagem e "Chegando da pesagem" viram
+  ETIQUETAS DE PENDÊNCIA ao lado do título (componente `EtiquetaPendencia` + `Cabecalho pendencias=`; nada de faixa);
+  (2) mudança na resposta 2: sem a faixa "Masseiras em produção" no topo; FINALIZAR só pelo pop-up da masseira (1º
+  botão, verde, no topo); quadrado "Batendo · N min" + quem iniciou + "Pronta para finalizar?" depois do tempo médio.
+  Correção da revisão: "Na fila" = bases recebidas esperando bater (antes mostrava o que falta). Testes do banco
+  refeitos: 83 OK, 0 falha; CONFERÊNCIA OK. Prints novos entregues ao dono em 18/12. Detalhes no arquivo da decisão.
+  Falta: OK do dono/chat nos prints → token → backup → ensaio → banco v2.49 → main.
 - DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no
   modo demonstração, no ramo `claude/pensive-edison-fo9lp8` (fora da `main`; nada publicado, banco real intocado).
   Prints (47) e o texto de revisão já entregues ao dono. PRÓXIMO PASSO DO DONO: mandar os prints + o texto ao chat e
   trazer a resposta ("OK nos prints da Decisão 005, pode seguir para o banco real" ou os ajustes).
   Depois do OK: passo a passo do token novo do Supabase (o atual venceu) → backup completo → ensaio numa cópia com os
-  dados reais (PARAR se alguma masseira tiver 2 linhas) → aplicar banco v2.45 → levar o ramo para a `main` e publicar
-  → CHANGELOG, ANDAMENTO e lista de decisões (🟢 IMPLEMENTADO 2.45.0).
+  dados reais (PARAR se alguma masseira tiver 2 linhas) → aplicar banco v2.49 → levar o ramo para a `main` e publicar
+  → CHANGELOG, ANDAMENTO e lista de decisões (🟢 IMPLEMENTADO 2.49.0).
   Os itens 1 (parada por falta de insumos) e 3 (cor da masseira batendo) da lista de 15/12 abaixo entram nesta v2.45;
   o item 2 (masseira batendo sem aparecer) conferir depois dela.
 
