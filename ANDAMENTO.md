@@ -25,7 +25,8 @@ A) Fazer JUNTO com o dono (lembrete ativo, no fim de cada resposta) · 8
  8. Fazer estágio na logística.
 B) Produção (masseiras e pesagem) · 3
  9. Decisão 005 (agora v2.49): 18/12 juntada com a v2.48 + ajustes do dono (etiquetas de pendência ao lado do título;
-    Finalizar só pela masseira); prints novos entregues; dono confere e leva ao chat; publicar só com o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
+    Finalizar só pela masseira); 20/12 mais 3 ajustes do dono (selos em pílula, título do pop-up centralizado, vermelho
+    forte nos botões de parar/perda); prints novos entregues; dono confere e leva ao chat; publicar só com o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
 10. Conferir o defeito "masseira batendo não aparecia como falta finalizar" (depois da 005).
 11. Bug na visualização das masseiras: o dono manda o print ao chat (vira decisão).
 C) Para o dono conferir ou responder · 4
@@ -425,6 +426,9 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   botão, verde, no topo); quadrado "Batendo · N min" + quem iniciou + "Pronta para finalizar?" depois do tempo médio.
   Correção da revisão: "Na fila" = bases recebidas esperando bater (antes mostrava o que falta). Testes do banco
   refeitos: 83 OK, 0 falha; CONFERÊNCIA OK. Prints novos entregues ao dono em 18/12. Detalhes no arquivo da decisão.
+- 20/12/2026: 3 ajustes do dono nos pop-ups (selos "Atrasada/No prazo" em pílula numa linha; título do pop-up da
+  masseira centralizado; "Sim, parar a masseira", "Sim, parar" (sem carrinho) e "Sim, apontar perda" em vermelho forte
+  nos dois temas, nada de salmão). Prints novos (61) entregues em 20/12. Banco não mudou.
   Falta: OK do dono/chat nos prints → token → backup → ensaio → banco v2.49 → main.
 - DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no
   modo demonstração, no ramo `claude/pensive-edison-fo9lp8` (fora da `main`; nada publicado, banco real intocado).
