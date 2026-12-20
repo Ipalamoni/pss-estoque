@@ -284,3 +284,17 @@ O Code mandou 7 dúvidas (as 5 da proposta + 2: em que bloco conta a massa empre
 - **Numeração**: enquanto a 005 esperava, o site foi até a v2.48 (bancos v2.46 a v2.48). A 005 passa a ser **v2.49**
   (site 2.49.0, `banco/atualizar-banco-v2.49.sql`, aplicado DEPOIS da v2.48; nenhuma função em comum com as v2.46-v2.48,
   conferido). Testes refeitos no banco juntado: 83 OK, 0 falha (regras + ataque); CONFERÊNCIA toda OK, 2 vezes.
+
+### Ajustes do dono em 20/12/2026 (prints de 18/12 conferidos; ainda NÃO publicar e NÃO mexer no banco real)
+1. **Selos de tempo no pop-up da masseira** ("Atrasada · 1h12", "No prazo · 12 min") ficavam espremidos e viravam
+   bola. Agora: uma linha só, em pílula. (Causa: uma regra de estilo do bloco "batendo" punha em coluna todo `span`
+   do item, inclusive o selo.)
+2. **Título do pop-up da masseira centralizado** (item 14), mesmo com os botões Voltar/Fechar nas pontas; a faixa do
+   estado logo abaixo também fica centralizada.
+3. **"Sim, parar a masseira" em vermelho forte** (não salmão), conferido também no "Parar por falta de carrinho ou
+   forma". Vale para todos os botões de confirmar ação séria (mesmo padrão): "Sim, apontar perda", "Cancelar
+   batelada", "Sair do tablet". No tema escuro eles eram salmão; agora são vermelho forte com letra branca nos dois
+   temas.
+Prints novos (modo demonstração, 20/12): masseiras com os 6 estados (tablet em pé/deitado, celular, claro/escuro),
+pop-up da masseira (no prazo e atrasada), as duas paradas, "Fazer massa de outra linha" (3 passos), Pesagem (etiquetas
+e "Apontar perda") e quadro das masseiras do PCP. Aguardando o OK do dono.

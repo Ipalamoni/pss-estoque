@@ -7,7 +7,11 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
-## 18/12/2026 · v2.49.0 (app + banco v2.49) · DECISÃO 005 · NO RAMO, AGUARDANDO O OK NOS PRINTS (não publicada)
+## 18–20/12/2026 · v2.49.0 (app + banco v2.49) · DECISÃO 005 · NO RAMO, AGUARDANDO O OK NOS PRINTS (não publicada)
+- **Ajustes de 20/12 (dono)**: selos de tempo do pop-up da masseira ("Atrasada · 1h12", "No prazo · 12 min") numa
+  linha só, em pílula; título do pop-up da masseira centralizado; botões de confirmar ação séria ("Sim, parar a
+  masseira", "Sim, parar", "Sim, apontar perda", "Cancelar batelada", "Sair do tablet") em vermelho forte com letra
+  branca nos dois temas (antes salmão no tema escuro).
 - **Fila compartilhada por LINHA** (sai o "Dividir"); quadro das masseiras do PCP em colunas por linha.
 - **Produção Masseiras** em blocos por linha (Programado, % já batido, Já batido, Na fila = bases recebidas esperando),
   um quadrado por masseira colorido pelo estado (batendo, livre, livre há muito tempo, aguardando, parada).

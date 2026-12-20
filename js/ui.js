@@ -141,7 +141,7 @@ export function AreaProtegida({ rotulo = 'formulário', classe = '', children })
 let seqModal = 0;
 const pilhaModais = [];   // só a janela de cima responde ao Esc e prende o Tab
 const FOCAVEIS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-export function Modal({ titulo, icone, aoFechar, children, rodape, largo, cheio, semProtecao }) {
+export function Modal({ titulo, icone, aoFechar, children, rodape, largo, cheio, semProtecao, classe }) {
   const caixa = useRef(null);
   const [idTitulo] = useState(() => `modal-titulo-${++seqModal}`);
   const [sujo, setSujo] = useState(false);
@@ -179,7 +179,7 @@ export function Modal({ titulo, icone, aoFechar, children, rodape, largo, cheio,
     };
   }, []);
   return html`<div class="modal-fundo" onClick=${(e) => e.target === e.currentTarget && pedirFechar()}>
-    <div class=${'modal' + (largo ? ' modal-largo' : '') + (cheio ? ' modal-cheio' : '')} role="dialog" aria-modal="true" aria-labelledby=${idTitulo} tabindex="-1" ref=${caixa}
+    <div class=${'modal' + (largo ? ' modal-largo' : '') + (cheio ? ' modal-cheio' : '') + (classe ? ' ' + classe : '')} role="dialog" aria-modal="true" aria-labelledby=${idTitulo} tabindex="-1" ref=${caixa}
       onInput=${marcar} onChange=${marcar}>
       <div class="modal-topo">
         ${aoFechar && html`<button class="btn-voltar" title="Voltar" aria-label="Voltar" onClick=${pedirFechar}><${Seta} /></button>`}

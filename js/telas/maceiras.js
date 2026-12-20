@@ -316,7 +316,7 @@ function MaceiraAberta({ m, s, fluxo, agora, opera, aoFechar, aoIniciar, aoFinal
     ...(dados.emprestimos || []).filter((e) => e.maceira_id === m.id && (diaDe(e.inicio) === hoje || !e.fim)).map((e) => ({ k: `e${e.id}`, t: e.inicio, tipo: 'emp', e })),
   ].sort((a, b) => String(b.t).localeCompare(String(a.t)));
 
-  return html`<${Modal} titulo=${tituloMasseira(dados, m)} icone=${html`<${Icone} nome=${iconeMasseira(s)} tam=${28} />`} aoFechar=${aoFechar} largo>
+  return html`<${Modal} titulo=${tituloMasseira(dados, m)} icone=${html`<${Icone} nome=${iconeMasseira(s)} tam=${28} />`} aoFechar=${aoFechar} largo classe="modal-titulo-centro">
     <div class=${'lm-faixa s-' + s.cor}>${icoEstado ? html`<${Icone} nome=${icoEstado} tam=${22} />` : html`<${Icone} nome=${iconeMasseira(s)} tam=${22} />`}
       <b>${s.estado === 'batendo' ? 'Batendo' : s.rotulo}</b>${detalhe ? html`<span>${detalhe}</span>` : ''}</div>
 
