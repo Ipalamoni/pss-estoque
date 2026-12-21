@@ -166,6 +166,23 @@ export const apiDemo = {
       return f.retorno === 'void' ? null : r.rows[0]?.r ?? null;
     } catch (e) { throw erroAmigavel(e); }
   },
+  // SÓ NA DEMONSTRAÇÃO: roda um roteiro de passos [login, sql] no banco do navegador (ex.: "Montar os 9 estados"
+  // das masseiras, js/demo/estados-masseiras.js). login null = dono do banco (acertar relógios para a foto).
+  // Devolve os passos que deram erro. Não existe no site oficial (api.js não tem esta função).
+  async cenarioDemo(passos) {
+    const banco = await abrir();
+    const erros = [];
+    for (const [login, sql] of passos) {
+      try {
+        if (!login) { await banco.exec(sql); continue; }
+        const id = (await banco.query('select user_id from public.perfis where usuario = $1', [login])).rows[0]?.user_id;
+        if (!id) throw new Error(`usuário ${login} não existe`);
+        await banco.transaction(async (tx) => { await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [id]); await tx.query(sql); });
+      } catch (e) { erros.push(`${login || 'ajuste'}: ${erroAmigavel(e).message}`); try { await banco.exec('set session_replication_role = origin'); } catch { /* ignora */ } }
+    }
+    avisarMudanca(['*']);
+    return erros;
+  },
   // "tempo real" da demonstração: avisa as telas abertas quando algo muda
   aoMudar(_tabelas, f) { ouvintes.add(f); return () => ouvintes.delete(f); },
   async reiniciarDemo() {

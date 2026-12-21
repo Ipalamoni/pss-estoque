@@ -4,7 +4,7 @@
 import { html, useState, useApp, Cabecalho, Abas, Tabela, Etiqueta, Modal, Campo, Numero, Vazio, useAcao, avisar, n } from '../ui.js';
 import { num, pode } from '../util.js';
 import { Icone } from '../icones.js';
-import { prazoBatelada, tempoMedio } from '../producao-util.js';
+import { prazoBatelada, tempoMedio, inatividadeMax } from '../producao-util.js';
 
 export function TelaCadastrosProducao() {
   const { papeis } = useApp();
@@ -36,7 +36,8 @@ function Maceiras({ edita }) {
         <span class="mac-ico" aria-hidden="true"><${Icone} nome="masseira" tam=${36} /></span>
         <div class="mac-cad-topo"><b>${m.nome}</b>${!m.ativa && html`<${Etiqueta} cor="cinza">inativa</${Etiqueta}>`}</div>
         <div class="mac-cad-info"><span><small>Capacidade</small>${m.capacidade_kg ? `${num(m.capacidade_kg, 0)} kg` : '–'}</span>
-          <span><small>Tempo próprio</small>${m.tempo_min ? `${m.tempo_min} min` : 'o da receita'}</span></div>
+          <span><small>Tempo próprio</small>${m.tempo_min ? `${m.tempo_min} min` : 'o da receita'}</span>
+          <span><small>Inatividade máx.</small>${inatividadeMax(m)} min</span></div>
         <div class="mac-cad-linha"><small>Linha</small>${nomes(m.linhas, dados.mapa.linha) || '–'}</div>
         <div class="mac-cad-linha"><small>Padeiros habituais</small>${nomes(m.operadores, dados.mapa.operador) || '–'}</div>
       </button>`)}</div>`}
@@ -47,10 +48,13 @@ function Maceiras({ edita }) {
 function EditarMaceira({ m, aoFechar }) {
   const { dados, api, recarregar } = useApp();
   const [v, setV] = useState({ nome: m.nome || '', capacidade_kg: m.capacidade_kg != null ? String(Number(m.capacidade_kg)) : '', tempo_min: m.tempo_min ? String(m.tempo_min) : '',
+    inatividade_max_min: String(inatividadeMax(m)),
     ordem: m.ordem != null ? String(m.ordem) : '', linhas: (m.linhas || []).slice(0, 1), operadores: m.operadores || [], ativa: m.ativa !== false });
   const [ocupado, executar] = useAcao();
   async function salvar() {
-    const p = { id: m.id || null, nome: v.nome, capacidade_kg: n(v.capacidade_kg), tempo_min: v.tempo_min ? Math.round(n(v.tempo_min)) : null,
+    const ina = Math.round(n(v.inatividade_max_min));
+    if (!(ina >= 1 && ina <= 240)) return avisar('Tempo máximo de inatividade: de 1 a 240 minutos.', 'erro');
+    const p = { id: m.id || null, nome: v.nome, capacidade_kg: n(v.capacidade_kg), tempo_min: v.tempo_min ? Math.round(n(v.tempo_min)) : null, inatividade_max_min: ina,
       ordem: v.ordem === '' ? null : Math.round(n(v.ordem)), linhas: v.linhas, operadores: v.operadores, ativa: v.ativa };
     if (await executar(() => api.rpc('salvar_maceira', { p }), 'Masseira salva.')) { await recarregar(true); aoFechar(); }
   }
@@ -60,6 +64,8 @@ function EditarMaceira({ m, aoFechar }) {
       <${Campo} rotulo="Nome" obrigatorio><input class="entrada" value=${v.nome} onInput=${(e) => setV({ ...v, nome: e.target.value })} placeholder="ex.: Masseira 1" /></${Campo}>
       <${Campo} rotulo="Capacidade (kg de farinha por batelada)"><${Numero} valor=${v.capacidade_kg} aoMudar=${(x) => setV({ ...v, capacidade_kg: x })} /></${Campo}>
       <${Campo} rotulo="Tempo próprio (min)" ajuda="Deixe vazio para usar o tempo de cada receita."><${Numero} valor=${v.tempo_min} aoMudar=${(x) => setV({ ...v, tempo_min: x })} /></${Campo}>
+      <${Campo} rotulo="Tempo máximo de inatividade (min)" ajuda="Livre com base na fila por mais tempo que isso: a masseira fica VERMELHA, “Inativa há muito tempo · Inicie”. Padrão 10.">
+        <${Numero} valor=${v.inatividade_max_min} aoMudar=${(x) => setV({ ...v, inatividade_max_min: x })} /></${Campo}>
       <${Campo} rotulo="Ordem na tela"><${Numero} valor=${v.ordem} aoMudar=${(x) => setV({ ...v, ordem: x })} /></${Campo}>
     </div>
     <${Campo} rotulo="Linha desta masseira" ajuda="Cada masseira atende UMA linha: as masseiras da mesma linha puxam a mesma fila.">${dados.linhas.length
@@ -185,8 +191,7 @@ function Linhas({ edita }) {
 }
 
 const TEMPOS = [
-  { chave: 'producao_inicio_turno', rotulo: 'Início do turno das masseiras', ajuda: 'Antes da 1ª batelada do dia o semáforo não corre. Se passar dessa hora + a tolerância e ninguém iniciar, a masseira fica laranja “Ainda não iniciou”.', hora: true },
-  { chave: 'producao_tolerancia_min', rotulo: 'Tolerância para começar (min)', ajuda: 'Depois do início do turno, ou quando chega base numa masseira que estava parada.' },
+  { chave: 'producao_inicio_turno', rotulo: 'Início do turno das masseiras', ajuda: 'A contagem da inatividade nunca começa antes desta hora. Depois dela, masseira livre com base na fila por mais que o “Tempo máximo de inatividade” (cadastro da masseira) fica vermelha.', hora: true },
   { chave: 'producao_tempo_padrao_min', rotulo: 'Tempo padrão da batelada (min)', ajuda: 'Usado quando a receita não tem tempo próprio.' },
   { chave: 'producao_prazo_finalizar_h', rotulo: 'Avisar batelada sem finalizar depois de (horas)', ajuda: 'Na tela Finalizar bateladas.' },
   { chave: 'producao_tolerancia_batelada_min', rotulo: 'Tolerância padrão da batelada (min)', ajuda: 'Minutos além do tempo da receita antes de a batelada ficar ATRASADA (vermelho). Cada receita pode ter a sua.' },
@@ -203,13 +208,15 @@ function Tempos({ edita }) {
   }
   const fichas = dados.fichas.filter((f) => f.ativo);
   return html`<section class="painel">
-    <div class="semaforo-explica">
-      <div><span class="luz s-azul"></span><b>Azul</b> pronta para começar (o relógio só corre depois da 1ª batelada do dia)</div>
-      <div><span class="luz s-verde"></span><b>Verde</b> até 1,5 × o tempo da receita</div>
-      <div><span class="luz s-laranja"></span><b>Laranja</b> até 2 × — “Tempo médio em atraso”</div>
-      <div><span class="luz s-vermelho"></span><b>Vermelho</b> acima de 2 × — “Produção em atraso”</div>
-      <div><span class="luz s-cinza"></span><b>Cinza</b> aguardando pesagem ou programação</div>
+    <p class="nota"><b>Regra das cores:</b> VERMELHO = o padeiro precisa agir agora · AMARELO = máquina parada, não depende dele.</p>
+    <div class="semaforo-explica lista">
+      <div><span class="luz s-verde"></span><b>Verde</b> batendo, até o tempo da receita + a tolerância (passou do tempo: “Pronta para finalizar?”)</div>
+      <div><span class="luz s-vermelho"></span><b>Vermelho</b> batendo além do tempo + tolerância (“Finalize”) ou livre com base na fila além do tempo máximo de inatividade da masseira (“Inicie”)</div>
+      <div><span class="luz s-azul"></span><b>Azul</b> livre, com base na fila, dentro do tempo máximo de inatividade</div>
+      <div><span class="luz s-amarelo"></span><b>Amarelo</b> parada (manutenção ou sem carrinho ou forma): não conta inatividade</div>
+      <div><span class="luz s-cinza"></span><b>Cinza</b> aguardando programação, aguardando pesagem ou base chegando (receba)</div>
     </div>
+    <p class="nota">A inatividade só corre com base na fila. Começa no mais tarde entre: fim da última batelada, fim da última parada, início do turno e a chegada da base na fila vazia. Se a fila tem menos bases do que masseiras livres na linha, só ficam vermelhas tantas quantas as bases (as livres há mais tempo).</p>
     <div class="grade">${lista.map((t) => html`<${Campo} rotulo=${t.rotulo} ajuda=${t.ajuda}>
       ${!edita ? html`<b>${v[t.chave]}</b>` : t.hora ? html`<input class="entrada" type="time" value=${v[t.chave]} onInput=${(e) => setV({ ...v, [t.chave]: e.target.value })} />`
         : html`<${Numero} valor=${v[t.chave]} aoMudar=${(x) => setV({ ...v, [t.chave]: x })} />`}</${Campo}>`)}</div>

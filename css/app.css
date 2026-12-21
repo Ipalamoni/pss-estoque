@@ -2584,3 +2584,23 @@ html[data-tema="escuro"] .lm-mac.s-vermelho { --c: #e0574b; --cf: #3b2321; --ct:
 .btn-perigo:hover:not(:disabled), .btn-vermelho:hover:not(:disabled) { background: #9a1515; filter: none; }
 [data-tema="escuro"] .btn-perigo, [data-tema="escuro"] .btn-vermelho { background: #c62828; color: #fff; border-color: #ef9a9a; }
 [data-tema="escuro"] .btn-perigo:hover:not(:disabled), [data-tema="escuro"] .btn-vermelho:hover:not(:disabled) { background: #b71c1c; }
+
+/* ===== VERSÃO 2.49 — NOVAS CORES DAS MASSEIRAS (decisão do chat, 21/12/2026) =====
+   VERMELHO = o padeiro precisa agir agora (batendo há muito tempo · inativa há muito tempo)
+   AMARELO = máquina parada, não depende dele (manutenção · sem carrinho ou forma) */
+.lm-mac-tempo.agir { color: var(--ct); font-weight: 900; font-size: 1.02rem; }
+.lm-mac.s-vermelho .lm-mac-estado span { white-space: normal; text-align: center; }
+.lm-parada { border-color: var(--amarelo-b); background: var(--amarelo-f); }
+.luz.s-amarelo { background: var(--amarelo-b); }
+.alertas-lista .al-amarelo { border-left-color: var(--amarelo-b); background: var(--amarelo-f); }
+.lm-faixa.s-cinza { background: var(--lm-cinza-f); border-color: var(--lm-cinza-b); color: var(--texto); }
+/* "Emprestada": contorno neutro (o amarelo agora é só de parada) */
+.lm-emp-tag { background: transparent; color: var(--texto); border: 1.5px solid var(--texto-2); }
+/* só no modo demonstração: botão "Montar os 9 estados" (Produção Masseiras) */
+.demo-estados { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border: 1.5px dashed var(--borda); border-radius: 12px; }
+.demo-estados span { flex: 1 1 260px; color: var(--texto-2); }
+.lm-ev.parada { border-left-color: var(--amarelo-b); } .lm-ev.emp { border-left-color: var(--texto-2); }
+.semaforo-explica.lista { grid-template-columns: 1fr; gap: 6px; }
+.semaforo-explica.lista div { align-items: flex-start; }
+.semaforo-explica.lista .luz { margin-top: 3px; }
+.semaforo-explica.lista b { flex: none; min-width: 72px; }

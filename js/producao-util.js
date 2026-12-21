@@ -53,32 +53,58 @@ export function prazoBatelada(dados, fichaId, maceira) {
 }
 // duração da batelada (do início ao fim; se ainda está batendo, até agora)
 export const duracaoBatelada = (b, agora = Date.now()) => minutos(b.iniciada_em, b.finalizada_em ? new Date(b.finalizada_em).getTime() : agora);
-// cor fixa com ícone + texto: verde = no prazo · âmbar = atenção (passou do tempo) · vermelho = atrasada (passou da tolerância)
+// cor fixa com ícone + texto. v2.49 (decisão do chat 21/12): VERMELHO = o padeiro precisa agir agora.
+// verde = no prazo · verde "Pronta para finalizar?" (passou do tempo, dentro da tolerância) · vermelho = atrasada
 export const ESTADO_TEMPO = {
   prazo: { cor: 'verde', rotulo: 'No prazo', icone: 'finalizar' },
-  atencao: { cor: 'ambar', rotulo: 'Atenção', icone: 'relogio' },
+  atencao: { cor: 'verde', rotulo: 'Pronta para finalizar?', relatorio: 'Na tolerância', icone: 'relogio' },
   atraso: { cor: 'vermelho', rotulo: 'Atrasada', icone: 'aviso' },
 };
 export function estadoTempo(min, prazo) {
   if (min === null || min === undefined) return null;
   return min <= prazo.tempo ? 'prazo' : min <= prazo.tempo + prazo.tol ? 'atencao' : 'atraso';
 }
-export function SeloTempo({ estado, min, grande }) {
+// relatorio: rótulo para batelada já terminada (engenharia), em vez da pergunta "Pronta para finalizar?"
+export function SeloTempo({ estado, min, grande, relatorio }) {
   if (!estado) return null;
   const e = ESTADO_TEMPO[estado];
-  return html`<span class=${'selo-tempo t-' + e.cor + (grande ? ' grande' : '')}><${IconeTempo} nome=${e.icone} /> ${e.rotulo}${min !== undefined && min !== null ? html` · <b>${tempoTexto(min)}</b>` : ''}</span>`;
+  return html`<span class=${'selo-tempo t-' + e.cor + (grande ? ' grande' : '')}><${IconeTempo} nome=${e.icone} /> ${(relatorio && e.relatorio) || e.rotulo}${min !== undefined && min !== null ? html` · <b>${tempoTexto(min)}</b>` : ''}</span>`;
 }
 
-// v2.49 (decisão 005): ESTADO de cada masseira. A fila é da LINHA (as masseiras da mesma linha puxam a mesma fila).
-// Só sinalização, nunca trava (menos a PARADA, que o banco também impede):
-//  vermelho = parada (manutenção ou sem carrinho/forma) · verde = batendo · azul = livre, pode iniciar
-//  amarelo = livre há mais de 1,5 × T com base esperando · cinza = aguardando (pesagem, programação)
-// "Livre há": desde a última batelada finalizada NESTA masseira hoje, o fim da última parada, o início do turno
-// ou a chegada da 1ª base (o que for mais tarde).
+// v2.49 (decisão 005 + NOVAS CORES, decisão do chat 21/12/2026): ESTADO de cada masseira. A fila é da LINHA.
+// Regra das cores: VERMELHO = o padeiro precisa agir agora · AMARELO = máquina parada, não depende dele.
+//  verde    = batendo (até o tempo da receita; entre o tempo e a tolerância: "Pronta para finalizar?")
+//  vermelho = batendo há muito tempo (passou do tempo + tolerância: "Finalize")
+//           · inativa há muito tempo (livre, com base na fila, além do "Tempo máximo de inatividade" da masseira: "Inicie")
+//  azul     = livre, com base na fila, dentro do tempo máximo
+//  amarelo  = parada (manutenção ou sem carrinho/forma): não conta inatividade
+//  cinza    = aguardando programação · aguardando pesagem · base chegando (receba) · programação concluída
+// Só sinalização, nunca trava (menos a PARADA, que o banco também impede).
+// A inatividade só corre COM BASE NA FILA e começa no mais tarde entre: fim da última batelada desta masseira, fim da
+// última parada, início do turno e o momento em que a fila deixou de estar vazia (base que acabou de chegar não nasce
+// vermelha). Com menos bases na fila do que masseiras livres na linha, só ficam vermelhas tantas quantas as bases
+// (as livres há mais tempo): ver semaforos().
 export const linhaDaMasseira = (m) => (m?.linhas || [])[0] ?? null;
 export const paradaAberta = (dados, maceiraId) => (dados.paradas || []).find((p) => p.maceira_id === maceiraId && !p.fim) || null;
 export const emprestimoAberto = (dados, maceiraId) => (dados.emprestimos || []).find((e) => e.maceira_id === maceiraId && !e.fim) || null;
 export const TIPO_PARADA = { manutencao: 'Parada · manutenção', falta_carrinho_forma: 'Parada · sem carrinho ou forma' };
+export const INATIVIDADE_PADRAO_MIN = 10;
+export const inatividadeMax = (m) => { const v = Number(m?.inatividade_max_min); return v > 0 ? v : INATIVIDADE_PADRAO_MIN; };
+const ts = (x) => new Date(x).getTime();
+// desde quando a fila (bases recebidas e ainda não batidas) está SEM ficar vazia: a base mais antiga que ainda está lá
+// (as bases saem na ordem de chegada). Nunca antes do que de fato aconteceu: a contagem nunca fica maior do que devia.
+export function filaDesde(progs) {
+  const pronto = somar(progs, 'pronto');
+  if (pronto <= 0.0005) return null;
+  const rec = progs.flatMap((l) => (Array.isArray(l.recebimentos) ? l.recebimentos : [])).map((r) => ({ em: ts(r.em), q: Number(r.q || 0) }))
+    .filter((r) => r.q > 0 && !Number.isNaN(r.em)).sort((a, b) => a.em - b.em);
+  if (!rec.length) { const p = progs.filter((l) => l.primeiro_recebimento).map((l) => ts(l.primeiro_recebimento)); return p.length ? Math.max(...p) : null; }
+  const total = rec.reduce((t, r) => t + r.q, 0);
+  const saiu = Math.max(total - pronto, 0);
+  let acum = 0;
+  for (const r of rec) { acum += r.q; if (acum > saiu + 0.0005) return r.em; }
+  return rec[rec.length - 1].em;
+}
 export function semaforo(dados, maceira, fluxo, bateladas, agora = Date.now()) {
   const hoje = hojeISO();
   const linha = linhaDaMasseira(maceira);
@@ -87,7 +113,9 @@ export function semaforo(dados, maceira, fluxo, bateladas, agora = Date.now()) {
   const progsEmp = emprestimo ? fluxo.filter((l) => l.data === hoje && l.ficha_id === emprestimo.ficha_id && l.linha_id === emprestimo.linha_id) : [];
   const todas = [...progsEmp, ...progs];
   const pronto = somar(todas, 'pronto');
-  const resto = somar(todas, 'a_pesar') + somar(todas, 'na_pesagem') + somar(todas, 'a_caminho');
+  const aCaminho = somar(todas, 'a_caminho');
+  const naPesagem = somar(todas, 'a_pesar') + somar(todas, 'na_pesagem');
+  const resto = naPesagem + aCaminho;
   const minhas = bateladas.filter((b) => b.maceira_id === maceira.id && b.situacao !== 'cancelada' && diaDe(b.iniciada_em) === hoje)
     .sort((a, b) => String(b.iniciada_em).localeCompare(String(a.iniciada_em)));
   // batendo = batelada aberta nesta masseira (as de hoje e as esquecidas de ontem)
@@ -97,25 +125,54 @@ export function semaforo(dados, maceira, fluxo, bateladas, agora = Date.now()) {
   const proxima = todas.filter((l) => l.pronto > 0).sort((a, b) => (a.prioridade ?? 999) - (b.prioridade ?? 999))[0];
   const T = tempoMedio(dados, abertas[0]?.ficha_id || proxima?.ficha_id || ultima?.ficha_id || progs[0]?.ficha_id, maceira);
   const parada = paradaAberta(dados, maceira.id);
-  const base = { linha, progs, progsEmp, emprestimo, pronto, resto, ultima, T, parada, abertas, iniciadasHoje: minhas.length,
+  const limite = inatividadeMax(maceira);
+  const base = { linha, progs, progsEmp, emprestimo, pronto, resto, ultima, T, parada, abertas, iniciadasHoje: minhas.length, limite,
     batendo: abertas.length ? { ficha_id: abertas[0].ficha_id, min: minutos(abertas[0].iniciada_em, agora), b: abertas[0] } : null };
-  if (parada) return { ...base, cor: 'vermelho', estado: 'parada', rotulo: TIPO_PARADA[parada.tipo] || 'Parada', min: minutos(parada.inicio, agora) };
-  if (abertas.length) return { ...base, cor: 'verde', estado: 'batendo', rotulo: 'Batendo', min: base.batendo.min };
-  // livre desde quando
-  const [hh, mm] = String(dados.params.producao_inicio_turno || '04:00').split(':').map(Number);
-  const turno = new Date(agora); turno.setHours(hh || 0, mm || 0, 0, 0);
-  const fins = minhas.filter((b) => b.finalizada_em).map((b) => new Date(b.finalizada_em).getTime());
-  const fimParada = (dados.paradas || []).filter((p) => p.maceira_id === maceira.id && p.fim && diaDe(p.fim) === hoje).map((p) => new Date(p.fim).getTime());
-  const chegadas = todas.filter((l) => l.primeiro_recebimento).map((l) => new Date(l.primeiro_recebimento).getTime());
-  const desde = Math.max(turno.getTime(), ...fins, ...fimParada, chegadas.length && !fins.length ? Math.min(...chegadas) : 0);
-  const livreMin = agora >= desde ? Math.round((agora - desde) / 60000) : 0;
-  if (pronto > 0) {
-    if (livreMin > 1.5 * T) return { ...base, cor: 'amarelo', estado: 'livre_atencao', rotulo: 'Livre · tem base esperando', min: livreMin };
-    return { ...base, cor: 'azul', estado: 'livre', rotulo: 'Livre · pode iniciar', min: livreMin };
+  if (parada) return { ...base, cor: 'amarelo', estado: 'parada', rotulo: TIPO_PARADA[parada.tipo] || 'Parada', min: minutos(parada.inicio, agora) };
+  if (abertas.length) {
+    const pz = prazoBatelada(dados, abertas[0].ficha_id, maceira);
+    const est = estadoTempo(base.batendo.min, pz);
+    if (est === 'atraso') return { ...base, prazo: pz, cor: 'vermelho', estado: 'batendo_muito', rotulo: 'Batendo há muito tempo', acao: 'Finalize', min: base.batendo.min };
+    return { ...base, prazo: pz, cor: 'verde', estado: 'batendo', rotulo: 'Batendo', min: base.batendo.min, prontaFinalizar: est === 'atencao' };
   }
-  if (resto > 0) return { ...base, cor: 'cinza', estado: 'aguardando', rotulo: 'Aguardando a pesagem', min: null };
+  if (pronto > 0) {
+    // inatividade: só corre com base na fila
+    const [hh, mm] = String(dados.params.producao_inicio_turno || '04:00').split(':').map(Number);
+    const turno = new Date(agora); turno.setHours(hh || 0, mm || 0, 0, 0);
+    const fins = bateladas.filter((b) => b.maceira_id === maceira.id && b.situacao !== 'cancelada' && b.finalizada_em && diaDe(b.finalizada_em) === hoje).map((b) => ts(b.finalizada_em));
+    const fimParada = (dados.paradas || []).filter((p) => p.maceira_id === maceira.id && p.fim && diaDe(p.fim) === hoje).map((p) => ts(p.fim));
+    const desde = Math.max(turno.getTime(), ...fins, ...fimParada, filaDesde(todas) || 0);
+    const livreMin = agora >= desde ? Math.floor((agora - desde) / 60000) : 0;
+    if (livreMin > limite) return { ...base, cor: 'vermelho', estado: 'inativa', rotulo: 'Inativa há muito tempo', acao: 'Inicie', min: livreMin, desde };
+    return { ...base, cor: 'azul', estado: 'livre', rotulo: 'Livre · pode iniciar', min: livreMin, desde };
+  }
+  if (aCaminho > 0) return { ...base, cor: 'cinza', estado: 'chegando', rotulo: 'Base chegando · receba', min: null };
+  if (naPesagem > 0) return { ...base, cor: 'cinza', estado: 'aguardando', rotulo: 'Aguardando pesagem', min: null };
   if (todas.length && somar(todas, 'iniciado') >= somar(todas, 'programado') - 0.0005) return { ...base, cor: 'cinza', estado: 'concluida', rotulo: 'Programação concluída', min: null, concluida: true };
-  return { ...base, cor: 'cinza', estado: 'sem_programacao', rotulo: linha == null ? 'Sem linha no cadastro' : 'Nada programado hoje', min: null };
+  return { ...base, cor: 'cinza', estado: 'sem_programacao', rotulo: linha == null ? 'Sem linha no cadastro' : 'Aguardando programação', min: null };
+}
+// Semáforo de VÁRIAS masseiras de uma vez (é o que as telas usam): aplica a regra das bases (decisão 21/12, item 5).
+// Fila = a linha da masseira (ou a linha da massa emprestada). Se a fila tem N bases e há mais masseiras livres do que
+// isso, só as N livres há mais tempo podem ficar vermelhas; as outras ficam azuis (livres).
+export function semaforos(dados, maceiras, fluxo, bateladas, agora = Date.now()) {
+  const r = new Map(maceiras.map((m) => [m.id, semaforo(dados, m, fluxo, bateladas, agora)]));
+  const hoje = hojeISO();
+  const grupos = new Map();
+  maceiras.forEach((m) => {
+    const s = r.get(m.id);
+    if (s.estado !== 'livre' && s.estado !== 'inativa') return;
+    const k = s.emprestimo ? s.emprestimo.linha_id : s.linha;
+    grupos.set(k, [...(grupos.get(k) || []), m.id]);
+  });
+  grupos.forEach((ids, k) => {
+    const bases = Math.floor(somar(fluxo.filter((l) => l.data === hoje && l.linha_id === k), 'pronto') + 0.0005);
+    ids.sort((a, b) => (r.get(a).desde ?? 0) - (r.get(b).desde ?? 0) || a - b)   // livre há mais tempo primeiro
+      .forEach((id, i) => {
+        const s = r.get(id);
+        if (i >= Math.max(bases, 0) && s.estado === 'inativa') r.set(id, { ...s, cor: 'azul', estado: 'livre', rotulo: 'Livre · pode iniciar', acao: undefined, limitadaPelasBases: true });
+      });
+  });
+  return r;
 }
 export function diaDe(ts) {
   if (!ts) return null;

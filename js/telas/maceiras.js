@@ -1,8 +1,9 @@
 // =====================================================================
 // PRODUÇÃO MASSEIRAS — tela do padeiro (pensada para tablet)
 // v2.49 (decisão 005): um BLOCO por LINHA (as masseiras da mesma linha puxam a MESMA fila), um quadrado por
-// masseira com o estado (verde batendo · azul livre · amarelo livre há muito tempo com base esperando ·
-// cinza aguardando · vermelho parada). Paradas (manutenção / sem carrinho ou forma) e massa de outra linha
+// masseira com o estado. NOVAS CORES (decisão do chat 21/12/2026): VERMELHO = o padeiro precisa agir agora
+// (batendo há muito tempo · inativa há muito tempo) · AMARELO = parada (não depende dele) · verde batendo ·
+// azul livre · cinza aguardando (programação, pesagem, base chegando). Paradas (manutenção / sem carrinho ou forma) e massa de outra linha
 // (empréstimo) ficam registradas no banco, com o padeiro (nome + senha de 6 números).
 // v2.27.1: cada AÇÃO pede o padeiro e ele SAI sozinho depois da ação. Olhar a tela é livre, sem senha.
 // =====================================================================
@@ -12,13 +13,13 @@ import { Icone } from '../icones.js';
 import { EntrarOperador } from '../entrar-operador.js';
 import { itensDaMasseira, emCascata } from '../estrutura.js';
 import { FaixaAviso, useAlertaSonoro, avisosPendentes, linhaDoAviso } from '../aviso-producao.js';
-import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforo, linhaDaMasseira, saldoLocal, localTipo, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
+import { prazoBatelada, duracaoBatelada, estadoTempo, SeloTempo, useFluxo, semaforos, linhaDaMasseira, saldoLocal, localTipo, tempoTexto, useRelogio, somar, minutos, hora, diaDe } from '../producao-util.js';
 import { ModalDevolver, ModalPerderMassa, diaTexto, bases, nq } from '../misturas.js';
 
 const ehFermento = (p) => /ferment/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
 const ehFarinha = (p) => /farinha/i.test(`${p?.grupo || ''} ${p?.descricao || ''}`);
 const SAIR_APOS_MIN = 2;   // rede de segurança: ninguém fica identificado parado no tablet
-const ICONE_ESTADO = { parada: null, batendo: 'play', livre: 'finalizar', livre_atencao: 'aviso', aguardando: 'relogio', concluida: 'check', sem_programacao: 'relogio' };
+const ICONE_ESTADO = { parada: null, batendo: 'play', batendo_muito: 'aviso', livre: 'finalizar', inativa: 'aviso', aguardando: 'balanca', chegando: 'caminhao', concluida: 'check', sem_programacao: 'relogio' };
 const iconeMasseira = (s) => (s.estado === 'parada' ? (s.parada?.tipo === 'manutencao' ? 'masseira-quebrada' : 'carrinho') : 'masseira');
 // título da masseira: "Pão de forma · Masseira 1" (sem repetir quando o nome já começa pela linha)
 const tituloMasseira = (dados, m) => {
@@ -72,7 +73,7 @@ export function TelaMaceiras() {
   const sair = () => setOperador(null);   // depois de cada ação o padeiro sai (a próxima pede a senha de novo)
   const exigir = (f) => () => { if (!opera) return avisar('Só o padeiro (ou o PCP) opera esta tela.', 'aviso'); if (!operador) { pendente.current = f; return setTrocar(true); } f(); };
   const exigirAcao = (f) => exigir2(opera, operador, setTrocar, f, pendente);
-  const sems = new Map(maceiras.map((m) => [m.id, semaforo(dados, m, fluxo.fluxo, fluxo.bateladas, agora)]));
+  const sems = semaforos(dados, maceiras, fluxo.fluxo, fluxo.bateladas, agora);
   const blocos = blocosDasLinhas(dados, maceiras, fluxo.fluxo.filter((l) => l.data === hoje));
   const mAberta = aberta && dados.mapa.maceira.get(aberta);
 
@@ -101,7 +102,8 @@ export function TelaMaceiras() {
     ${!maceiras.length && html`<${Vazio} texto="Nenhuma masseira cadastrada. Cadastre em Cadastros › Masseiras e operadores." />`}
     <div class="lm-blocos">${blocos.map((bl) => html`<${BlocoLinha} key=${bl.l?.id || 'sem'} bl=${bl} sems=${sems} fluxo=${fluxo} agora=${agora}
       mudou=${avisos.some((a) => linhaDoAviso(dados, a) === (bl.l?.id ?? null))} aoAbrir=${(m) => setAberta(m.id)} />`)}</div>
-    <p class="nota lm-legenda"><span class="leg s-verde">batendo</span><span class="leg s-azul">livre, pode iniciar</span><span class="leg s-amarelo">livre há muito tempo, com base esperando</span><span class="leg s-cinza">aguardando</span><span class="leg s-vermelho">parada</span><span>Toque na masseira para ver a fila.</span></p>
+    <p class="nota lm-legenda"><span class="leg s-vermelho">precisa agir agora (finalize ou inicie)</span><span class="leg s-verde">batendo</span><span class="leg s-azul">livre, pode iniciar</span><span class="leg s-amarelo">parada</span><span class="leg s-cinza">aguardando</span><span>Toque na masseira para ver a fila.</span></p>
+    ${api.modo === 'demo' && html`<${DemoEstados} />`}
 
     ${mAberta && html`<${MaceiraAberta} m=${mAberta} s=${sems.get(mAberta.id)} fluxo=${fluxo} agora=${agora} opera=${opera} aoFechar=${() => setAberta(null)}
       aoIniciar=${exigirAcao((p) => {
@@ -188,34 +190,58 @@ function BlocoLinha({ bl, sems, fluxo, agora, mudou, aoAbrir }) {
 }
 
 // texto do quadrado em 3 linhas curtas: estado · detalhe · tempo
+const semQuebra = (t) => String(t).replace(/ /g, '\u00a0');   // "12 min" nunca se parte
 function textoEstado(dados, s) {
   switch (s.estado) {
-    case 'batendo': return [`Batendo · ${String(tempoTexto(s.min)).replace(/ /g, '\u00a0')}`, dados.mapa.ficha.get(s.batendo.ficha_id)?.nome,   // "12 min" nunca se parte
+    case 'batendo': return [`Batendo · ${semQuebra(tempoTexto(s.min))}`, dados.mapa.ficha.get(s.batendo.ficha_id)?.nome,
       dados.mapa.operador.get(s.batendo.b?.operador_id)?.nome || ''];
+    case 'batendo_muito': return ['Batendo há muito tempo', dados.mapa.ficha.get(s.batendo.ficha_id)?.nome, `${semQuebra(tempoTexto(s.min))} · Finalize`];
     case 'livre': return ['Livre', 'pode iniciar', `livre há ${tempoTexto(s.min)}`];
-    case 'livre_atencao': return ['Livre', 'tem base esperando', `livre há ${tempoTexto(s.min)}`];
+    case 'inativa': return ['Inativa há muito tempo', '', `${semQuebra(tempoTexto(s.min))} · Inicie`];
     case 'parada': return ['Parada', s.parada?.tipo === 'manutencao' ? 'manutenção' : 'sem carrinho ou forma', `há ${tempoTexto(s.min)}`];
-    case 'aguardando': return ['Aguardando', 'a pesagem', ''];
+    case 'aguardando': return ['Aguardando', 'pesagem', ''];
+    case 'chegando': return ['Base chegando', 'receba', ''];
     case 'concluida': return ['Concluída', 'tudo batido', ''];
-    default: return [s.linha == null ? 'Sem linha' : 'Sem programação', s.linha == null ? 'avise o PCP' : 'hoje', ''];
+    default: return s.linha == null ? ['Sem linha', 'avise o PCP', ''] : ['Aguardando', 'programação', ''];
   }
 }
 function Quadrado({ m, s, aoAbrir }) {
   const { dados } = useApp();
   const fEmp = s.emprestimo && dados.mapa.ficha.get(s.emprestimo.ficha_id)?.nome;
-  const icoEstado = s.estado === 'batendo' ? null : ICONE_ESTADO[s.estado];   // batendo: o texto "Batendo · N min" precisa do espaço
+  const icoEstado = s.estado === 'batendo' || s.estado === 'batendo_muito' ? null : ICONE_ESTADO[s.estado];   // batendo: o texto precisa do espaço
   const [t, sub, tempo] = textoEstado(dados, s);
-  // v2.49 (dono 18/12): passou do tempo médio da batelada → linha discreta, sem botão (finalizar é no pop-up)
-  const prontaFinalizar = s.estado === 'batendo' && s.T > 0 && s.batendo.min >= s.T;
-  return html`<button type="button" class=${'lm-mac s-' + s.cor} onClick=${() => aoAbrir(m)} aria-label=${`${m.nome}: ${t}, ${sub}${tempo ? ', ' + tempo : ''}${prontaFinalizar ? ', pronta para finalizar?' : ''}. ${s.estado === 'batendo' ? 'Toque para finalizar a batelada.' : 'Toque para ver a fila.'}`}>
+  // v2.49 (dono 18/12 + chat 21/12): entre o tempo e a tolerância da receita → linha discreta, sem botão (finalizar é no pop-up)
+  const prontaFinalizar = s.estado === 'batendo' && s.prontaFinalizar;
+  const agir = s.estado === 'batendo_muito' || s.estado === 'inativa';
+  return html`<button type="button" class=${'lm-mac s-' + s.cor} onClick=${() => aoAbrir(m)} aria-label=${`${m.nome}: ${t}${sub ? ', ' + sub : ''}${tempo ? ', ' + tempo : ''}${prontaFinalizar ? ', pronta para finalizar?' : ''}. ${s.abertas.length ? 'Toque para finalizar a batelada.' : 'Toque para ver a fila.'}`}>
     <span class="lm-mac-ico" aria-hidden="true"><${Icone} nome=${iconeMasseira(s)} tam=${40} /></span>
     <b class="lm-mac-nome">${m.nome}</b>
     <span class="lm-mac-estado">${icoEstado && html`<${Icone} nome=${icoEstado} tam=${18} />`}<span>${t}</span></span>
     ${sub && html`<span class="lm-mac-massa">${sub}</span>`}
-    ${tempo && html`<span class="lm-mac-tempo">${tempo}</span>`}
+    ${tempo && html`<span class=${'lm-mac-tempo' + (agir ? ' agir' : '')}>${tempo}</span>`}
     ${prontaFinalizar && html`<span class="lm-mac-pronta">Pronta para finalizar?</span>`}
     ${fEmp && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> Emprestada — ${fEmp}</span>`}
   </button>`;
+}
+
+// SÓ NO MODO DEMONSTRAÇÃO: monta uma masseira em cada estado das novas cores (o arquivo nem é carregado no site oficial)
+function DemoEstados() {
+  const { api, recarregar } = useApp();
+  const [ocupado, setOcupado] = useState(false);
+  async function montar() {
+    setOcupado(true);
+    try {
+      const { montarEstados } = await import('../demo/estados-masseiras.js');
+      const erros = await montarEstados(api);
+      await recarregar(true);
+      if (erros.length) avisar(`Alguns passos não deram certo (${erros.length}). Use "reiniciar dados" no topo e tente de novo. ${erros[0]}`, 'erro');
+      else avisar('Pronto: uma masseira em cada estado.');
+    } catch (e) { avisar(mensagemErro(e), 'erro'); } finally { setOcupado(false); }
+  }
+  return html`<div class="demo-estados" role="group" aria-label="Demonstração">
+    <span><b>Demonstração:</b> ver uma masseira em cada estado (batendo, batendo há muito tempo, livre, inativa, paradas e aguardando).</span>
+    <button type="button" class="btn btn-sec" disabled=${ocupado} onClick=${montar}><${Icone} nome="masseira" tam=${18} /> ${ocupado ? 'Montando…' : 'Montar os 9 estados'}</button>
+  </div>`;
 }
 
 // v2.43: o que a masseira recebeu e não bateu nem devolveu, de dia que passou (ou de programação cancelada)
@@ -274,7 +300,8 @@ function MaceiraAberta({ m, s, fluxo, agora, opera, aoFechar, aoIniciar, aoFinal
   const linhaNome = dados.mapa.linha.get(s.linha)?.nome;
   const icoEstado = ICONE_ESTADO[s.estado];
   const detalhe = s.estado === 'batendo' ? `há ${tempoTexto(s.min)}` : s.estado === 'parada' ? `desde ${hora(parada.inicio)} (há ${tempoTexto(s.min)})`
-    : s.estado === 'livre' || s.estado === 'livre_atencao' ? `livre há ${tempoTexto(s.min)}` : '';
+    : s.estado === 'batendo_muito' || s.estado === 'inativa' ? `${tempoTexto(s.min)} · ${s.acao}`
+    : s.estado === 'livre' ? `livre há ${tempoTexto(s.min)}` : '';
 
   const itemFila = (g, i, emp) => {
     // lançamentos da MESMA massa aparecem somados; as ações usam o lançamento certo
@@ -318,7 +345,7 @@ function MaceiraAberta({ m, s, fluxo, agora, opera, aoFechar, aoIniciar, aoFinal
 
   return html`<${Modal} titulo=${tituloMasseira(dados, m)} icone=${html`<${Icone} nome=${iconeMasseira(s)} tam=${28} />`} aoFechar=${aoFechar} largo classe="modal-titulo-centro">
     <div class=${'lm-faixa s-' + s.cor}>${icoEstado ? html`<${Icone} nome=${icoEstado} tam=${22} />` : html`<${Icone} nome=${iconeMasseira(s)} tam=${22} />`}
-      <b>${s.estado === 'batendo' ? 'Batendo' : s.rotulo}</b>${detalhe ? html`<span>${detalhe}</span>` : ''}</div>
+      <b>${s.estado === 'batendo' ? (s.prontaFinalizar ? 'Batendo · Pronta para finalizar?' : 'Batendo') : s.rotulo}</b>${detalhe ? html`<span>${detalhe}</span>` : ''}</div>
 
     ${s.abertas.length > 0 && html`<div class="lm-batendo lm-batendo-topo">
       <button class="ep-botao" disabled=${!opera} onClick=${() => aoFinalizar(s.abertas)}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>

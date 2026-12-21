@@ -16,6 +16,11 @@
 --  5. Pesagem resolve a DIFERENÇA no recebimento (achou os baldes: envia de novo; não achou: aponta perda).
 --  6. Mudar o dia das bases (remarcar/antecipar) é só da engenharia.
 --  7. Regra C: a baixa dos pós de uma pesagem nunca se corrige (nem pelo administrador): pó misturado não volta.
+--  8. NOVAS CORES DAS MASSEIRAS (decisão do chat, 21/12/2026): campo "Tempo máximo de inatividade (min)" no cadastro
+--     da masseira (maceiras.inatividade_max_min, padrão 10, de 1 a 240, validado aqui no banco); o fluxo da produção
+--     passa a dizer QUANDO cada base chegou na masseira (fluxo_producao.recebimentos), para a contagem da inatividade
+--     começar certo; o parâmetro "Início do turno das masseiras" é criado com 04:00 SÓ SE FALTAR (é o mesmo valor que
+--     a tela já usa quando ele não existe: nada muda no funcionamento; mudar para outra hora só com o OK do dono).
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -180,30 +185,48 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 2. MASSEIRA COM UMA LINHA SÓ (cadastro)
+-- 2. MASSEIRA COM UMA LINHA SÓ (cadastro) + TEMPO MÁXIMO DE INATIVIDADE (novas cores, 21/12)
 -- ---------------------------------------------------------------------
+alter table public.maceiras add column if not exists inatividade_max_min integer not null default 10;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'maceiras_inatividade_faixa') then
+    alter table public.maceiras add constraint maceiras_inatividade_faixa check (inatividade_max_min between 1 and 240);
+  end if;
+end $$;
+comment on column public.maceiras.inatividade_max_min is 'Novas cores (21/12/2026): livre com base na fila por mais que estes minutos = vermelho "Inativa há muito tempo · Inicie". De 1 a 240; padrão 10.';
+insert into public.parametros (chave, valor, descricao)
+values ('producao_inicio_turno', '04:00', 'Produção: hora em que o turno das masseiras começa. A inatividade da masseira (vermelho "Inativa há muito tempo") nunca é contada antes desta hora.')
+on conflict (chave) do nothing;
 create or replace function public.salvar_maceira(p jsonb)
 returns bigint language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_id bigint := (p->>'id')::bigint;
         v_lin bigint[] := coalesce((select array_agg(x::bigint) from jsonb_array_elements_text(p->'linhas') x), '{}');
         v_op bigint[] := coalesce((select array_agg(x::bigint) from jsonb_array_elements_text(p->'operadores') x), '{}');
         v_local bigint := coalesce((p->>'local_id')::bigint, public._local_tipo('maceiras'));
+        v_ina integer;
 begin
   perform public._exigir('producao_config');
+  -- novas cores (21/12): tempo máximo de inatividade, número inteiro de 1 a 240 minutos (vazio = mantém / padrão 10)
+  if nullif(btrim(coalesce(p->>'inatividade_max_min','')), '') is not null then
+    if (p->>'inatividade_max_min') !~ '^\s*[0-9]{1,3}\s*$' then raise exception 'Tempo máximo de inatividade: use um número inteiro de minutos (1 a 240).'; end if;
+    v_ina := btrim(p->>'inatividade_max_min')::integer;
+    if v_ina not between 1 and 240 then raise exception 'Tempo máximo de inatividade: de 1 a 240 minutos.'; end if;
+  end if;
   if public._texto(p,'nome') is null then raise exception 'Informe o nome da masseira.'; end if;
   if v_local is null then raise exception 'Cadastre antes o local Produção Masseiras.'; end if;
   -- v2.49 (decisão 005): cada masseira atende UMA linha só
   if cardinality(v_lin) > 1 then raise exception 'Cada masseira atende uma linha só: escolha uma.'; end if;
   if cardinality(v_lin) = 1 and not exists (select 1 from public.linhas_producao where id = v_lin[1]) then raise exception 'Linha inválida.'; end if;
   if v_id is null then
-    insert into public.maceiras (local_id, nome, capacidade_kg, linhas, operadores, tempo_min, ordem, ativa)
+    insert into public.maceiras (local_id, nome, capacidade_kg, linhas, operadores, tempo_min, ordem, ativa, inatividade_max_min)
     values (v_local, btrim(p->>'nome'), (p->>'capacidade_kg')::numeric, v_lin, v_op, (p->>'tempo_min')::int,
-            coalesce((p->>'ordem')::int, (select coalesce(max(ordem),0)+1 from public.maceiras)), coalesce((p->>'ativa')::boolean, true))
+            coalesce((p->>'ordem')::int, (select coalesce(max(ordem),0)+1 from public.maceiras)), coalesce((p->>'ativa')::boolean, true), coalesce(v_ina, 10))
     returning id into v_id;
   else
     update public.maceiras set local_id = v_local, nome = btrim(p->>'nome'), capacidade_kg = (p->>'capacidade_kg')::numeric,
            linhas = v_lin, operadores = v_op, tempo_min = (p->>'tempo_min')::int,
-           ordem = coalesce((p->>'ordem')::int, ordem), ativa = coalesce((p->>'ativa')::boolean, true)
+           ordem = coalesce((p->>'ordem')::int, ordem), ativa = coalesce((p->>'ativa')::boolean, true),
+           inatividade_max_min = coalesce(v_ina, inatividade_max_min)
      where id = v_id;
     if not found then raise exception 'Masseira não encontrada.'; end if;
   end if;
@@ -285,7 +308,7 @@ end $function$;
 
 drop function if exists public.fluxo_producao(date, date);
 CREATE OR REPLACE FUNCTION public.fluxo_producao(p_de date, p_ate date)
- RETURNS TABLE(programacao_id bigint, data date, ficha_id bigint, maceira_id bigint, operador_id bigint, prioridade integer, programado numeric, pesado numeric, enviado numeric, recebido numeric, devolvido numeric, perdido numeric, iniciado numeric, finalizado numeric, produzido numeric, finalizada boolean, a_pesar numeric, na_pesagem numeric, a_caminho numeric, pronto numeric, em_producao numeric, primeiro_recebimento timestamp with time zone, ultimo_inicio timestamp with time zone, agendado numeric, do_estoque numeric, perdidas numeric, linha_id bigint)
+ RETURNS TABLE(programacao_id bigint, data date, ficha_id bigint, maceira_id bigint, operador_id bigint, prioridade integer, programado numeric, pesado numeric, enviado numeric, recebido numeric, devolvido numeric, perdido numeric, iniciado numeric, finalizado numeric, produzido numeric, finalizada boolean, a_pesar numeric, na_pesagem numeric, a_caminho numeric, pronto numeric, em_producao numeric, primeiro_recebimento timestamp with time zone, ultimo_inicio timestamp with time zone, agendado numeric, do_estoque numeric, perdidas numeric, linha_id bigint, recebimentos jsonb)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
@@ -309,6 +332,13 @@ begin
                 min(t.recebido_em) filter (where t.destino_id = v_mac and t.situacao = 'recebida') prim
            from public.transferencia_itens ti join public.transferencias t on t.id = ti.transferencia_id
           where ti.programacao_id in (select id from pg) group by 1),
+  -- novas cores (21/12): quando cada base chegou na masseira (para a inatividade começar na chegada, nunca antes)
+  rc as (select x.programacao_id, jsonb_agg(jsonb_build_object('em', x.em, 'q', x.q) order by x.em) lista
+           from (select ti.programacao_id, t.recebido_em em, sum(coalesce(ti.recebido,0)) q
+                   from public.transferencia_itens ti join public.transferencias t on t.id = ti.transferencia_id
+                  where ti.programacao_id in (select id from pg) and t.origem_id = v_pes and t.destino_id = v_mac and t.situacao = 'recebida'
+                    and t.recebido_em is not null
+                  group by 1, 2) x group by 1),
   per as (select m.programacao_id, sum(-m.quantidade) q from public.movimentos m
            where m.tipo = 'perda' and m.local_id = v_mac and m.programacao_id in (select id from pg) group by 1),
   bt as (select b.programacao_id, count(*) filter (where b.situacao <> 'cancelada') ini,
@@ -325,8 +355,8 @@ begin
          greatest(coalesce(ti.env,0) - coalesce(ti.rec,0), 0),
          greatest(coalesce(ti.rec,0) - coalesce(ti.dev,0) - coalesce(per.q,0) - coalesce(bt.ini,0), 0),
          greatest(coalesce(bt.ini,0) - coalesce(bt.fin,0), 0)::numeric,
-         ti.prim, bt.ult, coalesce(lt.agd,0), coalesce(lt.est,0), coalesce(bt.perd,0)::numeric, g.linha_id
-    from pg g left join lt on lt.programacao_id = g.id left join ti on ti.programacao_id = g.id
+         ti.prim, bt.ult, coalesce(lt.agd,0), coalesce(lt.est,0), coalesce(bt.perd,0)::numeric, g.linha_id, coalesce(rc.lista, '[]'::jsonb)
+    from pg g left join lt on lt.programacao_id = g.id left join ti on ti.programacao_id = g.id left join rc on rc.programacao_id = g.id
     left join per on per.programacao_id = g.id left join bt on bt.programacao_id = g.id
    order by g.data, g.linha_id nulls last, g.prioridade, g.id;
 end $function$;
@@ -1146,5 +1176,16 @@ select 'Funções que alguém SEM LOGIN pode executar',
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+union all
+select 'Novas cores: tempo máximo de inatividade na masseira (1 a 240, padrão 10)',
+       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'maceiras' and column_name = 'inatividade_max_min' and column_default like '10%')
+             and exists (select 1 from pg_constraint where conname = 'maceiras_inatividade_faixa')
+             and pg_get_functiondef('public.salvar_maceira(jsonb)'::regprocedure) like '%inatividade_max_min%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Novas cores: fluxo da produção diz quando cada base chegou',
+       case when pg_get_function_result('public.fluxo_producao(date,date)'::regprocedure) like '%recebimentos jsonb%' then 'OK' else 'ATENÇÃO' end
+union all
+select 'Início do turno das masseiras (o dono confere a hora)',
+       coalesce('OK (' || (select valor from public.parametros where chave = 'producao_inicio_turno') || ')', 'ATENÇÃO')
 union all
 select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.49.0') then 'OK (2.49.0)' else 'ATENÇÃO' end;
