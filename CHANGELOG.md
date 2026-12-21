@@ -7,7 +7,18 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
-## 18–20/12/2026 · v2.49.0 (app + banco v2.49) · DECISÃO 005 · NO RAMO, AGUARDANDO O OK NOS PRINTS (não publicada)
+## 18–21/12/2026 · v2.49.0 (app + banco v2.49) · DECISÕES 005 E 006 · NO RAMO, PRONTO PARA O CHAT CONFERIR (não publicada)
+- Novas cores das masseiras (decisão 006 do chat, 21/12): VERMELHO = o padeiro precisa agir agora ("Batendo há muito
+  tempo · Finalize", passou do tempo + tolerância; "Inativa há muito tempo · Inicie", livre com base na fila além do
+  "Tempo máximo de inatividade" da masseira, campo novo no cadastro, padrão 10, de 1 a 240, validado no banco);
+  AMARELO = parada (manutenção / sem carrinho ou forma); verde "Pronta para finalizar?" entre o tempo e a tolerância
+  (selo verde, sem âmbar); cinzas "Aguardando programação", "Aguardando pesagem", "Base chegando · receba". A inatividade
+  só corre com base na fila, a partir do mais tarde entre fim da última batelada, fim da última parada, início do turno e
+  chegada da base mais antiga na fila (banco: `fluxo_producao.recebimentos`); com menos bases do que masseiras livres,
+  só as livres há mais tempo ficam vermelhas. Sai o amarelo "tem base esperando" (1,5 × T). "Emprestada" com contorno
+  neutro. Legenda, Tempos e semáforo e Painel de Produção com a mesma regra. Demonstração: botão "Montar os 9 estados".
+  Banco v2.49 (mesmo arquivo): `maceiras.inatividade_max_min`, `salvar_maceira`, `fluxo_producao`, parâmetro do início do
+  turno criado com 04:00 só se faltar.
 - **Ajustes de 20/12 (dono)**: selos de tempo do pop-up da masseira ("Atrasada · 1h12", "No prazo · 12 min") numa
   linha só, em pílula; título do pop-up da masseira centralizado; botões de confirmar ação séria ("Sim, parar a
   masseira", "Sim, parar", "Sim, apontar perda", "Cancelar batelada", "Sair do tablet") em vermelho forte com letra

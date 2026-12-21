@@ -298,3 +298,8 @@ O Code mandou 7 dúvidas (as 5 da proposta + 2: em que bloco conta a massa empre
 Prints novos (modo demonstração, 20/12): masseiras com os 6 estados (tablet em pé/deitado, celular, claro/escuro),
 pop-up da masseira (no prazo e atrasada), as duas paradas, "Fazer massa de outra linha" (3 passos), Pesagem (etiquetas
 e "Apontar perda") e quadro das masseiras do PCP. Aguardando o OK do dono.
+
+### 21/12/2026 · ajustes de 20/12 APROVADOS pelo chat + decisão 006 (novas cores)
+- O chat aprovou os 3 ajustes de 20/12. A decisão 006 (`2026-12-21_novas-cores-das-masseiras.md`) muda os itens 13, 17
+  e 18 desta decisão (cores das masseiras): vermelho = o padeiro precisa agir; amarelo = parada. Feita no mesmo ramo,
+  dentro da v2.49 (banco e telas). Ainda NÃO publicar e NÃO mexer no banco real sem o OK do dono.
