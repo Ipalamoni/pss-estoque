@@ -13,6 +13,51 @@ valor total R$ 18.348,00). Saldo do PCP = saldo que já estava no sistema + plan
 códigos informados no chat (EM054, EM057, EM058). Conferência: os 59 produtos com saldo no PCP batem com a coluna Soma
 da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script ficam fora do repositório.
 
+## 🎨 21/12/2026 · DECISÃO 006 · NOVAS CORES DAS MASSEIRAS (entra na v2.49) · PRONTO PARA O CHAT CONFERIR (no ramo)
+Ramo `claude/pensive-edison-fo9lp8` (fora da `main`): NADA publicado, banco real NÃO alterado, ensaio NÃO feito.
+Texto completo, tabela de estados e testes: `docs/decisoes/2026-12-21_novas-cores-das-masseiras.md`.
+- **Regra**: VERMELHO = o padeiro precisa agir agora (batendo além do tempo + tolerância: "Batendo há muito tempo · 1h15 ·
+  Finalize"; livre com base na fila além do tempo máximo de inatividade: "Inativa há muito tempo · 1h05 · Inicie") ·
+  AMARELO = parada (manutenção / sem carrinho ou forma; não conta inatividade) · verde batendo (entre o tempo e a
+  tolerância: "Pronta para finalizar?", selo verde, sem âmbar) · azul livre · cinza "Aguardando programação",
+  "Aguardando pesagem", "Base chegando · receba". Sai o amarelo "tem base esperando" e a regra de 1,5 × T.
+  Etiqueta "Emprestada" com contorno neutro. Legenda, "Tempos e semáforo" e Painel de Produção com a mesma regra.
+- **Cadastro da masseira**: "Tempo máximo de inatividade (min)", padrão 10, de 1 a 240 (validado no banco).
+- **Contagem**: só com base na fila; começa no mais tarde entre fim da última batelada, fim da última parada, início
+  do turno e a chegada da base mais antiga ainda na fila (o banco passou a informar a hora de cada chegada). Menos bases
+  do que masseiras livres na linha: só as N livres há mais tempo ficam vermelhas.
+- **Banco v2.49** (mesmo arquivo, item 8): `maceiras.inatividade_max_min`, `salvar_maceira`, `fluxo_producao.recebimentos`,
+  parâmetro "Início do turno" criado com 04:00 só se faltar; CONFERÊNCIA com 3 linhas novas.
+- **Início do turno no cadastro REAL** (consulta só de leitura, 21/12): o parâmetro NÃO EXISTE no banco real; a tela usa
+  **04:00**. Com a regra nova, de 00:00 às 04:00 nenhuma masseira fica vermelha por inatividade. A v2.49 grava 04:00 (o
+  mesmo de hoje). Mudar para 00:00 (os padeiros começam à 00:00) SÓ COM O OK DO DONO.
+- **COMO VER CADA ESTADO NA DEMONSTRAÇÃO**: (1) abrir o ramo em modo demonstração (`MODO: 'demo'` no `config.js` da cópia
+  local); se o navegador já tinha a demonstração, clicar "reiniciar dados" no topo; (2) entrar como Maceiras (padeiro) ou
+  Ithalo (admin) › Produção Masseiras; (3) no fim da tela, **"Montar os 9 estados"** (só existe na demonstração). Fica:
+  Pão de forma 1 = batendo no tempo · Pão de forma 2 = batendo há muito tempo · Hot e bisnaguinha 1 = inativa há muito
+  tempo · Hot e bisnaguinha 2 = livre · Hambúrguer 1 = parada manutenção · Hambúrguer 2 = parada sem carrinho ·
+  Hambúrguer 3 = base chegando · Hot dog 1 = aguardando pesagem · Pão de leite 1 = aguardando programação. Extras: a Pão
+  de forma 1 mostra "Pronta para finalizar?" entre 31 e 40 min; receber a base da Hambúrguer 3 (etiqueta azul do topo)
+  mostra azul "livre há 0 min" e vermelho depois de 10 min; a linha Hot e bisnaguinha tem 1 base e 2 livres (só 1
+  vermelha). Painel de Produção e Cadastros › Masseiras e operadores (Masseiras; Tempos e semáforo) mostram o resto.
+- **Testes**: banco 101 OK / 0 falha (com ataque: sem login, sem perfil, padeiro, pesagem); v2.49 aplicada 2× num banco
+  no formato do real: CONFERÊNCIA 16 × OK, 0 atenções; telas: 30 conferências OK, 0 erro (9 estados, pop-ups, regras de
+  contagem e de bases, painel, cadastro), imagens em 390/800/1280 px, claro e escuro; `node --check` e ESLint sem erros.
+- **Falta (dono/chat)**: conferir no ramo → OK → (token já está valendo em 21/12) → ensaio numa cópia com os dados reais
+  (PARAR se alguma masseira tiver 2 linhas) → aplicar banco v2.49 → levar o ramo para a `main` e publicar → 🟢 005 e 006.
+
+## ✅ 21/12/2026 · BACKUP COMPLETO v2.48.0 (`backup_artas_v2.48.0_2026-12-21.zip`, 9,6 MB; código `5b111eb`)
+- Feito ANTES da v2.49 (banco de produção em 2.48.0; 183 produtos, 297 lançamentos, 44.035 registros em 49 tabelas).
+  SHA-256 a5fe4e6523adb09ea168cd16a0d422c7ffa145631bb163e98b8ad7330cd1d55d.
+- Varredura desde `05f0e04` (backup v2.44.7): banco v2.47 (limpeza + embalagens reais) e v2.48 (Informar compras) entraram
+  no banco completo (`banco/00-instalar-banco-completo.sql` atualizado e publicado, `5b111eb`); ajuste do
+  `zerar_demonstracao.sql`; nenhuma tela nova, função de servidor, integração ou configuração fora do repositório nova.
+- Testes: arquivos 185/185 idênticos; RESTAURAÇÃO OK (55/55 conferências; 50/50 tabelas, 164 funções, 49 regras de acesso,
+  segurança igual à de produção item por item); RECONSTRUÇÃO DO ZERO OK (10 telas, sem erros). A comparação tela a tela
+  com o site oficial NÃO foi feita: a senha do usuário `conferencia` se perdeu com o reinício do ambiente e a troca dela
+  pelo banco foi bloqueada pela proteção do ambiente (fica para quando o dono liberar).
+- Token do Supabase nos segredos de rede: VALENDO em 21/12 (consulta de leitura respondeu).
+
 ## 👉 LISTA PARA CONTINUAR (consolidada a pedido do dono em 17/12/2026, depois da v2.48.0) · 33 itens
 A) Fazer JUNTO com o dono (lembrete ativo, no fim de cada resposta) · 8
  1. Roteiro de testes de compras, transferências e produção.
@@ -26,7 +71,8 @@ A) Fazer JUNTO com o dono (lembrete ativo, no fim de cada resposta) · 8
 B) Produção (masseiras e pesagem) · 3
  9. Decisão 005 (agora v2.49): 18/12 juntada com a v2.48 + ajustes do dono (etiquetas de pendência ao lado do título;
     Finalizar só pela masseira); 20/12 mais 3 ajustes do dono (selos em pílula, título do pop-up centralizado, vermelho
-    forte nos botões de parar/perda); prints novos entregues; dono confere e leva ao chat; publicar só com o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
+    forte nos botões de parar/perda), APROVADOS pelo chat em 21/12; 21/12 + decisão 006 (novas cores das masseiras) no
+    mesmo ramo: PRONTO PARA O CHAT CONFERIR (ver topo); publicar só com o OK. Inclui o botão "parada de máquina por falta de insumos" e a cor mais forte na masseira que está batendo.
 10. Conferir o defeito "masseira batendo não aparecia como falta finalizar" (depois da 005).
 11. Bug na visualização das masseiras: o dono manda o print ao chat (vira decisão).
 C) Para o dono conferir ou responder · 4
@@ -210,6 +256,10 @@ G) Futuro já decidido · 1 (3 frentes)
   (feito: data do pedido até hoje), R14 (tolerância de peso), R17 (sobra de bases do dia: decidir com o engenheiro).
 
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
+- 21/12/2026 · DECISÃO 006 (NOVAS CORES DAS MASSEIRAS: vermelho = o padeiro precisa agir agora; amarelo = parada; tempo
+  máximo de inatividade no cadastro; contagem só com base na fila). Entra na v2.49, antes do ensaio; aprova os 3 ajustes
+  de 20/12 da 005. Gravada em `docs/decisoes/2026-12-21_novas-cores-das-masseiras.md`. 🔵 EM ANDAMENTO: feita no ramo,
+  testada na demonstração; NÃO ensaiar, NÃO aplicar o banco e NÃO publicar sem o OK do dono.
 - 16/12/2026 · DECISÃO 005 (ajustes da Pesagem + Produção Masseiras: Apontar perda, avisos da pesagem com o que fazer,
   mudar o dia só engenharia, base pesada nunca volta a matéria-prima, fila por LINHA, blocos por linha no tablet, paradas
   de masseira, massa de outra linha). Gravada em `docs/decisoes/2026-12-16_ajustes-pesagem-masseiras.md` com a PROPOSTA
@@ -430,6 +480,9 @@ Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
   masseira centralizado; "Sim, parar a masseira", "Sim, parar" (sem carrinho) e "Sim, apontar perda" em vermelho forte
   nos dois temas, nada de salmão). Prints novos (61) entregues em 20/12. Banco não mudou.
   Falta: OK do dono/chat nos prints → token → backup → ensaio → banco v2.49 → main.
+- 21/12/2026: chat APROVOU os ajustes de 20/12 e mandou a decisão 006 (novas cores das masseiras), feita no mesmo ramo
+  (ver topo do arquivo). Backup completo v2.48.0 feito e testado; token valendo. Falta: OK do dono/chat no ramo →
+  ensaio → banco v2.49 → main.
 - DECISÃO 005 · v2.45 (Pesagem + Produção Masseiras por linha, paradas, massa de outra linha). PRONTA e testada SÓ no
   modo demonstração, no ramo `claude/pensive-edison-fo9lp8` (fora da `main`; nada publicado, banco real intocado).
   Prints (47) e o texto de revisão já entregues ao dono. PRÓXIMO PASSO DO DONO: mandar os prints + o texto ao chat e
