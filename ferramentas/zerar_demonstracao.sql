@@ -11,25 +11,30 @@
 -- PARA sem apagar nada se houver registro de usuário PROTEGIDO (demo_base.info › usuarios_protegidos). Cópia de tudo em backup_demo_<data>.
 -- v2.47 (dono, 17/12/2026): as EMBALAGENS viraram dado real (planilha de 16/12): a limpeza NÃO mexe nelas (saldos, lançamentos,
 -- requisições e transferências que tenham embalagem ficam). Só a matéria-prima e o resto voltam ao ponto de partida.
+-- 22/12/2026 (dono): também ficam os PRODUTOS REAIS listados no banco (demo_base.info › produtos_reais, códigos separados
+-- por vírgula; hoje as 4 matérias-primas do PCP: Sunset, Gergelim branco, Gergelim preto, Fubá), igual às embalagens.
 -- =====================================================================
 begin;
+-- produtos que a limpeza NUNCA toca: embalagens (v2.47) + produtos reais da lista do banco (22/12/2026)
+create temp table _fica_emb on commit drop as select id from public.produtos where categoria = 'embalagem'
+   or codigo = any(string_to_array(replace(coalesce((select valor from demo_base.info where chave = 'produtos_reais'), ''), ' ', ''), ','));
 do $$
 declare iv uuid[] := string_to_array((select valor from demo_base.info where chave = 'usuarios_protegidos'), ',')::uuid[]; n int; bk text := 'backup_demo_' || to_char(now() at time zone 'America/Sao_Paulo', 'YYYYMMDD_HH24MI');
 begin
   if to_regclass('demo_base.estoque') is null then raise exception 'PARE: ponto de partida (demo_base) não existe.'; end if;
   if iv is null then raise exception 'PARE: lista de usuários protegidos (demo_base.info) não existe.'; end if;
   select (select count(*) from public.movimentos where id not in (select id from demo_base.movimentos_base) and usuario_id = any(iv)
-            and produto_id not in (select id from public.produtos where categoria = 'embalagem'))
+            and produto_id not in (select id from _fica_emb))
        + (select count(*) from public.programacoes where criado_por = any(iv))
        + (select count(*) from public.producoes where usuario_id = any(iv))
        + (select count(*) from public.bateladas where usuario_id = any(iv))
        + (select count(*) from public.transferencias t where (t.enviado_por = any(iv) or t.recebido_por = any(iv))
-            and not exists (select 1 from public.transferencia_itens i join public.produtos p on p.id = i.produto_id where i.transferencia_id = t.id and p.categoria = 'embalagem'))
+            and not exists (select 1 from public.transferencia_itens i join public.produtos p on p.id = i.produto_id where i.transferencia_id = t.id and p.id in (select id from _fica_emb)))
        + (select count(*) from public.requisicoes r where r.solicitante_id = any(iv)
-            and not exists (select 1 from public.requisicao_itens i join public.produtos p on p.id = i.produto_id where i.requisicao_id = r.id and p.categoria = 'embalagem'))
+            and not exists (select 1 from public.requisicao_itens i join public.produtos p on p.id = i.produto_id where i.requisicao_id = r.id and p.id in (select id from _fica_emb)))
        + (select count(*) from public.recebimentos r where (r.usuario_id = any(iv) or r.ciente_por = any(iv)
             or r.pedido_id in (select id from public.pedidos where comprador_id = any(iv)))
-            and not exists (select 1 from public.movimentos m join public.produtos p on p.id = m.produto_id where m.recebimento_id = r.id and p.categoria = 'embalagem'))
+            and not exists (select 1 from public.movimentos m join public.produtos p on p.id = m.produto_id where m.recebimento_id = r.id and p.id in (select id from _fica_emb)))
        + (select count(*) from public.inventarios where id not in (select id from demo_base.inventarios_base) and usuario_id = any(iv))
        + (select count(*) from public.avisos_producao where criado_por = any(iv))
        + (select count(*) from public.producao_diario where usuario_id = any(iv))
@@ -80,8 +85,7 @@ end $$;
 
 -- apagar (proteções desligadas só dentro desta transação)
 set local session_replication_role = replica;
--- v2.47: embalagens ficam (o que tem embalagem não é apagado)
-create temp table _fica_emb on commit drop as select id from public.produtos where categoria = 'embalagem';
+-- v2.47: embalagens ficam (o que tem embalagem não é apagado); 22/12/2026: e os produtos reais (_fica_emb, no começo)
 create temp table _fica_transf on commit drop as select distinct transferencia_id id from public.transferencia_itens where produto_id in (select id from _fica_emb);
 create temp table _fica_rec on commit drop as select distinct recebimento_id id from public.movimentos where recebimento_id is not null and produto_id in (select id from _fica_emb);
 create temp table _fica_req on commit drop as select distinct requisicao_id id from public.requisicao_itens where produto_id in (select id from _fica_emb);
@@ -125,20 +129,23 @@ commit;
 select 'Saldos por local iguais ao ponto de partida' as verificacao,
        case when count(*) = 0 then 'OK' else 'ATENÇÃO: ' || count(*) || ' diferença(s)' end as resultado
   from public.estoque_local e full join demo_base.estoque b on b.produto_id = e.produto_id and b.local_id = e.local_id
- where coalesce(e.produto_id, b.produto_id) not in (select id from public.produtos where categoria = 'embalagem')
+ where coalesce(e.produto_id, b.produto_id) not in (select id from public.produtos where categoria = 'embalagem' or codigo = any(string_to_array(replace(coalesce((select valor from demo_base.info where chave = 'produtos_reais'), ''), ' ', ''), ',')))
    and (abs(coalesce(e.disponivel, 0) - coalesce(b.disponivel, 0)) > 0.0001 or coalesce(e.separado, 0) <> 0)
 union all
 select 'Saldo de cada produto = soma dos locais',
        case when count(*) = 0 then 'OK' else 'ATENÇÃO: ' || count(*) end
   from public.produtos p where abs(p.saldo - coalesce((select sum(disponivel + separado) from public.estoque_local e where e.produto_id = p.id), 0)) > 0.0001
 union all
-select 'Só ficaram os lançamentos do ponto de partida (fora as embalagens)',
-       case when (select count(*) from public.movimentos m where m.produto_id not in (select id from public.produtos where categoria = 'embalagem')) = (select count(*) from demo_base.movimentos_base) then 'OK (' || (select count(*) from demo_base.movimentos_base) || ')' else 'ATENÇÃO' end
+select 'Só ficaram os lançamentos do ponto de partida (fora as embalagens e os produtos reais)',
+       case when not exists (select 1 from public.movimentos m where m.id not in (select id from demo_base.movimentos_base)
+                               and m.produto_id not in (select id from public.produtos where categoria = 'embalagem' or codigo = any(string_to_array(replace(coalesce((select valor from demo_base.info where chave = 'produtos_reais'), ''), ' ', ''), ','))))
+            then 'OK' else 'ATENÇÃO: ' || (select count(*) from public.movimentos m where m.id not in (select id from demo_base.movimentos_base)
+                               and m.produto_id not in (select id from public.produtos where categoria = 'embalagem' or codigo = any(string_to_array(replace(coalesce((select valor from demo_base.info where chave = 'produtos_reais'), ''), ' ', ''), ',')))) || ' lançamento(s) de teste ficaram' end
 union all
 select 'Produção (inclusive bases e Diário), transferências (fora as de embalagem) e recebimentos zerados',
        case when (select count(*) from public.programacoes) + (select count(*) from public.producoes) + (select count(*) from public.bateladas)
-               + (select count(*) from public.transferencias t where not exists (select 1 from public.transferencia_itens i join public.produtos p on p.id = i.produto_id where i.transferencia_id = t.id and p.categoria = 'embalagem'))
-               + (select count(*) from public.recebimentos r where not exists (select 1 from public.movimentos m join public.produtos p on p.id = m.produto_id where m.recebimento_id = r.id and p.categoria = 'embalagem'))
+               + (select count(*) from public.transferencias t where not exists (select 1 from public.transferencia_itens i join public.produtos p on p.id = i.produto_id where i.transferencia_id = t.id and p.id in (select id from public.produtos where categoria = 'embalagem' or codigo = any(string_to_array(replace(coalesce((select valor from demo_base.info where chave = 'produtos_reais'), ''), ' ', ''), ',')))))
+               + (select count(*) from public.recebimentos r where not exists (select 1 from public.movimentos m join public.produtos p on p.id = m.produto_id where m.recebimento_id = r.id and p.id in (select id from public.produtos where categoria = 'embalagem' or codigo = any(string_to_array(replace(coalesce((select valor from demo_base.info where chave = 'produtos_reais'), ''), ' ', ''), ',')))))
                + (select count(*) from public.avisos_producao) + (select count(*) from public.misturas_lotes)
                + (select count(*) from public.producao_diario)
                + case when to_regclass('public.paradas_masseira') is null then 0 else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.paradas_masseira', false, true, '')))[1]::text::int end
