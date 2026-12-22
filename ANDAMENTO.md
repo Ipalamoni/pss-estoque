@@ -5,6 +5,12 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 🧾 22/12/2026 · v2.48.1 · TOTAL DA NOTA NO RECEBIMENTO · PUBLICADA (feita pelo CHAT direto na `main`, a pedido do dono)
+Só tela (`js/telas/receber.js`, `js/util.js`, `css/app.css`, versão); banco não mudou. Detalhes no CHANGELOG.
+Testado na demonstração com o perfil do almoxarifado: com pedido e sem pedido (10 × R$ 10,00 = R$ 100,00), 390/800/1280 px.
+**PARA O CODE**: antes de continuar a v2.49, juntar a `main` no ramo `claude/pensive-edison-fo9lp8` (conflito esperado só em
+`versao.js`, `sw.js`, fim do `css/app.css`, CHANGELOG e ANDAMENTO: manter 2.49.0 e os dois textos/estilos).
+
 ## 📦 AJUSTE DE SALDO INICIAL DO PCP (embalagens) · 19/12/2026 · FEITO
 Pedido do dono, conferido com o engenheiro: o PCP tinha um estoque "pulmão" de embalagens que não entrou na carga de
 16/12 (essa carga foi só no Almoxarifado). Lançado em produção, só no local PCP: 56 lançamentos de Implantação (#1454 a

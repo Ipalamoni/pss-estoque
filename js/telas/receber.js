@@ -1,6 +1,6 @@
 // Recebimento de mercadoria (pensado para o celular), com divergência
 import { html, AreaProtegida, protegido, useRef, useState, useMemo, useEffect, useApp, Campo, Numero, Escolher, QtdUnidade, Busca, Cabecalho, Vazio, Modal, useAcao, confirmar, avisar, n } from '../ui.js';
-import { numeroPedido, data, qtd, moeda, contem, fator, qu, pl, plural, UNIDADES_ESTOQUE } from '../util.js';
+import { numeroPedido, data, qtd, moeda, moedaNota, contem, fator, qu, pl, plural, UNIDADES_ESTOQUE } from '../util.js';
 import { resumoPedido, PrazoEtiqueta } from './pedidos.js';
 
 // Para onde vai (local) e, se o produto conta por volume (ex.: bobina), quantos volumes
@@ -72,6 +72,15 @@ function CampoNota({ nf, setNf, semNota, setSemNota, motivo, setMotivo }) {
     </div>
   </div>`;
 }
+// v2.48.1: total da nota para conferir com o papel (centavos arredondados item a item, como na nota)
+const cent = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+function TotalNota({ total, semPreco = 0 }) {
+  return html`<div class="total-nota-conf" role="status">
+    <div class="tnc-linha"><span>Total da nota</span><b>${moedaNota(total)}</b></div>
+    ${semPreco > 0 && html`<small class="tnc-falta">Falta somar ${pl(semPreco, 'item sem preço', 'itens sem preço')}.</small>`}
+    <small>Soma dos produtos. Confira com a nota. Frete, imposto ou desconto podem dar diferença.</small>
+  </div>`;
+}
 const notaOk = (nf, semNota, motivo) => (semNota ? motivo.trim().length >= 5 : !!nf.trim());
 const NOTA_ERRO = 'Informe o número da nota fiscal. Se veio sem nota, toque em "Informar compras" e escreva o motivo.';
 // v2.48 (dono, 17/12): "Avisei o comprador" começa desmarcado; sem marcar, o sistema pergunta (nada automático; o banco também exige)
@@ -102,6 +111,11 @@ function ConferirPedido({ pedido, aoVoltar }) {
   const mudar = (k, ch) => setLinhas((l) => l.map((x) => (x.k === k ? { ...x, ...ch } : x)));
   const mudarExtra = (k, ch) => setExtras((l) => l.map((x) => (x.k === k ? { ...x, ...ch } : x)));
   const item = (l) => r.itens.find((i) => i.id === l.pedido_item_id);
+  // total do item: quantidade que chegou × preço (o da nota, se for diferente; senão o do pedido), na unidade do pedido
+  const totalItem = (l) => { const it = item(l); const p = dados.mapa.produto.get(l.produto_id);
+    return cent((n(l.quantidade) || 0) * fator(p, l.unidade) / fator(p, it.unidade) * (l.mudarPreco ? (n(l.preco) || 0) : Number(it.preco_unitario) || 0)); };
+  const totalNota = linhas.reduce((s, l) => s + totalItem(l), 0);
+  const semPreco = linhas.filter((l) => n(l.quantidade) > 0 && !(totalItem(l) > 0)).length + extras.filter((e) => e.produto_id && n(e.quantidade) > 0).length;
 
   // diferenças em relação ao pedido, calculadas na hora
   const analise = useMemo(() => {
@@ -127,6 +141,7 @@ function ConferirPedido({ pedido, aoVoltar }) {
     const ok = await confirmar({ titulo: temDiv ? 'Confirmar recebimento COM DIVERGÊNCIA' : 'Confirmar recebimento', ok: 'Dar entrada no estoque', mensagem: html`
       <p>Pedido <b>${numeroPedido(pedido.id)}</b> · ${r.fornecedor?.nome} · ${semNota ? 'SEM NOTA FISCAL' : `NF ${nf}`}</p>
       <ul class="lista-simples">${its.filter((l) => n(l.quantidade) > 0).map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${dados.mapa.produto.get(l.produto_id)?.descricao}</li>`)}</ul>
+      <p>Total da nota: <b>${moedaNota(totalNota)}</b>${semPreco > 0 ? ` (falta somar ${pl(semPreco, 'item sem preço', 'itens sem preço')})` : ''}</p>
       ${semNota && html`<div class="alerta">Sem nota fiscal: o comprador vai receber o aviso <b>${AVISO_SEM_NOTA}</b></div>`}
       ${analise.falta && html`<p class="nota">O que faltou: <b>${restante === 'encerrar' ? 'não vem mais, o pedido será encerrado' : 'ainda vai chegar (entrega parcial)'}</b>.</p>`}
       ${temDiv && html`<div class="alerta"><b>Divergências:</b><ul class="lista-simples">${analise.div.map((d) => html`<li>${d}</li>`)}</ul>
@@ -164,6 +179,7 @@ function ConferirPedido({ pedido, aoVoltar }) {
           ${Math.abs(dif) > 0.0005 && html`<div class="conf-dif">${dif < 0 ? `Faltando ${qu(-dif, l.unidade)}` : `Veio ${qu(dif, l.unidade)} a mais`}</div>`}
           <label class="check"><input type="checkbox" checked=${l.mudarPreco} onChange=${(e) => mudar(l.k, { mudarPreco: e.target.checked })} /> Preço da nota diferente do pedido</label>
           ${l.mudarPreco && html`<${Campo} rotulo=${`Preço na nota (por ${it.unidade})`}><${Numero} valor=${l.preco} aoMudar=${(v) => mudar(l.k, { preco: v })} /></${Campo}>`}
+          <div class="conf-total"><span>Total do item</span><b>${moedaNota(totalItem(l))}</b></div>
         </div>`; })}
     </div>
     ${extras.length > 0 && html`<h3>Itens que vieram fora do pedido</h3>`}
@@ -174,6 +190,7 @@ function ConferirPedido({ pedido, aoVoltar }) {
       <button class="btn-icone btn-remover" onClick=${() => setExtras((x) => x.filter((y) => y.k !== e.k))}>✕</button>
       <${Destino} p=${p} l=${e} aoMudar=${(ch) => mudarExtra(e.k, ch)} /></div>`; })}</div>
     <button class="btn btn-sec btn-bloco-cel" onClick=${() => setExtras((x) => [...x, { k: Math.random(), produto_id: null, quantidade: '', unidade: null }])}>+ Item fora do pedido</button>
+    <${TotalNota} total=${totalNota} semPreco=${semPreco} />
 
     ${analise.falta && html`<div class="painel opcoes">
       <b>Chegou menos do que o pedido. E o restante?</b>
@@ -214,8 +231,9 @@ function ReceberSemPedido({ aoVoltar }) {
   const [ocupado, executar] = useAcao();
   const mudar = (k, ch) => setLinhas((l) => l.map((x) => (x.k === k ? { ...x, ...ch } : x)));
   const prod = (id) => dados.mapa.produto.get(id);
-  const totalLinha = (l) => (n(l.quantidade) || 0) * (n(l.custo) || 0);
+  const totalLinha = (l) => cent((n(l.quantidade) || 0) * (n(l.custo) || 0));
   const totalNota = linhas.reduce((s, l) => s + totalLinha(l), 0);
+  const semPrecoQtd = linhas.filter((l) => l.produto_id && n(l.quantidade) > 0 && !(n(l.custo) > 0)).length;
 
   async function registrar() {
     const its = linhas.filter((l) => l.produto_id && n(l.quantidade) > 0);
@@ -228,8 +246,8 @@ function ReceberSemPedido({ aoVoltar }) {
     if (!avisado) return pedirAvisoComprador();
     const ok = await confirmar({ titulo: 'Confirmar recebimento SEM PEDIDO', ok: 'Dar entrada no estoque', mensagem: html`
       <p>${dados.mapa.fornecedor.get(forn)?.nome} · ${semNota ? 'SEM NOTA FISCAL' : `NF ${nf}`}</p>
-      <ul class="lista-simples">${its.map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${prod(l.produto_id)?.descricao}${n(l.custo) > 0 ? ` · ${moeda(totalLinha(l))}` : ''}</li>`)}</ul>
-      ${totalNota > 0 && html`<p>Total da nota: <b>${moeda(totalNota)}</b></p>`}
+      <ul class="lista-simples">${its.map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${prod(l.produto_id)?.descricao}${n(l.custo) > 0 ? ` · ${moedaNota(totalLinha(l))}` : ''}</li>`)}</ul>
+      ${totalNota > 0 && html`<p>Total da nota: <b>${moedaNota(totalNota)}</b>${semPrecoQtd > 0 ? ` (falta somar ${pl(semPrecoQtd, 'item sem preço', 'itens sem preço')})` : ''}</p>`}
       ${semNota && html`<div class="alerta">Sem nota fiscal: o comprador vai receber o aviso <b>${AVISO_SEM_NOTA}</b></div>`}
       <div class="alerta">Entra no estoque agora e fica marcado como <b>recebido sem pedido</b> até o comprador dar ciência no sistema.</div>` });
     if (!ok) return;
@@ -257,15 +275,15 @@ function ReceberSemPedido({ aoVoltar }) {
         </div>
         <label class="rsp-campo"><span>Quantidade</span><${QtdUnidade} produto=${p} valor=${l.quantidade} unidade=${l.unidade} desabilitado=${!p} aoMudar=${(v, u) => mudar(l.k, { quantidade: v, unidade: u })} /></label>
         <label class="rsp-campo"><span>Preço por ${l.unidade || 'unidade'}${p?.pre_cadastro ? ' *' : ' (opcional)'}</span><${Numero} valor=${l.custo} aoMudar=${(v) => mudar(l.k, { custo: v })} placeholder="0,00" /></label>
-        <div class="rsp-campo rsp-total"><span>Total</span><b>${totalLinha(l) > 0 ? moeda(totalLinha(l)) : '–'}</b></div>
+        <div class="rsp-campo rsp-total"><span>Total</span><b>${totalLinha(l) > 0 ? moedaNota(totalLinha(l)) : '–'}</b></div>
         <${Destino} p=${p} l=${l} aoMudar=${(ch) => mudar(l.k, ch)} />
         ${linhas.length > 1 && html`<button type="button" class="btn btn-sec btn-peq rsp-remover" onClick=${() => setLinhas((x) => x.filter((y) => y.k !== l.k))}>✕ Tirar item</button>`}
       </div>`; })}
     </div>
     <div class="rsp-rodape">
       <button class="btn btn-sec btn-bloco-cel" onClick=${() => setLinhas((x) => [...x, novaLinha()])}>+ Item</button>
-      <div class="rsp-total-nota"><span>Total da nota</span><b>${moeda(totalNota)}</b></div>
     </div>
+    <${TotalNota} total=${totalNota} semPreco=${semPrecoQtd} />
     <div class="painel painel-alerta">
       <h3>⚠ Recebimento sem pedido de compra</h3>
       <p class="nota">Você pode receber normalmente. Fica registrado como <b>recebido sem pedido</b> e o comprador precisa dar ciência no sistema.</p>

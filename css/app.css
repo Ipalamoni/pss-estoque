@@ -2349,7 +2349,6 @@ html[data-tema="escuro"] .btn-pre { color: var(--cor); }
 }
 .rsp-forn { max-width: 620px; }
 
-/* =====================================================================
    VERSÃO 2.49 — decisão 005: Produção Masseiras em blocos por LINHA, paradas, massa de outra linha,
    botão discreto padrão (contorno fino, texto cinza, ícone; nunca texto sublinhado), Apontar perda na pesagem
    Cores com significado fixo: verde = batendo/já batido · azul = toque/pode iniciar · amarelo = atenção ·
@@ -2604,3 +2603,16 @@ html[data-tema="escuro"] .lm-mac.s-vermelho { --c: #e0574b; --cf: #3b2321; --ct:
 .semaforo-explica.lista div { align-items: flex-start; }
 .semaforo-explica.lista .luz { margin-top: 3px; }
 .semaforo-explica.lista b { flex: none; min-width: 72px; }
+=======
+/* ===== VERSÃO 2.48.1 — total do item e TOTAL DA NOTA em destaque no recebimento (dono, 22/12) ===== */
+.conf-total { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--borda); }
+.conf-total span { color: var(--texto-2); font-weight: 600; }
+.conf-total b { font-size: 1.1rem; }
+.total-nota-conf { display: flex; flex-direction: column; gap: 4px; margin: 14px 0; padding: 12px 14px; background: var(--cartao); border: 2px solid var(--verde, #00704a); border-radius: 12px; }
+.tnc-linha { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.tnc-linha span { font-size: 1.1rem; font-weight: 700; }
+.tnc-linha b { font-size: 1.7rem; line-height: 1.2; }
+.total-nota-conf small { color: var(--texto-2); }
+.total-nota-conf .tnc-falta { color: var(--texto); font-weight: 700; }
+
+/* ==============================================================
