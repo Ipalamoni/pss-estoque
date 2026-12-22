@@ -11,6 +11,23 @@ Testado na demonstração com o perfil do almoxarifado: com pedido e sem pedido 
 **PARA O CODE**: antes de continuar a v2.49, juntar a `main` no ramo `claude/pensive-edison-fo9lp8` (conflito esperado só em
 `versao.js`, `sw.js`, fim do `css/app.css`, CHANGELOG e ANDAMENTO: manter 2.49.0 e os dois textos/estilos).
 
+## 🧂 4 MATÉRIAS-PRIMAS NOVAS NO PCP · 22/12/2026 · FEITO (banco de produção)
+Pedido do dono: cadastrar e pôr no estoque do PCP HOJE, com custo zero. Cadastradas em produção (categoria
+matéria-prima, grupo Ingrediente, local padrão PCP, controla estoque, sem baixa pela receita): **MP078 Sunset** (L),
+**MP079 Gergelim branco** (kg), **MP080 Gergelim preto** (kg), **MP081 Fubá** (kg), cada uma com 1 lançamento de
+Implantação no PCP (custo R$ 0; observação "Saldo inicial do PCP (22/12/2026), sem custo: o custo será o preço da 1ª
+nota de compra"). Conferência: saldo = PCP, custo 0, auditoria registrada. Quantidades no banco (não no repositório).
+- **Como o engenheiro dá a baixa diária**: Saídas › "Avulsa (matéria-prima)", Sai de = PCP, justificativa (ex.: "Consumo
+  do dia"). A engenharia opera o PCP (conferido).
+- **Custo**: a 1ª nota de compra com preço vira o custo médio (regra da v2.47: produto com custo zero pega o preço da
+  1ª compra, sem média com o zero). No recebimento, "Guardar em" já vem PCP (local padrão).
+- **Atenção 1 (cadastro)**: já existiam produtos de TESTE parecidos (MP004 Fuba italiano, MP033 Gergelim, MP066 Sunset
+  glaze - dourador, em kg), com saldo da carga de teste e usados nas fichas B015–B020 (bases de hambúrguer). Não foram
+  mexidos. Decidir com o dono: inativar os de teste ou trocar nas fichas quando a receita passar a baixar estes.
+- **Atenção 2 (limpeza)**: a limpeza dos testes de hoje apagaria estes lançamentos; regra registrada no CLAUDE.md
+  (ajustar o script antes de qualquer limpeza).
+- Cadastro "enxuto" a pedido do dono: completar (fornecedor, unidade de compra, mínimo, prazo) na próxima compra.
+
 ## 📦 AJUSTE DE SALDO INICIAL DO PCP (embalagens) · 19/12/2026 · FEITO
 Pedido do dono, conferido com o engenheiro: o PCP tinha um estoque "pulmão" de embalagens que não entrou na carga de
 16/12 (essa carga foi só no Almoxarifado). Lançado em produção, só no local PCP: 56 lançamentos de Implantação (#1454 a
@@ -33,10 +50,12 @@ Texto completo, tabela de estados e testes: `docs/decisoes/2026-12-21_novas-core
   do turno e a chegada da base mais antiga ainda na fila (o banco passou a informar a hora de cada chegada). Menos bases
   do que masseiras livres na linha: só as N livres há mais tempo ficam vermelhas.
 - **Banco v2.49** (mesmo arquivo, item 8): `maceiras.inatividade_max_min`, `salvar_maceira`, `fluxo_producao.recebimentos`,
-  parâmetro "Início do turno" criado com 04:00 só se faltar; CONFERÊNCIA com 3 linhas novas.
-- **Início do turno no cadastro REAL** (consulta só de leitura, 21/12): o parâmetro NÃO EXISTE no banco real; a tela usa
-  **04:00**. Com a regra nova, de 00:00 às 04:00 nenhuma masseira fica vermelha por inatividade. A v2.49 grava 04:00 (o
-  mesmo de hoje). Mudar para 00:00 (os padeiros começam à 00:00) SÓ COM O OK DO DONO.
+  parâmetro "Início do turno" = 00:00 (gravado na 1ª aplicação); CONFERÊNCIA com 3 linhas novas.
+- **Início do turno = MEIA-NOITE (00:00)** · DECISÃO DO DONO, 22/12/2026: "é meia-noite; não vamos ficar esse período
+  ocioso". Antes (consulta de 21/12): o parâmetro NÃO EXISTE no banco real e a tela usa 04:00. Feito no ramo: a v2.49
+  grava 00:00 na 1ª aplicação (reaplicar não mexe; CONFERÊNCIA confere 00:00) e a tela, sem o parâmetro, usa 00:00.
+  O banco real só muda quando a v2.49 for aplicada (com o OK do dono). Testado: banco 101 OK, CONFERÊNCIA 16 × OK
+  (2ª aplicação 0 atenções), telas 30 OK.
 - **COMO VER CADA ESTADO NA DEMONSTRAÇÃO**: (1) abrir o ramo em modo demonstração (`MODO: 'demo'` no `config.js` da cópia
   local); se o navegador já tinha a demonstração, clicar "reiniciar dados" no topo; (2) entrar como Maceiras (padeiro) ou
   Ithalo (admin) › Produção Masseiras; (3) no fim da tela, **"Montar os 9 estados"** (só existe na demonstração). Fica:
