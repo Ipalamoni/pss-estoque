@@ -171,6 +171,10 @@ export const moeda = (v) =>
     : v === null || v === undefined || Number.isNaN(Number(v)) ? '–'
     : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// v2.48.1 (dono, 22/12): na tela RECEBER MERCADORIA o almoxarifado precisa conferir o total com a nota que está na mão.
+// Usar SÓ no total do item e no total da nota do recebimento; o resto continua com moeda() (R$ escondido da operação).
+export const moedaNota = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
 // "1.234,5" -> 1234.5 ; "2,5" -> 2.5 ; "2.5" -> 2.5
 export function lerNumero(txt) {
   if (txt === null || txt === undefined) return null;

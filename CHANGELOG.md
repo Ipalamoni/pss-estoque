@@ -7,6 +7,13 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 22/12/2026 · v2.48.1 (só app; banco NÃO mudou) · PUBLICADA (feita pelo chat, a pedido do dono)
+- **Receber mercadoria: "Total da nota" visível para o almoxarifado**, com e sem pedido, para conferir com a nota.
+  Sem pedido: o total já existia, mas aparecia "—" (R$ escondido da operação desde a v2.42). Com pedido: não existia;
+  agora há "Total do item" e "Total da nota" (quantidade que chegou × preço do pedido, ou o preço da nota se marcado).
+  O total também aparece na confirmação. Avisa quando falta somar item sem preço. Centavos arredondados item a item.
+- Exceção à regra do R$ escondido (R13): `moedaNota` (`js/util.js`), usada SÓ nos totais do recebimento.
+
 ## 17/12/2026 · v2.48.0 (app + banco) · PUBLICADA (banco de produção aplicado com CONFERÊNCIA 6 × OK; site na `main`)
 - **Receber mercadoria** (pedido do dono): a caixinha "A mercadoria veio sem nota fiscal" virou o botão pequeno
   **"Informar compras"** (mesma função: libera deixar a nota em branco, com o motivo). O comprador recebe o aviso
