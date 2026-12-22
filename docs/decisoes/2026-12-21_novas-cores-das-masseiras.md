@@ -65,7 +65,8 @@ conflitar, vale este texto.
 - Banco v2.49 (mesmo arquivo `banco/atualizar-banco-v2.49.sql`, item 8 do cabeçalho; idêntico no fim do
   `js/demo/banco-demo.sql`): `maceiras.inatividade_max_min` (inteiro, padrão 10, regra da tabela 1 a 240);
   `salvar_maceira` valida (número inteiro de 1 a 240; vazio = mantém); `fluxo_producao` devolve `recebimentos`;
-  parâmetro `producao_inicio_turno` criado com 04:00 SÓ SE FALTAR (ver item 10); 3 linhas novas na CONFERÊNCIA.
+  parâmetro `producao_inicio_turno` = 00:00 (decisão do dono de 22/12, ver "Ajustes durante a execução"); 3 linhas
+  novas na CONFERÊNCIA.
 - Telas: Produção Masseiras (quadrados, pop-up, legenda), Painel de Produção (tabela, cartão "Atrasos e paradas",
   alertas: inativa em vermelho, paradas em amarelo; "Tempo das bateladas" chama de "Na tolerância" a batelada já
   terminada entre o tempo e a tolerância), Cadastros › Masseiras (campo novo + cartão) e Tempos e semáforo (regra
@@ -112,4 +113,7 @@ depois de publicada, ou entra na própria v2.49 se ele pedir).
 - `node --check` em todos os arquivos; ESLint sem erros.
 
 ### Ajustes durante a execução
-- (nenhum até aqui)
+- **22/12/2026 · início do turno = MEIA-NOITE (00:00)** (dono: "é meia-noite, tá? Não vamos ficar esse período ocioso").
+  A v2.49 grava 00:00 na 1ª aplicação (reaplicar não mexe; a CONFERÊNCIA confere 00:00) e a tela, se o parâmetro faltar,
+  usa 00:00. Efeito: a partir de 00:00 a masseira livre com base na fila fica vermelha depois do tempo máximo de
+  inatividade. Testes refeitos: banco 101 OK, CONFERÊNCIA 16 × OK (2ª aplicação 0 atenções), telas 30 OK.

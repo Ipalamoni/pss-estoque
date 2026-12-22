@@ -18,7 +18,8 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
   só as livres há mais tempo ficam vermelhas. Sai o amarelo "tem base esperando" (1,5 × T). "Emprestada" com contorno
   neutro. Legenda, Tempos e semáforo e Painel de Produção com a mesma regra. Demonstração: botão "Montar os 9 estados".
   Banco v2.49 (mesmo arquivo): `maceiras.inatividade_max_min`, `salvar_maceira`, `fluxo_producao`, parâmetro do início do
-  turno criado com 04:00 só se faltar.
+  turno das masseiras = 00:00 (decisão do dono, 22/12: "não vamos ficar esse período ocioso"; gravado só na 1ª
+  aplicação; a tela usa 00:00 se o parâmetro faltar).
 - **Ajustes de 20/12 (dono)**: selos de tempo do pop-up da masseira ("Atrasada · 1h12", "No prazo · 12 min") numa
   linha só, em pílula; título do pop-up da masseira centralizado; botões de confirmar ação séria ("Sim, parar a
   masseira", "Sim, parar", "Sim, apontar perda", "Cancelar batelada", "Sair do tablet") em vermelho forte com letra

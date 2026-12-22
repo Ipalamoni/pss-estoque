@@ -19,8 +19,8 @@
 --  8. NOVAS CORES DAS MASSEIRAS (decisão do chat, 21/12/2026): campo "Tempo máximo de inatividade (min)" no cadastro
 --     da masseira (maceiras.inatividade_max_min, padrão 10, de 1 a 240, validado aqui no banco); o fluxo da produção
 --     passa a dizer QUANDO cada base chegou na masseira (fluxo_producao.recebimentos), para a contagem da inatividade
---     começar certo; o parâmetro "Início do turno das masseiras" é criado com 04:00 SÓ SE FALTAR (é o mesmo valor que
---     a tela já usa quando ele não existe: nada muda no funcionamento; mudar para outra hora só com o OK do dono).
+--     começar certo; o "Início do turno das masseiras" passa a ser MEIA-NOITE (00:00), decisão do dono em 22/12/2026
+--     ("não vamos ficar esse período ocioso"): gravado só na 1ª aplicação desta versão (reaplicar não mexe no valor).
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -195,8 +195,9 @@ do $$ begin
 end $$;
 comment on column public.maceiras.inatividade_max_min is 'Novas cores (21/12/2026): livre com base na fila por mais que estes minutos = vermelho "Inativa há muito tempo · Inicie". De 1 a 240; padrão 10.';
 insert into public.parametros (chave, valor, descricao)
-values ('producao_inicio_turno', '04:00', 'Produção: hora em que o turno das masseiras começa. A inatividade da masseira (vermelho "Inativa há muito tempo") nunca é contada antes desta hora.')
-on conflict (chave) do nothing;
+values ('producao_inicio_turno', '00:00', 'Produção: hora em que o turno das masseiras começa. A inatividade da masseira (vermelho "Inativa há muito tempo") nunca é contada antes desta hora.')
+on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao
+ where not exists (select 1 from public.versao_banco where versao = '2.49.0');
 create or replace function public.salvar_maceira(p jsonb)
 returns bigint language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_id bigint := (p->>'id')::bigint;
@@ -1185,7 +1186,8 @@ union all
 select 'Novas cores: fluxo da produção diz quando cada base chegou',
        case when pg_get_function_result('public.fluxo_producao(date,date)'::regprocedure) like '%recebimentos jsonb%' then 'OK' else 'ATENÇÃO' end
 union all
-select 'Início do turno das masseiras (o dono confere a hora)',
-       coalesce('OK (' || (select valor from public.parametros where chave = 'producao_inicio_turno') || ')', 'ATENÇÃO')
+select 'Início do turno das masseiras = 00:00 (dono, 22/12/2026)',
+       case when (select valor from public.parametros where chave = 'producao_inicio_turno') = '00:00' then 'OK (00:00)'
+            else 'ATENÇÃO (' || coalesce((select valor from public.parametros where chave = 'producao_inicio_turno'), 'sem valor') || ')' end
 union all
 select 'Versão do banco', case when exists (select 1 from public.versao_banco where versao = '2.49.0') then 'OK (2.49.0)' else 'ATENÇÃO' end;

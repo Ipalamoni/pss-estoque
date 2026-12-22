@@ -33,10 +33,12 @@ Texto completo, tabela de estados e testes: `docs/decisoes/2026-12-21_novas-core
   do turno e a chegada da base mais antiga ainda na fila (o banco passou a informar a hora de cada chegada). Menos bases
   do que masseiras livres na linha: só as N livres há mais tempo ficam vermelhas.
 - **Banco v2.49** (mesmo arquivo, item 8): `maceiras.inatividade_max_min`, `salvar_maceira`, `fluxo_producao.recebimentos`,
-  parâmetro "Início do turno" criado com 04:00 só se faltar; CONFERÊNCIA com 3 linhas novas.
-- **Início do turno no cadastro REAL** (consulta só de leitura, 21/12): o parâmetro NÃO EXISTE no banco real; a tela usa
-  **04:00**. Com a regra nova, de 00:00 às 04:00 nenhuma masseira fica vermelha por inatividade. A v2.49 grava 04:00 (o
-  mesmo de hoje). Mudar para 00:00 (os padeiros começam à 00:00) SÓ COM O OK DO DONO.
+  parâmetro "Início do turno" = 00:00 (gravado na 1ª aplicação); CONFERÊNCIA com 3 linhas novas.
+- **Início do turno = MEIA-NOITE (00:00)** · DECISÃO DO DONO, 22/12/2026: "é meia-noite; não vamos ficar esse período
+  ocioso". Antes (consulta de 21/12): o parâmetro NÃO EXISTE no banco real e a tela usa 04:00. Feito no ramo: a v2.49
+  grava 00:00 na 1ª aplicação (reaplicar não mexe; CONFERÊNCIA confere 00:00) e a tela, sem o parâmetro, usa 00:00.
+  O banco real só muda quando a v2.49 for aplicada (com o OK do dono). Testado: banco 101 OK, CONFERÊNCIA 16 × OK
+  (2ª aplicação 0 atenções), telas 30 OK.
 - **COMO VER CADA ESTADO NA DEMONSTRAÇÃO**: (1) abrir o ramo em modo demonstração (`MODO: 'demo'` no `config.js` da cópia
   local); se o navegador já tinha a demonstração, clicar "reiniciar dados" no topo; (2) entrar como Maceiras (padeiro) ou
   Ithalo (admin) › Produção Masseiras; (3) no fim da tela, **"Montar os 9 estados"** (só existe na demonstração). Fica:

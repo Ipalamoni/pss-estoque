@@ -137,7 +137,7 @@ export function semaforo(dados, maceira, fluxo, bateladas, agora = Date.now()) {
   }
   if (pronto > 0) {
     // inatividade: só corre com base na fila
-    const [hh, mm] = String(dados.params.producao_inicio_turno || '04:00').split(':').map(Number);
+    const [hh, mm] = String(dados.params.producao_inicio_turno || '00:00').split(':').map(Number);
     const turno = new Date(agora); turno.setHours(hh || 0, mm || 0, 0, 0);
     const fins = bateladas.filter((b) => b.maceira_id === maceira.id && b.situacao !== 'cancelada' && b.finalizada_em && diaDe(b.finalizada_em) === hoje).map((b) => ts(b.finalizada_em));
     const fimParada = (dados.paradas || []).filter((p) => p.maceira_id === maceira.id && p.fim && diaDe(p.fim) === hoje).map((p) => ts(p.fim));
