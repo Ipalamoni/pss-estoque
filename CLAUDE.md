@@ -101,6 +101,10 @@ ajuste das farinhas de 30/11), com os mesmos saldos, para ele simular do zero.
 - O ponto de partida e a lista de usuários protegidos ficam SÓ no banco (schema `demo_base`, fora da API do site;
   `demo_base.info` › `usuarios_protegidos`). Nunca nomes nem ids no repositório. Cadastros, usuários, padeiros, pedidos
   de compra, frota, ERP e auditoria nunca são tocados.
+- MATÉRIAS-PRIMAS REAIS DO PCP (22/12/2026): MP078 Sunset, MP079 Gergelim branco, MP080 Gergelim preto, MP081 Fubá
+  são dados REAIS (saldo inicial no PCP + baixas diárias da engenharia). O `zerar_demonstracao.sql` de hoje APAGARIA
+  os lançamentos deles e zeraria o saldo: antes de qualquer limpeza, ajustar o script para preservá-los (como as
+  embalagens) e testar; nunca rodar a limpeza sem isso.
 - EMBALAGENS (categoria embalagem) NUNCA são tocadas pela limpeza desde 17/12/2026 (banco v2.47): são as 69 reais
   da planilha do dono; nem saldos, nem lançamentos, nem transferências/requisições/recebimentos que as movimentaram.
 - USUÁRIO PROTEGIDO: o comprador que está fazendo cadastros reais (o dono disse quem). Se a trava parar, mostrar ao

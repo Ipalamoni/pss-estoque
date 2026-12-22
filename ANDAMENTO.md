@@ -11,6 +11,23 @@ Testado na demonstração com o perfil do almoxarifado: com pedido e sem pedido 
 **PARA O CODE**: antes de continuar a v2.49, juntar a `main` no ramo `claude/pensive-edison-fo9lp8` (conflito esperado só em
 `versao.js`, `sw.js`, fim do `css/app.css`, CHANGELOG e ANDAMENTO: manter 2.49.0 e os dois textos/estilos).
 
+## 🧂 4 MATÉRIAS-PRIMAS NOVAS NO PCP · 22/12/2026 · FEITO (banco de produção)
+Pedido do dono: cadastrar e pôr no estoque do PCP HOJE, com custo zero. Cadastradas em produção (categoria
+matéria-prima, grupo Ingrediente, local padrão PCP, controla estoque, sem baixa pela receita): **MP078 Sunset** (L),
+**MP079 Gergelim branco** (kg), **MP080 Gergelim preto** (kg), **MP081 Fubá** (kg), cada uma com 1 lançamento de
+Implantação no PCP (custo R$ 0; observação "Saldo inicial do PCP (22/12/2026), sem custo: o custo será o preço da 1ª
+nota de compra"). Conferência: saldo = PCP, custo 0, auditoria registrada. Quantidades no banco (não no repositório).
+- **Como o engenheiro dá a baixa diária**: Saídas › "Avulsa (matéria-prima)", Sai de = PCP, justificativa (ex.: "Consumo
+  do dia"). A engenharia opera o PCP (conferido).
+- **Custo**: a 1ª nota de compra com preço vira o custo médio (regra da v2.47: produto com custo zero pega o preço da
+  1ª compra, sem média com o zero). No recebimento, "Guardar em" já vem PCP (local padrão).
+- **Atenção 1 (cadastro)**: já existiam produtos de TESTE parecidos (MP004 Fuba italiano, MP033 Gergelim, MP066 Sunset
+  glaze - dourador, em kg), com saldo da carga de teste e usados nas fichas B015–B020 (bases de hambúrguer). Não foram
+  mexidos. Decidir com o dono: inativar os de teste ou trocar nas fichas quando a receita passar a baixar estes.
+- **Atenção 2 (limpeza)**: a limpeza dos testes de hoje apagaria estes lançamentos; regra registrada no CLAUDE.md
+  (ajustar o script antes de qualquer limpeza).
+- Cadastro "enxuto" a pedido do dono: completar (fornecedor, unidade de compra, mínimo, prazo) na próxima compra.
+
 ## 📦 AJUSTE DE SALDO INICIAL DO PCP (embalagens) · 19/12/2026 · FEITO
 Pedido do dono, conferido com o engenheiro: o PCP tinha um estoque "pulmão" de embalagens que não entrou na carga de
 16/12 (essa carga foi só no Almoxarifado). Lançado em produção, só no local PCP: 56 lançamentos de Implantação (#1454 a
