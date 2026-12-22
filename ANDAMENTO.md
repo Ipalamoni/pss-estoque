@@ -12,6 +12,14 @@ Testado na demonstração com o perfil do almoxarifado: com pedido e sem pedido 
 `versao.js`, `sw.js`, fim do `css/app.css`, CHANGELOG e ANDAMENTO: manter 2.49.0 e os dois textos/estilos).
 
 ## 🧂 4 MATÉRIAS-PRIMAS NOVAS NO PCP · 22/12/2026 · FEITO (banco de produção)
+- **Ajuste das quantidades (22/12, à noite, pedido do dono; o engenheiro já tinha consumido)**: conferido antes que o
+  estoque estava gravado no PCP (implantação da manhã, sem nenhuma baixa). Ajuste feito com lançamentos de Inventário
+  no PCP (2 produtos mudaram; 2 ficaram iguais) e conferido no banco depois de gravar. Quantidades só no banco.
+  Onde o engenheiro vê: Estoque por local › PCP (buscar pelo nome ou código; se o app estava aberto desde antes,
+  fechar e abrir de novo).
+- **Limpeza protegida (dono: "não pode ser apagado junto com a carga de teste")**: o `zerar_demonstracao.sql` agora
+  preserva os produtos da lista `demo_base.info` › `produtos_reais` (gravada no banco: os 4 códigos), igual às
+  embalagens. Testado numa cópia da demonstração (9 OK, 0 falha). A limpeza NÃO foi rodada.
 Pedido do dono: cadastrar e pôr no estoque do PCP HOJE, com custo zero. Cadastradas em produção (categoria
 matéria-prima, grupo Ingrediente, local padrão PCP, controla estoque, sem baixa pela receita): **MP078 Sunset** (L),
 **MP079 Gergelim branco** (kg), **MP080 Gergelim preto** (kg), **MP081 Fubá** (kg), cada uma com 1 lançamento de
@@ -24,8 +32,6 @@ nota de compra"). Conferência: saldo = PCP, custo 0, auditoria registrada. Quan
 - **Atenção 1 (cadastro)**: já existiam produtos de TESTE parecidos (MP004 Fuba italiano, MP033 Gergelim, MP066 Sunset
   glaze - dourador, em kg), com saldo da carga de teste e usados nas fichas B015–B020 (bases de hambúrguer). Não foram
   mexidos. Decidir com o dono: inativar os de teste ou trocar nas fichas quando a receita passar a baixar estes.
-- **Atenção 2 (limpeza)**: a limpeza dos testes de hoje apagaria estes lançamentos; regra registrada no CLAUDE.md
-  (ajustar o script antes de qualquer limpeza).
 - Cadastro "enxuto" a pedido do dono: completar (fornecedor, unidade de compra, mínimo, prazo) na próxima compra.
 
 ## 📦 AJUSTE DE SALDO INICIAL DO PCP (embalagens) · 19/12/2026 · FEITO

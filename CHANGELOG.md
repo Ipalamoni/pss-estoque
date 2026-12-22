@@ -7,6 +7,10 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 22/12/2026 · Limpeza dos testes preserva os produtos reais (só ferramenta; site e banco não mudaram)
+- `ferramentas/zerar_demonstracao.sql`: além das embalagens, a limpeza nunca toca os produtos da lista
+  `demo_base.info` › `produtos_reais` (hoje as 4 matérias-primas do PCP cadastradas em 22/12). Conferência ajustada.
+
 ## 22/12/2026 · v2.48.1 (só app; banco NÃO mudou) · PUBLICADA (feita pelo chat, a pedido do dono)
 - **Receber mercadoria: "Total da nota" visível para o almoxarifado**, com e sem pedido, para conferir com a nota.
   Sem pedido: o total já existia, mas aparecia "—" (R$ escondido da operação desde a v2.42). Com pedido: não existia;
