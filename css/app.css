@@ -2620,3 +2620,10 @@ html[data-tema="escuro"] .lm-mac.s-vermelho { --c: #e0574b; --cf: #3b2321; --ct:
 /* ===== VERSÃO 2.49 — ajustes do chat (23/12): parada é AMARELO em todo lugar (Painel e Histórico) ===== */
 .kpi.amarelo::before { background: var(--amarelo-b); }
 .cartao.c-amarelo { border-top: 4px solid var(--amarelo-b); } .cartao.c-amarelo .cartao-valor { color: var(--texto); }
+/* Painel de Produção › Programações na ordem de prioridade: nomes das masseiras quebram linha (sem rolagem lateral; chat 23/12) */
+h3:has(> .pg-macs) { flex-wrap: wrap; }
+.pg-macs { flex: 1 1 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* Pop-up da masseira › quadro "Massa de outra linha": neutro (amarelo é só parada; chat 23/12) */
+.lm-emp { border-color: var(--lm-cinza-b); background: var(--cartao); }
+.lm-emp h3 { color: var(--texto); }
+.lm-fila-item.emp { border-color: var(--lm-cinza-b); } .lm-fila-item.emp.pronto { border-color: var(--azul); }
