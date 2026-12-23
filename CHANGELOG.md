@@ -7,7 +7,13 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
-## 18–21/12/2026 · v2.49.0 (app + banco v2.49) · DECISÕES 005 E 006 · NO RAMO, PRONTO PARA O CHAT CONFERIR (não publicada)
+## 18–23/12/2026 · v2.49.0 (app + banco v2.49) · DECISÕES 005 E 006 · NO RAMO, PRONTO PARA O CHAT CONFERIR (não publicada)
+- Ajustes do chat (23/12, só telas): consertados os restos da junção com a v2.48.1 no `css/app.css` (cinzas e legenda
+  no tema claro, "Total do item" no recebimento); "Emprestada" virou "De outra linha" em todos os textos; parada é
+  amarela também no Painel ("Atrasos e paradas" amarelo só com paradas) e no Histórico; masseira parada com batelada
+  aberta não gera alerta de atraso no Painel ("Masseira parada" em Tempo das bateladas); regra das bases: cada base
+  vale para uma masseira só, inclusive a que faz massa de outra linha (que fica vermelha com base na própria fila) e
+  a que acabou de começar massa de outra linha não nasce vermelha.
 - Novas cores das masseiras (decisão 006 do chat, 21/12): VERMELHO = o padeiro precisa agir agora ("Batendo há muito
   tempo · Finalize", passou do tempo + tolerância; "Inativa há muito tempo · Inicie", livre com base na fila além do
   "Tempo máximo de inatividade" da masseira, campo novo no cadastro, padrão 10, de 1 a 240, validado no banco);

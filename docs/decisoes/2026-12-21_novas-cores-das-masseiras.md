@@ -117,3 +117,12 @@ depois de publicada, ou entra na própria v2.49 se ele pedir).
   A v2.49 grava 00:00 na 1ª aplicação (reaplicar não mexe; a CONFERÊNCIA confere 00:00) e a tela, se o parâmetro faltar,
   usa 00:00. Efeito: a partir de 00:00 a masseira livre com base na fila fica vermelha depois do tempo máximo de
   inatividade. Testes refeitos: banco 101 OK, CONFERÊNCIA 16 × OK (2ª aplicação 0 atenções), telas 30 OK.
+- **23/12/2026 · ajustes do chat antes de publicar** (conferido no commit `0289c9e`): 1) restos da junção no `css/app.css`
+  (abertura do comentário "VERSÃO 2.49 — decisão 005", `=======` solto, `/* =====` aberto no fim); 2) "Emprestada" →
+  "De outra linha · [massa]" no quadrado, "De outra linha · [linha]" na fila, "de outra linha" no pop-up, "Hoje nesta
+  masseira", Painel e Histórico; 3) parada amarela no Painel (cartão "Atrasos e paradas" amarelo só com paradas) e no
+  Histórico (etiqueta e cartão; "de outra linha" neutra); 4) masseira parada com batelada aberta não gera alerta nem
+  conta como atraso no Painel; 5) `semaforos()`: cada base vale para uma masseira só entre as que podem batê-la
+  (própria linha + massa de outra linha), livres há mais tempo primeiro. Acrescentado (achado no teste): sem base da
+  própria linha, a inatividade de quem faz massa de outra linha começa no início dessa massa (não nasce vermelha).
+  Testes: regra 13 OK; telas novas 34 OK; telas anteriores 30 OK; banco 101 OK. Banco v2.49 não mudou.

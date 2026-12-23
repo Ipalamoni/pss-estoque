@@ -220,7 +220,7 @@ function Quadrado({ m, s, aoAbrir }) {
     ${sub && html`<span class="lm-mac-massa">${sub}</span>`}
     ${tempo && html`<span class=${'lm-mac-tempo' + (agir ? ' agir' : '')}>${tempo}</span>`}
     ${prontaFinalizar && html`<span class="lm-mac-pronta">Pronta para finalizar?</span>`}
-    ${fEmp && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> Emprestada — ${fEmp}</span>`}
+    ${fEmp && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> De outra linha · ${fEmp}</span>`}
   </button>`;
 }
 
@@ -317,7 +317,7 @@ function MaceiraAberta({ m, s, fluxo, agora, opera, aoFechar, aoIniciar, aoFinal
     return html`<div class=${'lm-fila-item' + (podeIniciar ? ' pronto' : '') + (agoraEsta ? ' agora' : '') + (emp ? ' emp' : '')} key=${(emp ? 'e' : '') + l.programacao_id}>
       <div class="lm-fila-pos" aria-label=${emp ? 'Massa de outra linha' : `${i + 1}º da fila`}>${emp ? html`<${Icone} nome="trocar" tam=${22} />` : `${i + 1}º`}</div>
       <div class="lm-fila-info">
-        ${emp && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> Emprestada — ${dados.mapa.linha.get(l.linha_id)?.nome || 'outra linha'}</span>`}
+        ${emp && html`<span class="lm-emp-tag"><${Icone} nome="trocar" tam=${14} /> De outra linha · ${dados.mapa.linha.get(l.linha_id)?.nome || 'linha não informada'}</span>`}
         ${agoraEsta && html`<span class="fila-agora"><${Icone} nome="play" tam=${16} /> FAZER AGORA</span>`}
         <b class="lm-fila-nome">${f?.nome}</b>
         ${passaNaFrente && html`<span class="fila-prioridade"><${Icone} nome="aviso" tam=${16} /> PRIORIDADE: quando a base chegar, faça antes</span>`}
@@ -349,7 +349,7 @@ function MaceiraAberta({ m, s, fluxo, agora, opera, aoFechar, aoIniciar, aoFinal
 
     ${s.abertas.length > 0 && html`<div class="lm-batendo lm-batendo-topo">
       <button class="ep-botao" disabled=${!opera} onClick=${() => aoFinalizar(s.abertas)}><${Icone} nome="finalizar" tam=${28} /> FINALIZAR BATELADA</button>
-      ${s.abertas.map((b) => html`<div class="lm-batendo-item" key=${b.id}><span><b>${dados.mapa.ficha.get(b.ficha_id)?.nome}</b>${b.emprestimo_id ? ' (emprestada)' : ''}
+      ${s.abertas.map((b) => html`<div class="lm-batendo-item" key=${b.id}><span><b>${dados.mapa.ficha.get(b.ficha_id)?.nome}</b>${b.emprestimo_id ? ' (de outra linha)' : ''}
         <small>começou ${hora(b.iniciada_em)}${b.operador_id ? ` · ${nomeOp(b.operador_id)}` : ''}</small></span>
         <${SeloTempo} estado=${estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, m))} min=${duracaoBatelada(b, agora)} /></div>`)}
       <button type="button" class="btn btn-discreto" disabled=${!opera} onClick=${() => aoPerder(s.abertas[0])}><${Icone} nome="lixeira" tam=${16} /> Perda da massa</button>
@@ -380,7 +380,7 @@ function MaceiraAberta({ m, s, fluxo, agora, opera, aoFechar, aoIniciar, aoFinal
     ${eventos.length ? html`<ul class="lm-hoje">${eventos.slice(0, 20).map((ev) => {
       if (ev.tipo === 'batelada') {
         const b = ev.b;
-        return html`<li key=${ev.k} class=${'lm-ev ' + b.situacao}><b>Batelada ${ev.n}</b> · ${hora(b.iniciada_em)}–${b.finalizada_em ? hora(b.finalizada_em) : 'batendo'} · ${dados.mapa.ficha.get(b.ficha_id)?.nome}${b.emprestimo_id ? html` · <span class="lm-emp-tag peq">emprestada</span>` : ''} · ${nomeOp(b.operador_id)}</li>`;
+        return html`<li key=${ev.k} class=${'lm-ev ' + b.situacao}><b>Batelada ${ev.n}</b> · ${hora(b.iniciada_em)}–${b.finalizada_em ? hora(b.finalizada_em) : 'batendo'} · ${dados.mapa.ficha.get(b.ficha_id)?.nome}${b.emprestimo_id ? html` · <span class="lm-emp-tag peq">de outra linha</span>` : ''} · ${nomeOp(b.operador_id)}</li>`;
       }
       if (ev.tipo === 'parada') {
         const p = ev.p;

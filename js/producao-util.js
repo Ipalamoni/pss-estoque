@@ -81,8 +81,8 @@ export function SeloTempo({ estado, min, grande, relatorio }) {
 //  cinza    = aguardando programação · aguardando pesagem · base chegando (receba) · programação concluída
 // Só sinalização, nunca trava (menos a PARADA, que o banco também impede).
 // A inatividade só corre COM BASE NA FILA e começa no mais tarde entre: fim da última batelada desta masseira, fim da
-// última parada, início do turno e o momento em que a fila deixou de estar vazia (base que acabou de chegar não nasce
-// vermelha). Com menos bases na fila do que masseiras livres na linha, só ficam vermelhas tantas quantas as bases
+// última parada, início do turno, o momento em que a fila deixou de estar vazia (base que acabou de chegar não nasce
+// vermelha) e, para quem faz massa de outra linha sem base da própria, o início dessa massa. Com menos bases na fila do que masseiras livres na linha, só ficam vermelhas tantas quantas as bases
 // (as livres há mais tempo): ver semaforos().
 export const linhaDaMasseira = (m) => (m?.linhas || [])[0] ?? null;
 export const paradaAberta = (dados, maceiraId) => (dados.paradas || []).find((p) => p.maceira_id === maceiraId && !p.fim) || null;
@@ -141,7 +141,10 @@ export function semaforo(dados, maceira, fluxo, bateladas, agora = Date.now()) {
     const turno = new Date(agora); turno.setHours(hh || 0, mm || 0, 0, 0);
     const fins = bateladas.filter((b) => b.maceira_id === maceira.id && b.situacao !== 'cancelada' && b.finalizada_em && diaDe(b.finalizada_em) === hoje).map((b) => ts(b.finalizada_em));
     const fimParada = (dados.paradas || []).filter((p) => p.maceira_id === maceira.id && p.fim && diaDe(p.fim) === hoje).map((p) => ts(p.fim));
-    const desde = Math.max(turno.getTime(), ...fins, ...fimParada, filaDesde(todas) || 0);
+    // massa de outra linha e nenhuma base da própria linha: a contagem começa quando ela passou a fazer essa massa
+    // (não nasce vermelha só porque a base já esperava na outra linha). Ajuste de 23/12/2026.
+    const inicioEmp = emprestimo && somar(progs, 'pronto') <= 0.0005 ? ts(emprestimo.inicio) : 0;
+    const desde = Math.max(turno.getTime(), ...fins, ...fimParada, filaDesde(todas) || 0, inicioEmp);
     const livreMin = agora >= desde ? Math.floor((agora - desde) / 60000) : 0;
     if (livreMin > limite) return { ...base, cor: 'vermelho', estado: 'inativa', rotulo: 'Inativa há muito tempo', acao: 'Inicie', min: livreMin, desde };
     return { ...base, cor: 'azul', estado: 'livre', rotulo: 'Livre · pode iniciar', min: livreMin, desde };
@@ -152,25 +155,35 @@ export function semaforo(dados, maceira, fluxo, bateladas, agora = Date.now()) {
   return { ...base, cor: 'cinza', estado: 'sem_programacao', rotulo: linha == null ? 'Sem linha no cadastro' : 'Aguardando programação', min: null };
 }
 // Semáforo de VÁRIAS masseiras de uma vez (é o que as telas usam): aplica a regra das bases (decisão 21/12, item 5).
-// Fila = a linha da masseira (ou a linha da massa emprestada). Se a fila tem N bases e há mais masseiras livres do que
-// isso, só as N livres há mais tempo podem ficar vermelhas; as outras ficam azuis (livres).
+// Cada base na fila (por linha × massa) vale para UMA masseira só, entre as que podem batê-la: as da própria linha e a
+// que está fazendo aquela massa de outra linha (que continua podendo bater a fila da própria linha). As livres há mais
+// tempo escolhem primeiro (distribuição base a base, sem contar a mesma base duas vezes). Masseira inativa que não
+// fica com nenhuma base volta a azul (livre). Ajuste do chat, 23/12/2026.
 export function semaforos(dados, maceiras, fluxo, bateladas, agora = Date.now()) {
   const r = new Map(maceiras.map((m) => [m.id, semaforo(dados, m, fluxo, bateladas, agora)]));
   const hoje = hojeISO();
-  const grupos = new Map();
-  maceiras.forEach((m) => {
+  const cand = maceiras.filter((m) => ['livre', 'inativa'].includes(r.get(m.id).estado))
+    .sort((a, b) => (r.get(a.id).desde ?? 0) - (r.get(b.id).desde ?? 0) || a.id - b.id);   // livre há mais tempo primeiro
+  if (!cand.length) return r;
+  const filas = new Map();   // "linha|massa" → bases recebidas esperando
+  fluxo.forEach((l) => { if (l.data === hoje && Number(l.pronto) > 0) { const k = `${l.linha_id}|${l.ficha_id}`; filas.set(k, (filas.get(k) || 0) + Number(l.pronto)); } });
+  const bases = [];
+  filas.forEach((q, k) => { for (let i = 0; i < Math.floor(q + 0.0005); i++) bases.push(k.split('|')); });
+  const pode = (s, [lin, fic]) => (s.linha != null && String(s.linha) === lin)
+    || (!!s.emprestimo && String(s.emprestimo.linha_id) === lin && String(s.emprestimo.ficha_id) === fic);
+  const dona = new Array(bases.length).fill(null);
+  const pegar = (id, vistas) => {
+    const s = r.get(id);
+    for (let u = 0; u < bases.length; u++) {
+      if (vistas.has(u) || !pode(s, bases[u])) continue;
+      vistas.add(u);
+      if (dona[u] == null || pegar(dona[u], vistas)) { dona[u] = id; return true; }
+    }
+    return false;
+  };
+  cand.forEach((m) => {
     const s = r.get(m.id);
-    if (s.estado !== 'livre' && s.estado !== 'inativa') return;
-    const k = s.emprestimo ? s.emprestimo.linha_id : s.linha;
-    grupos.set(k, [...(grupos.get(k) || []), m.id]);
-  });
-  grupos.forEach((ids, k) => {
-    const bases = Math.floor(somar(fluxo.filter((l) => l.data === hoje && l.linha_id === k), 'pronto') + 0.0005);
-    ids.sort((a, b) => (r.get(a).desde ?? 0) - (r.get(b).desde ?? 0) || a - b)   // livre há mais tempo primeiro
-      .forEach((id, i) => {
-        const s = r.get(id);
-        if (i >= Math.max(bases, 0) && s.estado === 'inativa') r.set(id, { ...s, cor: 'azul', estado: 'livre', rotulo: 'Livre · pode iniciar', acao: undefined, limitadaPelasBases: true });
-      });
+    if (!pegar(m.id, new Set()) && s.estado === 'inativa') r.set(m.id, { ...s, cor: 'azul', estado: 'livre', rotulo: 'Livre · pode iniciar', acao: undefined, limitadaPelasBases: true });
   });
   return r;
 }

@@ -50,7 +50,9 @@ export function TelaPainelProducao() {
   const bats = fluxo.bateladas.filter((b) => b.situacao !== 'cancelada' && diaDe(b.iniciada_em) === dia);
   const semFinalizar = fluxo.bateladas.filter((b) => b.situacao === 'em_producao' && minutos(b.iniciada_em, agora) > Number(dados.params.producao_prazo_finalizar_h || 12) * 60);
   const misturaParada = linhas.filter((l) => l.na_pesagem > 0);
-  const batendoAtrasadas = desloc === 0 ? fluxo.bateladas.filter((b) => b.situacao === 'em_producao'
+  // masseira PARADA com batelada aberta: é amarelo (parada), não conta como atraso nem gera alerta (chat, 23/12/2026)
+  const paradaAgora = (id) => mapaSem.get(id)?.estado === 'parada';
+  const batendoAtrasadas = desloc === 0 ? fluxo.bateladas.filter((b) => b.situacao === 'em_producao' && !paradaAgora(b.maceira_id)
     && estadoTempo(duracaoBatelada(b, agora), prazoBatelada(dados, b.ficha_id, dados.mapa.maceira.get(b.maceira_id))) === 'atraso') : [];
   // avisos de mudança que o tablet ainda não confirmou (por masseira)
   const naoVistos = desloc === 0 ? [...avisosPendentes(dados).reduce((m, a) => { const k = a.setor === 'pesagem' ? 'pesagem' : linhaDoAviso(dados, a); return m.set(k, [...(m.get(k) || []), a]); }, new Map()).entries()] : [];
@@ -72,7 +74,7 @@ export function TelaPainelProducao() {
       <div class="kpi laranja"><small>Em produção</small><b>${num(tot.em_producao, 0)}</b><span>iniciadas, aguardando finalizar</span></div>
       <div class="kpi"><small>Andamento</small><b>${num(pct, 0)}%</b><span class="kpi-barra" role="img" aria-label=${`${num(pct, 0)}% finalizado`}><i style=${{ width: `${Math.min(pct, 100)}%` }}></i></span><span>finalizado · ${num(pctIni, 0)}% iniciado</span></div>
       <div class="kpi azul"><small>Previsão de término</small><b>${fim ? fim.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : desloc === 0 ? 'Concluído' : '–'}</b><span>${fim ? 'no ritmo do tempo médio' : ''}</span></div>
-      <div class=${'kpi ' + (atrasadas.length || batendoAtrasadas.length || paradas.length ? 'vermelho' : 'verde')}><small>Atrasos e paradas</small><b>${atrasadas.length + batendoAtrasadas.length + paradas.length}</b>
+      <div class=${'kpi ' + (atrasadas.length || batendoAtrasadas.length ? 'vermelho' : paradas.length ? 'amarelo' : 'verde')}><small>Atrasos e paradas</small><b>${atrasadas.length + batendoAtrasadas.length + paradas.length}</b>
         <span>${!atrasadas.length && !batendoAtrasadas.length && !paradas.length ? 'tudo no ritmo' : [batendoAtrasadas.length ? pl(batendoAtrasadas.length, 'batelada atrasada', 'bateladas atrasadas') : '',
           atrasadas.length ? `${atrasadas.map((x) => x.m.nome).join(', ')} inativa${atrasadas.length > 1 ? 's' : ''} há muito tempo` : '',
           paradas.length ? `${paradas.map((x) => x.m.nome).join(', ')} parada${paradas.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span></div>
@@ -93,7 +95,7 @@ export function TelaPainelProducao() {
               <td data-rotulo="Linha">${dados.mapa.linha.get(s.linha)?.nome || html`<${Etiqueta} cor="vermelho">sem linha</${Etiqueta}>`}</td>
               <td data-rotulo="Situação"><span class=${'semaf s-' + s.cor}><i></i>${desloc === 0 ? s.rotulo : '–'}</span></td>
               <td data-rotulo="Padeiro">${ult ? dados.mapa.operador.get(ult.operador_id)?.nome : '–'}</td>
-              <td data-rotulo="Agora">${desloc !== 0 ? '–' : s.batendo ? html`${dados.mapa.ficha.get(s.batendo.ficha_id)?.nome}${s.batendo.b?.emprestimo_id ? ' (emprestada)' : ''} <small>há ${tempoTexto(s.batendo.min)}</small>`
+              <td data-rotulo="Agora">${desloc !== 0 ? '–' : s.batendo ? html`${dados.mapa.ficha.get(s.batendo.ficha_id)?.nome}${s.batendo.b?.emprestimo_id ? ' (de outra linha)' : ''} <small>há ${tempoTexto(s.batendo.min)}</small>`
                 : s.estado === 'parada' ? html`<small>parada há ${tempoTexto(s.min)}</small>` : s.estado === 'inativa' ? html`<small>inativa há <b>${tempoTexto(s.min)}</b> · inicie</small>`
                 : s.min !== null ? html`<small>livre há ${tempoTexto(s.min)}</small>` : '–'}</td>
               <td class="n" data-rotulo="Batidas hoje">${num(s.iniciadasHoje, 0)}</td>
@@ -123,7 +125,7 @@ export function TelaPainelProducao() {
       <${ProgPrioridade} linhas=${linhas} dados=${dados} />
     </section>
 
-    <${TempoBateladas} bats=${bats} dados=${dados} agora=${agora} dia=${dia} />
+    <${TempoBateladas} bats=${bats} dados=${dados} agora=${agora} dia=${dia} paradaAgora=${desloc === 0 ? paradaAgora : () => false} />
     <${Indicadores} bats=${bats} dados=${dados} />
     `}
   </div>`;
@@ -167,12 +169,13 @@ function Ritmo({ bats, linhas }) {
 }
 
 // TEMPO DAS BATELADAS: início, fim, duração e cor (no prazo / atenção / atrasada) — padeiro não vê esta tela
-function TempoBateladas({ bats, dados, agora, dia }) {
+function TempoBateladas({ bats, dados, agora, dia, paradaAgora }) {
   if (!bats.length) return null;
   const linhas = [...bats].sort((a, b) => (dados.mapa.maceira.get(a.maceira_id)?.ordem ?? 999) - (dados.mapa.maceira.get(b.maceira_id)?.ordem ?? 999)
     || String(a.iniciada_em).localeCompare(String(b.iniciada_em))).map((b) => {
     const m = dados.mapa.maceira.get(b.maceira_id); const pz = prazoBatelada(dados, b.ficha_id, m); const min = duracaoBatelada(b, agora);
-    return { b, m, pz, min, est: estadoTempo(min, pz) };
+    // batelada aberta numa masseira PARADA agora: "Masseira parada" (amarelo), não entra na contagem de atrasadas
+    return { b, m, pz, min, est: !b.finalizada_em && paradaAgora(b.maceira_id) ? 'parada' : estadoTempo(min, pz) };
   });
   const nMac = new Map();
   linhas.forEach((x) => { nMac.set(x.b.maceira_id, (nMac.get(x.b.maceira_id) || 0) + 1); x.n = nMac.get(x.b.maceira_id); });
@@ -186,7 +189,7 @@ function TempoBateladas({ bats, dados, agora, dia }) {
         { titulo: 'Padeiro (iniciou)', valor: (x) => nomeOp(x.b.operador_id) }, { titulo: 'Padeiro (finalizou)', valor: (x) => nomeOp(x.b.finalizada_operador_id) },
         { titulo: 'Início', valor: (x) => hora(x.b.iniciada_em) }, { titulo: 'Fim', valor: (x) => (x.b.finalizada_em ? hora(x.b.finalizada_em) : 'batendo') },
         { titulo: 'Duração (min)', valor: (x) => x.min, num: true }, { titulo: 'Tempo da receita (min)', valor: (x) => x.pz.tempo, num: true },
-        { titulo: 'Tolerância (min)', valor: (x) => x.pz.tol, num: true }, { titulo: 'Situação', valor: (x) => ESTADO_TEMPO[x.est]?.relatorio || ESTADO_TEMPO[x.est]?.rotulo || '' }]} /></div>
+        { titulo: 'Tolerância (min)', valor: (x) => x.pz.tol, num: true }, { titulo: 'Situação', valor: (x) => (x.est === 'parada' ? 'Masseira parada' : ESTADO_TEMPO[x.est]?.relatorio || ESTADO_TEMPO[x.est]?.rotulo || '') }]} /></div>
     <div class="chips-tempo">
       <${SeloTempo} estado="prazo" /> <b>${conta('prazo')}</b>
       <${SeloTempo} estado="atencao" relatorio /> <b>${conta('atencao')}</b>
@@ -199,7 +202,7 @@ function TempoBateladas({ bats, dados, agora, dia }) {
         <td>${nomeOp(x.b.operador_id)}${x.b.finalizada_operador_id && x.b.finalizada_operador_id !== x.b.operador_id ? html`<br /><small>finalizou: ${nomeOp(x.b.finalizada_operador_id)}</small>` : ''}</td>
         <td>${hora(x.b.iniciada_em)}</td><td>${x.b.finalizada_em ? hora(x.b.finalizada_em) : html`<i>batendo</i>`}</td>
         <td class="num"><b>${tempoTexto(x.min)}</b></td><td class="num">${x.pz.tempo} + ${x.pz.tol} min</td>
-        <td><${SeloTempo} estado=${x.est} relatorio=${!!x.b.finalizada_em} /></td></tr>`)}</tbody></table></div>
+        <td>${x.est === 'parada' ? html`<${Etiqueta} cor="amarelo">Masseira parada</${Etiqueta}>` : html`<${SeloTempo} estado=${x.est} relatorio=${!!x.b.finalizada_em} />`}</td></tr>`)}</tbody></table></div>
     <p class="nota">No prazo: até o tempo da receita · Na tolerância: passou do tempo, dentro da tolerância (no tablet: “Pronta para finalizar?”, verde) · Atrasada: passou do tempo + tolerância. O tempo e a tolerância de cada receita ficam em Fichas técnicas.</p>
   </section>`;
 }

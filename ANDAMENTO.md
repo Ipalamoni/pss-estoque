@@ -42,7 +42,40 @@ valor total R$ 18.348,00). Saldo do PCP = saldo que já estava no sistema + plan
 códigos informados no chat (EM054, EM057, EM058). Conferência: os 59 produtos com saldo no PCP batem com a coluna Soma
 da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script ficam fora do repositório.
 
-## 🎨 21/12/2026 · DECISÃO 006 · NOVAS CORES DAS MASSEIRAS (entra na v2.49) · PRONTO PARA O CHAT CONFERIR (no ramo)
+## 🎨 21/12/2026 · DECISÃO 006 · NOVAS CORES DAS MASSEIRAS (entra na v2.49) · AJUSTES DO CHAT DE 23/12 FEITOS · PRONTO PARA O CHAT CONFERIR (no ramo)
+### Ajustes do chat antes de publicar (23/12/2026) · FEITOS no ramo · PRONTO PARA O CHAT CONFERIR
+Pedido do chat ("DECISÃO DO CHAT: AJUSTES DA v2.49 ANTES DE PUBLICAR", conferido no commit `0289c9e`). Banco v2.49 NÃO
+mudou (só telas); NADA publicado, banco real NÃO alterado.
+1. **css/app.css (restos da junção com a v2.48.1)**: voltou a abertura do comentário "VERSÃO 2.49 — decisão 005" (o
+   `:root` com `--lm-cinza-b`, `--lm-cinza-f` e `--sobre-azul` voltou a valer no tema claro: quadrados cinza com
+   contorno, fundo e cor do ícone; bolinha "aguardando" na legenda); saiu o `=======` solto (a regra `.conf-total`,
+   "Total do item" no recebimento, voltou a valer); saiu o `/* =====` aberto no fim. O CSS agora é exatamente o da v2.49
+   + o bloco da v2.48.1 (conferido linha a linha). Nenhum outro resto de junção no repositório (busca em todos os
+   arquivos); CHANGELOG conferido: nenhuma linha da `main` nem do ramo se perdeu.
+2. **"Emprestada" saiu de todos os textos** (nomes internos do banco não mudam): quadrado "De outra linha · [massa]";
+   fila no pop-up "De outra linha · [linha]"; batelada no pop-up, "Hoje nesta masseira", Painel e Histórico (tabela,
+   Excel/PDF e etiqueta) "de outra linha".
+3. **Parada é AMARELO em todo lugar**: Painel, cartão "Atrasos e paradas" vermelho só com batelada atrasada ou masseira
+   inativa; só com paradas, amarelo. Histórico: etiqueta "Parou a masseira" e cartão "Paradas de masseira" amarelos;
+   etiquetas "de outra linha" e "Massa de outra linha" neutras (cinza).
+4. **Masseira parada com batelada aberta** (amarela no tablet): o Painel não gera mais o alerta vermelho de batelada
+   atrasada nem conta como atraso; em "Tempo das bateladas" a linha mostra "Masseira parada" (amarelo).
+5. **`semaforos()`**: cada base da fila (por linha × massa) vale para UMA masseira só, entre as que podem batê-la (as da
+   própria linha e a que está fazendo aquela massa de outra linha, que continua podendo bater a fila da própria linha);
+   as livres há mais tempo escolhem primeiro, com troca quando preciso (nenhuma base contada duas vezes). A masseira com
+   massa de outra linha, sem base dessa massa, com base na própria fila, fica vermelha depois do limite.
+   **Achado no teste (acrescentado, mesma família do item 5)**: a masseira que ACABOU de começar a fazer massa de outra
+   linha nascia vermelha ("Inativa há 2h40"), porque a base já esperava na outra linha. Agora, sem base da própria linha,
+   a contagem começa quando ela passou a fazer essa massa (como a regra "base que acabou de chegar não nasce vermelha");
+   com base da própria linha esperando, começar massa de outra linha NÃO zera a contagem.
+**Testes (23/12)**: regra das cores (direto na função, 13 casos): **13 OK** (caso 5, antes do limite, 1 base para 2
+masseiras = 1 vermelha, 2 bases = 2, troca de base, base da outra massa não conta, 3 livres e 2 bases, 2 programações,
+parada com batelada aberta, massa de outra linha recém-começada; na versão anterior os casos do item 5 falhavam) ·
+telas novas **34 OK, 0 erro** (quadrados cinza e legenda no claro e no escuro, "De outra linha" no quadrado, pop-up,
+Painel e Histórico, etiquetas e cartão amarelos, caso 4 no tablet e no Painel, cartão amarelo só com paradas, Receber
+mercadoria com "Total do item" e "Total da nota" no computador e no celular) · telas anteriores **30 OK** · banco **101
+OK** · `node --check` em todos os arquivos; ESLint sem erros.
+
 Ramo `claude/pensive-edison-fo9lp8` (fora da `main`): NADA publicado, banco real NÃO alterado, ensaio NÃO feito.
 Texto completo, tabela de estados e testes: `docs/decisoes/2026-12-21_novas-cores-das-masseiras.md`.
 - **Regra**: VERMELHO = o padeiro precisa agir agora (batendo além do tempo + tolerância: "Batendo há muito tempo · 1h15 ·
@@ -287,6 +320,10 @@ G) Futuro já decidido · 1 (3 frentes)
   (feito: data do pedido até hoje), R14 (tolerância de peso), R17 (sobra de bases do dia: decidir com o engenheiro).
 
 ## 📌 DECISÕES DO CHAT (registro com data; o chat do claude.ai lê CLAUDE.md, ANDAMENTO.md e CHANGELOG.md daqui)
+- 23/12/2026 · AJUSTES DA v2.49 ANTES DE PUBLICAR (5 itens: restos da junção no CSS; "Emprestada" → "de outra linha";
+  parada amarela no Painel e no Histórico; parada com batelada aberta sem alerta de atraso; `semaforos()` com a massa de
+  outra linha). Feitos no ramo e testados (ver seção da DECISÃO 006); registrados em "Ajustes durante a execução" da 006.
+  NÃO aplicar o banco e NÃO publicar sem o OK do dono.
 - 21/12/2026 · DECISÃO 006 (NOVAS CORES DAS MASSEIRAS: vermelho = o padeiro precisa agir agora; amarelo = parada; tempo
   máximo de inatividade no cadastro; contagem só com base na fila). Entra na v2.49, antes do ensaio; aprova os 3 ajustes
   de 20/12 da 005. Gravada em `docs/decisoes/2026-12-21_novas-cores-das-masseiras.md`. 🔵 EM ANDAMENTO: feita no ramo,

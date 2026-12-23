@@ -14,7 +14,7 @@ const ACOES = {
   iniciou: ['Iniciou batelada', 'verde'], finalizou: ['Finalizou', 'azul'], cancelou: ['Cancelou batelada', 'vermelho'],
   devolveu: ['Devolveu base', 'laranja'], perda: ['Perda', 'vermelho'], saida_avulsa: ['Saída avulsa', 'cinza'],
   aviso: ['Mudança na programação', 'laranja'], ciente: ['Ficou ciente do aviso', 'verde'], correcao: ['Correção', 'roxo'],
-  parou: ['Parou a masseira', 'vermelho'], voltou: ['Masseira voltou', 'verde'], emprestou: ['Massa de outra linha', 'laranja'], fim_emprestimo: ['Parou a massa de outra linha', 'cinza'],
+  parou: ['Parou a masseira', 'amarelo'], voltou: ['Masseira voltou', 'verde'], emprestou: ['Massa de outra linha', 'cinza'], fim_emprestimo: ['Parou a massa de outra linha', 'cinza'],
 };
 const TIPO_PARADA = { manutencao: 'manutenção', falta_carrinho_forma: 'sem carrinho ou forma' };
 const MOTIVO_EMP = { quebrou: 'outra masseira quebrou', aumentar: 'aumentar a produção', outro: 'outro motivo' };
@@ -96,9 +96,9 @@ export function TelaHistoricoProducao() {
     });
     bruto.bats.forEach((b) => {
       const rec = M.ficha.get(b.ficha_id)?.nome;
-      // v2.49: batelada de massa de OUTRA linha (empréstimo) leva a marca "emprestada"
+      // v2.49: batelada de massa de OUTRA linha (empréstimo) leva a marca "de outra linha"
       add({ k: `ini${b.id}`, quando: b.iniciada_em, acao: 'iniciou', padeiro: padeiro(b.operador_id), usuario: pessoa(b.usuario_id), masseira: masseira(b.maceira_id),
-        receita: rec, qtd: '1 batelada', obs: `nº ${b.id}${b.emprestimo_id ? ` · emprestada (massa da ${linha(progMap.get(b.programacao_id)?.linha_id) || 'outra linha'})` : ''}`, fora: b.fora_da_ordem, emp: !!b.emprestimo_id });
+        receita: rec, qtd: '1 batelada', obs: `nº ${b.id}${b.emprestimo_id ? ` · de outra linha (massa da ${linha(progMap.get(b.programacao_id)?.linha_id) || 'outra linha'})` : ''}`, fora: b.fora_da_ordem, emp: !!b.emprestimo_id });
       if (b.situacao === 'finalizada') add({ k: `fin${b.id}`, quando: b.finalizada_em, acao: 'finalizou', padeiro: padeiro(b.finalizada_operador_id), usuario: pessoa(b.finalizada_por), masseira: masseira(b.maceira_id),
         receita: rec, qtd: `${num(b.quantidade_produzida, 0)} un.`, obs: `nº ${b.id}${b.iniciada_em && b.finalizada_em ? ` · ${Math.round((new Date(b.finalizada_em) - new Date(b.iniciada_em)) / 60000)} min` : ''}${b.finalizada_operador_id ? ' · finalizada no tablet (rendimento médio)' : ''}${b.temperatura_final != null ? ` · temperatura da massa ${String(Number(b.temperatura_final)).replace('.', ',')} °C` : ''}` });
       if (b.situacao === 'cancelada') add({ k: `can${b.id}`, quando: b.finalizada_em, acao: 'cancelou', usuario: pessoa(b.finalizada_por), masseira: masseira(b.maceira_id),
@@ -155,12 +155,12 @@ export function TelaHistoricoProducao() {
       <${Cartao} titulo="Bateladas iniciadas" valor=${conta('iniciou')} aoClicar=${() => setFAcao(['iniciou'])} />
       <${Cartao} titulo="Fora da ordem" valor=${linhas.filter((l) => l.fora).length} cor=${linhas.some((l) => l.fora) ? 'c-laranja' : ''} sub="iniciadas antes da 1ª da fila" />
       <${Cartao} titulo="Mudanças na programação" valor=${conta('aviso')} sub=${`${conta('ciente')} confirmadas no tablet`} aoClicar=${() => setFAcao(['aviso', 'ciente'])} />
-      <${Cartao} titulo="Paradas de masseira" valor=${conta('parou')} cor=${conta('parou') ? 'c-vermelho' : ''} sub=${`${conta('emprestou')} massas de outra linha`} aoClicar=${() => setFAcao(['parou', 'voltou', 'emprestou', 'fim_emprestimo'])} />
+      <${Cartao} titulo="Paradas de masseira" valor=${conta('parou')} cor=${conta('parou') ? 'c-amarelo' : ''} sub=${`${conta('emprestou')} massas de outra linha`} aoClicar=${() => setFAcao(['parou', 'voltou', 'emprestou', 'fim_emprestimo'])} />
       <${Cartao} titulo="Correções" valor=${conta('correcao') + conta('cancelou')} cor=${conta('correcao') + conta('cancelou') ? 'c-laranja' : ''} sub="pelo engenheiro / gestor" aoClicar=${() => setFAcao(['correcao', 'cancelou'])} />
     </div>
     <${Filtros} acoes=${linhas && html`<span class="nota">${pl(filtradas.length, 'registro', 'registros')}</span>
       <${Exportar} tabela="historico-producao.telahistoricoproducao" titulo="Histórico da produção" filtros=${periodo} arquivo=${`historico-producao-${de}-a-${ate}`} paisagem=${true}
-        linhas=${filtradas} colunas=${[{ titulo: 'Data e hora', valor: (l) => dataHora(l.quando), largura: 16 }, { titulo: 'Ação', valor: (l) => ACOES[l.acao][0] + (l.fora ? ' (fora da ordem)' : '') + (l.emp ? ' (emprestada)' : ''), largura: 22 },
+        linhas=${filtradas} colunas=${[{ titulo: 'Data e hora', valor: (l) => dataHora(l.quando), largura: 16 }, { titulo: 'Ação', valor: (l) => ACOES[l.acao][0] + (l.fora ? ' (fora da ordem)' : '') + (l.emp ? ' (de outra linha)' : ''), largura: 22 },
           { titulo: 'Padeiro', valor: (l) => l.padeiro || '' }, { titulo: 'Usuário / tablet', valor: (l) => l.usuario || '' }, { titulo: 'Masseira', valor: (l) => l.masseira || '' },
           { titulo: 'Receita / produto', valor: (l) => l.receita || '', largura: 26 }, { titulo: 'Quantidade', valor: (l) => l.qtd || '' }, { titulo: 'Detalhe', valor: (l) => l.obs || '', largura: 40 }]} />`} ativos=${ativos} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Receita, produto, nome ou detalhe" />`}>
       <${MultiEscolha} todos="Todas as ações" rotulo="Ações" valor=${fAcao} aoMudar=${setFAcao} opcoes=${Object.entries(ACOES).map(([k, [t]]) => ({ valor: k, rotulo: t }))} />
@@ -169,7 +169,7 @@ export function TelaHistoricoProducao() {
     </${Filtros}>
     <${Tabela} id="historico-producao.telahistoricoproducao" linhas=${filtradas} chave="k" max=${500} vazio="Nada registrado neste período com esses filtros." colunas=${[
       { chave: 'quando', titulo: 'Data e hora', render: (l) => html`<b>${dataHora(l.quando).slice(9)}</b> <small>${dataHora(l.quando).slice(0, 8)}</small>` },
-      { chave: 'acao', titulo: 'Ação', valor: (l) => ACOES[l.acao][0], render: (l) => html`<${Etiqueta} cor=${ACOES[l.acao][1]}>${ACOES[l.acao][0]}</${Etiqueta}>${l.fora ? html` <${Etiqueta} cor="laranja">fora da ordem</${Etiqueta}>` : ''}${l.emp ? html` <${Etiqueta} cor="amarelo">emprestada</${Etiqueta}>` : ''}` },
+      { chave: 'acao', titulo: 'Ação', valor: (l) => ACOES[l.acao][0], render: (l) => html`<${Etiqueta} cor=${ACOES[l.acao][1]}>${ACOES[l.acao][0]}</${Etiqueta}>${l.fora ? html` <${Etiqueta} cor="laranja">fora da ordem</${Etiqueta}>` : ''}${l.emp ? html` <${Etiqueta} cor="cinza">de outra linha</${Etiqueta}>` : ''}` },
       { chave: 'padeiro', titulo: 'Padeiro', render: (l) => l.padeiro || '–' },
       { chave: 'usuario', titulo: 'Usuário / tablet', render: (l) => l.usuario || '–' },
       { chave: 'masseira', titulo: 'Masseira', render: (l) => l.masseira || '–' },
