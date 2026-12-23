@@ -2,8 +2,8 @@
 // REQUISIÇÕES (embalagens: o PCP pede em kg/bobinas, o almoxarifado separa e envia)
 // + CONSUMO NO SETOR (baixa manual por bobina ou por kg)
 // =====================================================================
-import { html, useState, useEffect, useApp, Cabecalho, Abas, Tabela, Etiqueta, Modal, Campo, Numero, Escolher, Vazio, Carregando, useAcao, confirmar, avisar, n, useFiltroMudou } from '../ui.js';
-import { num, qu, plural, dataHora, hojeISO, somarDias, operaLocal, pode, SITUACAO_REQ, mensagemErro, contem } from '../util.js';
+import { html, useState, useEffect, useApp, Cabecalho, Abas, Tabela, Etiqueta, Modal, Campo, Numero, Escolher, Vazio, Carregando, useAcao, confirmar, avisar, n, useFiltroMudou, Busca } from '../ui.js';
+import { num, qu, plural, dataHora, hojeISO, somarDias, operaLocal, pode, SITUACAO_REQ, mensagemErro, contem, CATEGORIAS } from '../util.js';
 import { Icone } from '../icones.js';
 import { nomeLocal, saldoLocal, localTipo, minutos, tempoTexto, horaDia } from '../producao-util.js';
 import { Exportar } from '../exportar.js';
@@ -203,8 +203,19 @@ function Consumo() {
   const [vals, setVals] = useState({});
   const [modo, setModo] = useState({});
   const [obs, setObs] = useState('');
+  const [busca, setBusca] = useState('');
   const [ocupado, executar] = useAcao();
   const prods = dados.produtos.filter((p) => p.ativo && p.controla_estoque && p.baixa_requisicao).map((p) => ({ p, s: saldoLocal(dados, p.id, loc) })).filter((x) => x.s.disponivel > 0.0001 || x.s.qtd2 > 0);
+  // v2.48.2 (dono, 23/12): com muitos itens, as matérias-primas ficavam no fim da lista. Busca + grupos por tipo
+  // (matéria-prima primeiro, depois embalagem e o resto), cada grupo em ordem alfabética. A busca só esconde: o que já
+  // foi digitado em outro item continua valendo na baixa.
+  const ORDEM_CAT = ['materia_prima', 'embalagem'];
+  const posCat = (c) => { const i = ORDEM_CAT.indexOf(c); return i < 0 ? 9 : i; };
+  const vistos = prods.filter(({ p }) => contem(`${p.descricao} ${p.codigo || ''}`, busca))
+    .sort((a, b) => posCat(a.p.categoria) - posCat(b.p.categoria) || String(a.p.categoria).localeCompare(String(b.p.categoria)) || String(a.p.descricao).localeCompare(String(b.p.descricao), 'pt-BR'));
+  const grupos = [];
+  vistos.forEach((x) => { const g = grupos[grupos.length - 1]; if (g && g.cat === x.p.categoria) g.itens.push(x); else grupos.push({ cat: x.p.categoria, itens: [x] }); });
+  const preenchidos = prods.filter(({ p }) => n(vals[p.id]) > 0).length;
   async function baixar() {
     const itens = prods.filter(({ p }) => n(vals[p.id]) > 0).map(({ p }) => ((modo[p.id] || (p.unidade2 ? 'vol' : 'qtd')) === 'vol'
       ? { produto_id: p.id, qtd2: n(vals[p.id]) } : { produto_id: p.id, quantidade: n(vals[p.id]), unidade: p.unidade_estoque }));
@@ -215,7 +226,9 @@ function Consumo() {
   return html`<div class="cartao-bloco">
     <div class="filtros"><span>Local:</span><select class="entrada" value=${loc} onChange=${(e) => { setLoc(Number(e.target.value)); setVals({}); }}>${locais.map((l) => html`<option value=${l.id}>${nomeLocal(dados, l.id)}</option>`)}</select></div>
     ${!prods.length ? html`<${Vazio} texto="Nada para consumir neste local. O material chega por requisição/transferência." />`
-      : html`<div class="lista-consumo">${prods.map(({ p, s }) => { const md = modo[p.id] || (p.unidade2 ? 'vol' : 'qtd'); const m = mediaBobina(s); const v = n(vals[p.id]) || 0;
+      : html`<div class="filtros"><${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto (nome ou código)" /><span class="nota">${prods.length} ${prods.length === 1 ? 'item' : 'itens'} neste local${preenchidos ? ` · ${preenchidos} com quantidade` : ''}</span></div>
+      ${!vistos.length && html`<${Vazio} texto="Nenhum produto com esse nome neste local." />`}
+      ${grupos.map((g) => html`<h3 class="consumo-grupo" key=${'g' + g.cat}>${CATEGORIAS[g.cat] || 'Outros'} <small>${g.itens.length}</small></h3><div class="lista-consumo">${g.itens.map(({ p, s }) => { const md = modo[p.id] || (p.unidade2 ? 'vol' : 'qtd'); const m = mediaBobina(s); const v = n(vals[p.id]) || 0;
         const kg = md === 'vol' ? (m ? Math.min(s.disponivel, v * m) : 0) : v;
         return html`<div class="consumo-item" key=${p.id}>
           <div class="consumo-info"><b>${p.descricao}</b><small>tem ${qu(s.disponivel, p.unidade_estoque)}${p.unidade2 ? ` · ${num(s.qtd2, 0)} ${p.unidade2}s${m ? ` · média ${num(m, 2)} ${p.unidade_estoque}` : ''}` : ''}</small></div>
@@ -224,7 +237,7 @@ function Consumo() {
             <${Numero} valor=${vals[p.id] || ''} aoMudar=${(x) => setVals({ ...vals, [p.id]: x })} placeholder="0" />
             <button class="btn-passo" onClick=${() => setVals({ ...vals, [p.id]: String(v + 1) })}>+</button></div>
           ${v > 0 && md === 'vol' && html`<small class="texto-azul">≈ ${qu(kg, p.unidade_estoque)} pela média</small>`}
-        </div>`; })}</div>
+        </div>`; })}</div>`)}
         <${Campo} rotulo="Observação (opcional)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} /></${Campo}>
         <button class="btn btn-pri btn-grande" disabled=${ocupado} onClick=${baixar}>Baixar consumo</button>`}
   </div>`;

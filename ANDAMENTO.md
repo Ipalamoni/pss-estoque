@@ -5,6 +5,12 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 23/12/2026 · v2.48.2 · CONSUMO NO SETOR COM BUSCA E MATÉRIA-PRIMA NO TOPO · PUBLICADA (só site)
+- Dono: o Juliano (engenheiro) não conseguia dar baixa no consumo de Sunset, gergelim branco, gergelim preto e fubá.
+  Conferido no banco real: produtos, saldos no PCP e acesso dele certos. Na cópia dos dados reais (backup de 23/12),
+  entrando como ele, os 4 apareciam em 62º a 65º de 65 itens (depois das 61 embalagens), sem busca. Corrigido: busca +
+  grupos (Matéria-prima no topo). Testado na cópia, como ele: os 4 no topo, busca acha, baixa "Consumo baixado".
+
 ## 🧾 22/12/2026 · v2.48.1 · TOTAL DA NOTA NO RECEBIMENTO · PUBLICADA (feita pelo CHAT direto na `main`, a pedido do dono)
 Só tela (`js/telas/receber.js`, `js/util.js`, `css/app.css`, versão); banco não mudou. Detalhes no CHANGELOG.
 Testado na demonstração com o perfil do almoxarifado: com pedido e sem pedido (10 × R$ 10,00 = R$ 100,00), 390/800/1280 px.
@@ -42,14 +48,23 @@ valor total só no banco). Saldo do PCP = saldo que já estava no sistema + plan
 códigos informados no chat (EM054, EM057, EM058). Conferência: os 59 produtos com saldo no PCP batem com a coluna Soma
 da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script ficam fora do repositório.
 
-## ⛔ 23/12/2026 · v2.49 APROVADA PELO CHAT · ENSAIO PAROU NA CONDIÇÃO COMBINADA (masseira com 2 linhas) · AGUARDANDO O DONO
-- Chat aprovou a v2.49 em 23/12 (código `cc9ec74`) + 2 acertos de aparência feitos no ramo (`b024f47`: nomes das masseiras
-  quebram linha no Painel; quadro "Massa de outra linha" neutro, testados em 390/800/1280/1920 px nos 2 temas, 10 OK).
-- Backup completo novo feito (ver abaixo). Ensaio: a conferência prévia no banco real (só leitura) achou as masseiras
-  **Hot e bisnaguinha 1 e 2 com 2 linhas** (Hot dog e Bisnaga). A v2.49 exige 1 linha por masseira e PARA sozinha nesse
-  caso. Ensaio, banco e site NÃO mudaram. Programações no banco real: nenhuma (nenhuma ficaria sem linha).
-- Falta o dono decidir o cadastro: (A) juntar Hot dog e Bisnaga numa linha só, com as 2 masseiras e as 6 massas; ou
-  (B) cada masseira numa linha (a outra massa pelo botão "Fazer massa de outra linha"). Depois: ensaio, OK + horário.
+## 🟡 23/12/2026 · v2.49 APROVADA PELO CHAT · ENSAIO OK · AGUARDANDO O OK E O HORÁRIO DO DONO
+- Chat aprovou a v2.49 em 23/12 (código `cc9ec74`) + 2 acertos de aparência no ramo (`b024f47`: nomes das masseiras
+  quebram linha no Painel; quadro "Massa de outra linha" neutro; testados em 390/800/1280/1920 px nos 2 temas, 10 OK).
+- 1ª tentativa de ensaio PAROU (condição combinada): as masseiras Hot e bisnaguinha 1 e 2 tinham 2 linhas (Hot dog e
+  Bisnaga). DONO (23/12): "hot dog, bisnaguinha e pão de alho são feitos nas mesmas masseiras" → uma linha só.
+  FEITO no banco real (cadastro): linha 2 "Hot dog" passou a "Hot, bisnaga e alho"; as 3 receitas da linha Bisnaga
+  foram para ela (agora 6); as 2 masseiras ficaram só nela; a linha Bisnaga ficou inativa. Pão de alho ainda não tem
+  receita: ao criar, escolher a linha "Hot, bisnaga e alho". Nenhuma masseira com 2 linhas.
+- ENSAIO OK numa cópia com os dados reais (backup de 23/12 + o cadastro acima): CONFERÊNCIA 16/16 OK; cadastros,
+  pedidos (35 mil registros), saldos e estoque, programações e frota IGUAIS antes e depois; só mudou o esperado
+  (+1 parâmetro: início do turno 00:00; +1 linha de auditoria; +1 versão do banco; 2 tabelas novas vazias: paradas e
+  massa de outra linha). Programações sem linha: nenhuma (o banco real não tem programações). 2ª aplicação: 0 atenções.
+- VOLTA RÁPIDA testada no ensaio: antes de aplicar, guarda-se a "foto" das definições do banco real; depois de aplicar,
+  gera-se o DESFAZER (funções, gatilhos, regras de acesso, tempo real). Testado: tudo volta igual, item por item (ficam
+  só as 2 tabelas novas, vazias e protegidas). Ferramentas e fotos só no rascunho do Claude (fora do repositório).
+- Plano no OK do dono: foto → v2.49 numa transação única + CONFERÊNCIA → gerar o DESFAZER (guardado, sem rodar) →
+  publicar o site 2.49.0 em seguida → conferir. Volta: DESFAZER (segundos) + site de volta para 2.48.2 (~3 min).
 
 ## ✅ 23/12/2026 · BACKUP COMPLETO v2.48.1 (`backup_artas_v2.48.1_2026-12-23.zip`, 9,8 MB; código `56ef87f`)
 - Site v2.48.1 + banco v2.48.0, dados de 23/12. Arquivos: 186 idênticos (SHA-256). Restauração OK (55/55; segurança

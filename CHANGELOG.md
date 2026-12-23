@@ -7,6 +7,12 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 23/12/2026 · v2.48.2 (só app; banco não muda) · CONSUMO NO SETOR: BUSCA E MATÉRIA-PRIMA NO TOPO
+- Requisições › Consumo no setor: campo "Buscar produto (nome ou código)" e lista em grupos por tipo (Matéria-prima
+  primeiro, depois Embalagem e o resto), cada grupo em ordem alfabética, com a contagem de itens e de itens já com
+  quantidade. Motivo (dono, 23/12): o engenheiro não achava Sunset, gergelim branco, gergelim preto e fubá; eles estavam
+  no fim de uma lista de 65 itens (62º a 65º). Os dados e o acesso estavam certos. A busca só esconde: o que já foi
+  digitado em outro item entra na baixa.
 ## 18–23/12/2026 · v2.49.0 (app + banco v2.49) · DECISÕES 005 E 006 · NO RAMO, PRONTO PARA O CHAT CONFERIR (não publicada)
 - Ajustes do chat (23/12, só telas): consertados os restos da junção com a v2.48.1 no `css/app.css` (cinzas e legenda
   no tema claro, "Total do item" no recebimento); "Emprestada" virou "De outra linha" em todos os textos; parada é
