@@ -7,6 +7,18 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 23/12/2026 · v2.48.3 (só app; banco não muda) · REQUISIÇÕES: "IMPRIMIR PARA SEPARAR"
+- Requisições › A atender: botão "Imprimir para separar" (modelo aprovado pelo dono em 23/12). Abre uma janela com as
+  requisições em aberto (todas marcadas; dá para desmarcar) e os botões Imprimir e Baixar PDF.
+- Folha A4 em preto e branco, margens de 7 mm: Req. · Código · Produto · Pedido · Separado (quadro para anotar à
+  caneta) · Observação; faixa cinza por requisição (quem pediu, quando, de onde para onde, itens, observação);
+  assinaturas "Separado por / Conferido por / Lançado em" no fim. Sai só o que FALTA enviar (atendida em parte mostra
+  "pedido X · já enviado Y"); bobinas mostram a 2ª medida. Cerca de 25 itens por página.
+- Quebra de página: cada página repete o cabeçalho e, se uma requisição continua, abre com
+  "REQUISIÇÃO N (continuação)". Rodapé com "Página X de Y".
+- Testado na cópia com os dados reais (entrando como o almoxarifado) em 1280/800/390 px, sem erros; folha longa de
+  3 páginas conferida.
+
 ## 23/12/2026 · v2.48.2 (só app; banco não muda) · CONSUMO NO SETOR: BUSCA E MATÉRIA-PRIMA NO TOPO
 - Requisições › Consumo no setor: campo "Buscar produto (nome ou código)" e lista em grupos por tipo (Matéria-prima
   primeiro, depois Embalagem e o resto), cada grupo em ordem alfabética, com a contagem de itens e de itens já com

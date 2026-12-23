@@ -7,6 +7,7 @@ import { num, qu, plural, dataHora, hojeISO, somarDias, operaLocal, pode, SITUAC
 import { Icone } from '../icones.js';
 import { nomeLocal, saldoLocal, localTipo, minutos, tempoTexto, horaDia } from '../producao-util.js';
 import { Exportar } from '../exportar.js';
+import { pdfSeparacao, imprimirPDF, salvarPDF } from '../export.js';
 
 const COR = { pendente: 'laranja', parcial: 'azul', atendida: 'verde', encerrada: 'cinza', cancelada: 'cinza' };
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
@@ -41,6 +42,7 @@ export function TelaRequisicoes() {
   const [aba, setAba] = useState(abas[0].id);
   const [nova, setNova] = useState(false);
   const [atendendo, setAtendendo] = useState(null);
+  const [imprimir, setImprimir] = useState(false);
   useEffect(() => { if (estadoRota?.abrir?.id) { const r = atender.find((x) => x.id === estadoRota.abrir.id); if (r) { setAba('atender'); setAtendendo(r.id); } setEstadoRota(null); } }, []);
   return html`
     <${Cabecalho} titulo="Requisições" sub="O PCP pede o material (ex.: bobinas de embalagem), o almoxarifado separa e envia, o PCP recebe e dá baixa no consumo.">
@@ -48,13 +50,62 @@ export function TelaRequisicoes() {
     </${Cabecalho}>
     <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'atender' && (!atender.length ? html`<${Vazio} texto="Nenhuma requisição esperando atendimento." />`
-      : html`<div class="lista-transf">${atender.map((r) => html`<${CartaoReq} r=${r} key=${r.id} acao=${html`<button class="btn btn-pri btn-grande" onClick=${() => setAtendendo(r.id)}>Separar e enviar</button>`} />`)}</div>`)}
+      : html`<div class="req-barra"><button class="btn btn-sec" onClick=${() => setImprimir(true)}><${Icone} nome="imprimir" tam=${16} /> Imprimir para separar</button></div>
+        <div class="lista-transf">${atender.map((r) => html`<${CartaoReq} r=${r} key=${r.id} acao=${html`<button class="btn btn-pri btn-grande" onClick=${() => setAtendendo(r.id)}>Separar e enviar</button>`} />`)}</div>`)}
     ${aba === 'minhas' && (!minhas.length ? html`<${Vazio} texto="Nenhuma requisição em aberto. Toque em “Nova requisição” para pedir material." />`
       : html`<div class="lista-transf">${minhas.map((r) => html`<${CartaoReq} r=${r} key=${r.id} />`)}</div>`)}
     ${aba === 'consumo' && html`<${Consumo} />`}
     ${aba === 'historico' && html`<${Historico} />`}
     ${nova && html`<${NovaRequisicao} aoFechar=${() => setNova(false)} />`}
+    ${imprimir && html`<${ImprimirSeparar} reqs=${atender} aoFechar=${() => setImprimir(false)} />`}
     ${atendendo && html`<${Atender} r=${atender.find((x) => x.id === atendendo)} aoFechar=${() => setAtendendo(null)} />`}`;
+}
+
+// v2.48.3: folha "Requisições para separar" (Carlos imprime e entrega a quem separa; anota à caneta o que pegou).
+// Sai só o que FALTA enviar de cada item; todas marcadas, dá para desmarcar.
+function ImprimirSeparar({ reqs, aoFechar }) {
+  const { dados, usuario } = useApp();
+  const abertas = reqs.filter((r) => r.situacao === 'pendente' || r.situacao === 'parcial').sort((a, b) => a.id - b.id);
+  const [marcadas, setMarcadas] = useState(() => new Set(abertas.map((r) => r.id)));
+  const [gerando, setGerando] = useState(false);
+  const nome1 = (id) => (dados.mapa.perfil.get(id)?.nome || '').split(' ')[0];
+  const qtdTxt = (q, un) => `${num(q, 3)} ${plural(un, q)}`;
+  const montar = (r) => {
+    const itens = r.itens.map((i) => {
+      const p = dados.mapa.produto.get(i.produto_id); const un = p?.unidade_estoque;
+      const ped = Number(i.quantidade); const env = Number(i.atendido) || 0; const falta = ped - env;
+      if (falta <= 0.0001) return null;
+      return { codigo: p?.codigo || '', descricao: p?.descricao || '', qtd: qtdTxt(falta, un),
+        qtd2: !env && Number(i.qtd2) ? `${num(i.qtd2, 0)} ${p?.unidade2 || 'vol.'}` : '',
+        sub: env > 0 ? `pedido ${qtdTxt(ped, un)} · já enviado ${qtdTxt(env, un)}` : '' };
+    }).filter(Boolean);
+    const info = [nome1(r.solicitante_id), dataHora(r.criado_em), `${nomeLocal(dados, r.origem_id)} para ${nomeLocal(dados, r.destino_id)}`,
+      `${itens.length} ${itens.length === 1 ? 'item' : 'itens'}`, r.observacao && `Obs.: ${r.observacao}`].filter(Boolean).join(' · ');
+    return { id: r.id, info, itens };
+  };
+  const escolhidas = abertas.filter((r) => marcadas.has(r.id)).map(montar).filter((r) => r.itens.length);
+  const alternar = (id) => setMarcadas((m) => { const x = new Set(m); if (x.has(id)) x.delete(id); else x.add(id); return x; });
+  async function gerar(tipo) {
+    setGerando(true);
+    try {
+      const origens = [...new Set(abertas.filter((r) => marcadas.has(r.id)).map((r) => nomeLocal(dados, r.origem_id)))].join(', ');
+      const doc = await pdfSeparacao({ reqs: escolhidas, titulo: `REQUISIÇÕES PARA SEPARAR${origens ? ' · ' + origens : ''}`,
+        impresso: `${dataHora(new Date())} · ${(usuario?.nome || '').split(' ')[0]}` });
+      if (tipo === 'pdf') salvarPDF(doc, `requisicoes-para-separar-${hojeISO()}.pdf`); else imprimirPDF(doc);
+    } catch (e) { avisar(mensagemErro(e), 'erro'); } finally { setGerando(false); }
+  }
+  const nItens = escolhidas.reduce((s, r) => s + r.itens.length, 0);
+  return html`<${Modal} titulo="Imprimir para separar" aoFechar=${aoFechar} semProtecao
+    rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Fechar</button>
+      <button class="btn btn-sec" disabled=${gerando || !nItens} onClick=${() => gerar('pdf')}>Baixar PDF</button>
+      <button class="btn btn-pri" disabled=${gerando || !nItens} onClick=${() => gerar('imprimir')}><${Icone} nome="imprimir" tam=${16} /> ${gerando ? 'Preparando…' : 'Imprimir'}</button>`}>
+    <p class="nota">Sai uma folha com cada item e um quadro para quem separa anotar a quantidade que pegou. Só vai o que ainda falta enviar.</p>
+    <div class="req-imp-topo"><b>${escolhidas.length} ${escolhidas.length === 1 ? 'requisição' : 'requisições'} · ${nItens} ${nItens === 1 ? 'item' : 'itens'}</b>
+      <button class="btn-link" onClick=${() => setMarcadas(new Set(marcadas.size === abertas.length ? [] : abertas.map((r) => r.id)))}>${marcadas.size === abertas.length ? 'Desmarcar todas' : 'Marcar todas'}</button></div>
+    <div class="req-imp-lista">${abertas.map((r) => html`<label class="check req-imp-item" key=${r.id}>
+      <input type="checkbox" checked=${marcadas.has(r.id)} onChange=${() => alternar(r.id)} />
+      <span><b>Requisição nº ${r.id}</b> · ${nome1(r.solicitante_id)} · ${horaDia(r.criado_em)} · ${((k) => `${k} ${k === 1 ? 'item' : 'itens'}`)(montar(r).itens.length)}</span></label>`)}</div>
+  </${Modal}>`;
 }
 
 function CartaoReq({ r, acao }) {
