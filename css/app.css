@@ -2359,3 +2359,7 @@ html[data-tema="escuro"] .btn-pre { color: var(--cor); }
 .tnc-linha b { font-size: 1.7rem; line-height: 1.2; }
 .total-nota-conf small { color: var(--texto-2); }
 .total-nota-conf .tnc-falta { color: var(--texto); font-weight: 700; }
+
+/* ===== VERSÃO 2.48.2 — Consumo no setor: busca + grupos por tipo (matéria-prima primeiro; dono, 23/12) ===== */
+.consumo-grupo { display: flex; align-items: baseline; gap: 8px; margin: 18px 0 0; font-size: 1.05rem; }
+.consumo-grupo small { color: var(--texto-2); font-weight: 600; }

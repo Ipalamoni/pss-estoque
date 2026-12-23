@@ -5,6 +5,12 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 23/12/2026 · v2.48.2 · CONSUMO NO SETOR COM BUSCA E MATÉRIA-PRIMA NO TOPO · PUBLICADA (só site)
+- Dono: o Juliano (engenheiro) não conseguia dar baixa no consumo de Sunset, gergelim branco, gergelim preto e fubá.
+  Conferido no banco real: produtos, saldos no PCP e acesso dele certos. Na cópia dos dados reais (backup de 23/12),
+  entrando como ele, os 4 apareciam em 62º a 65º de 65 itens (depois das 61 embalagens), sem busca. Corrigido: busca +
+  grupos (Matéria-prima no topo). Testado na cópia, como ele: os 4 no topo, busca acha, baixa "Consumo baixado".
+
 ## 🧾 22/12/2026 · v2.48.1 · TOTAL DA NOTA NO RECEBIMENTO · PUBLICADA (feita pelo CHAT direto na `main`, a pedido do dono)
 Só tela (`js/telas/receber.js`, `js/util.js`, `css/app.css`, versão); banco não mudou. Detalhes no CHANGELOG.
 Testado na demonstração com o perfil do almoxarifado: com pedido e sem pedido (10 × R$ 10,00 = R$ 100,00), 390/800/1280 px.

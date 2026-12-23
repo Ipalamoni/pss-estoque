@@ -7,6 +7,13 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 23/12/2026 · v2.48.2 (só app; banco não muda) · CONSUMO NO SETOR: BUSCA E MATÉRIA-PRIMA NO TOPO
+- Requisições › Consumo no setor: campo "Buscar produto (nome ou código)" e lista em grupos por tipo (Matéria-prima
+  primeiro, depois Embalagem e o resto), cada grupo em ordem alfabética, com a contagem de itens e de itens já com
+  quantidade. Motivo (dono, 23/12): o engenheiro não achava Sunset, gergelim branco, gergelim preto e fubá; eles estavam
+  no fim de uma lista de 65 itens (62º a 65º). Os dados e o acesso estavam certos. A busca só esconde: o que já foi
+  digitado em outro item entra na baixa.
+
 ## 22/12/2026 · Limpeza dos testes preserva os produtos reais (só ferramenta; site e banco não mudaram)
 - `ferramentas/zerar_demonstracao.sql`: além das embalagens, a limpeza nunca toca os produtos da lista
   `demo_base.info` › `produtos_reais` (hoje as 4 matérias-primas do PCP cadastradas em 22/12). Conferência ajustada.
