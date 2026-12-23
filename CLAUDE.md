@@ -287,7 +287,7 @@ valores em R$). Regra no banco: `pode(acao)` (lista de ações × papéis) + `_e
 - **Administração**: Usuários e acessos (admin) · Configurações e locais (admin) · Auditoria (admin, diretoria).
 - Avisos transversais: sininho por responsável; aviso compacto "N recebimentos para dar ciência" nas telas do comprador.
 
-## Modelo de dados (50 tabelas no schema `public`, TODAS com RLS; 164 funções; escrita só por funções `security definer`)
+## Modelo de dados (52 tabelas no schema `public`, TODAS com RLS; 171 funções (v2.49); escrita só por funções `security definer`)
 **Cadastros**: `produtos` (codigo, codigo_erp, descricao, categoria, grupo, classificacao, marca, unidade_estoque,
 unidade_compra, fator_compra, estoque_minimo, prazo_entrega_dias, fornecedor_padrao_id, saldo, custo_medio,
 controla_estoque, baixa_producao, baixa_requisicao, usado_na, local_padrao_id, unidade2, peso_embalagem_g, ficha_id,
@@ -314,6 +314,8 @@ itens, rendimento_padrao, quantidade_produzida, fora_da_ordem, temperatura_final
 `avisos_producao` (setor, tipo, texto, liberado_em, ciente_em/operador) · `misturas_lotes` (v2.43: as BASES pesadas;
 situação pesagem/agendado/enviado/recebido/devolvendo/divergencia/descartado, data_producao, programacao_id,
 do_estoque, com_problema, devolvido_de_prog) · `producao_diario` (v2.43: Diário da produção, só inclusão).
+`paradas_masseira` e `masseira_emprestimos` (v2.49: paradas da masseira e massa de outra linha; só inclusão e
+fechamento). Cada masseira tem UMA linha (`maceiras_uma_linha`); fila das bases compartilhada por linha (sem "Dividir").
 **Faturamento e ERP**: `erp_pedidos_itens` (espelho dos pedidos de venda: pedido, cliente, produto, quantidade,
 valores, removido_em) · `erp_sincronizacoes` (cada envio) · `faturamento_ordens` (ordem da simulação, com histórico).
 **Frota**: `frota_veiculos` · `frota_lancamentos` (títulos importados) · `frota_servicos` (nota × veículo: etiquetas,
