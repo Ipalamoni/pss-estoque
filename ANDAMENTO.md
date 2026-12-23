@@ -55,6 +55,17 @@ da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script fi
   cartões) › janela com as requisições marcadas › Imprimir (ou Baixar PDF).
 - Pendente com o dono: pessoal usar e validar.
 
+## ✅ 23/12/2026 · BACKUP COMPLETO v2.49.0 (dados de 23/12, depois da publicação; código `e90ad81`)
+- Zip `backup_artas_v2.49.0_2026-12-23.zip` (9,9 MB), SHA-256 `b6a07add8e7f0043ee256bdb911fa302218ab084f1778e72066228cbc11597ca`,
+  entregue ao dono para guardar no OneDrive (ARTAS\Artas Industria\BKP).
+- Varredura desde o backup v2.48.1: v2.48.2 (busca no Consumo no setor), v2.48.3 (Imprimir para separar), v2.49 (banco +
+  telas: paradas, massa de outra linha, fila por linha, novas cores), linha "Hot, bisnaga e alho" (dado, vai no
+  restaurar-dados). Nada novo fora do repositório (sem função de servidor, integração, CSP ou config novas); modelos
+  do pacote sem mudança; CLAUDE.md atualizado (52 tabelas, 171 funções).
+- Testes: arquivos 189/189 idênticos · RESTAURAÇÃO OK (57/57; 46.101 registros; segurança IGUAL à de produção item por
+  item: 171 funções, 52 tabelas, 51 regras, 87 gatilhos, 26 tempo real) · RECONSTRUÇÃO OK, sem erros (sem a comparação
+  com o site oficial: a troca da senha do usuário `conferencia` foi bloqueada nesta sessão).
+
 ## ✅ 23/12/2026 · v2.49.0 NO AR (app + banco) · DECISÕES 005 E 006 · PUBLICADA COM O OK DO DONO
 - Dono: "Pode publicar agora" (23/12). Feito às 16:58 (Brasília): antes, conferido no banco real 0 masseiras com 2
   linhas, 0 bateladas abertas, 0 programações de hoje; guardada a FOTO das definições (164 funções, 81 gatilhos, 49
@@ -63,7 +74,7 @@ da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script fi
   de login, sem erros, 1280 e 390 px.
 - DESFAZER gerado a partir das duas fotos e GUARDADO SÓ NO RASCUNHO DO CLAUDE (não rodado; não vai ao repositório). Se o
   rascunho se perder, a volta é pelo backup de 23/12 (v2.48.1, conferido) + site 2.48.3.
-- Próximo: o pessoal usar (masseiras, pesagem, PCP) e o dono/chat validar; backup completo novo da v2.49.
+- Próximo: o pessoal usar (masseiras, pesagem, PCP) e o dono/chat validar. Backup completo v2.49.0 feito (acima).
 
 ### Histórico do ensaio (23/12/2026)
 - Chat aprovou a v2.49 em 23/12 (código `cc9ec74`) + 2 acertos de aparência no ramo (`b024f47`: nomes das masseiras
