@@ -219,3 +219,90 @@ export function baixar(blob, nome) {
   const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+
+// ------------------------- REQUISIÇÕES PARA SEPARAR (v2.48.3) -------
+// Folha A4 em preto e branco para quem separa no almoxarifado: Req. · Código · Produto · Pedido · Separado (à caneta) · Observação.
+// Montada à mão (sem AutoTable) para controlar a quebra: cada página repete o cabeçalho e, se uma requisição
+// continua, abre com "REQUISIÇÃO N (continuação)".
+// reqs: [{ id, info, itens: [{ codigo, descricao, qtd, sub }] }]   (textos já formatados)
+export async function pdfSeparacao({ reqs, titulo, impresso }) {
+  await carregarPDF();
+  const doc = novoDoc(false);
+  const PW = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight();
+  const M = 7, W = PW - 2 * M, FIM = PH - 11;
+  const larg = [11, 20, 76, 24, 31]; larg.push(W - larg.reduce((a, b) => a + b, 0));
+  const xs = larg.reduce((a, l, i) => { a.push(i ? a[i - 1] + larg[i - 1] : M); return a; }, []);
+  const nItens = reqs.reduce((s, r) => s + r.itens.length, 0);
+  const fonte = (tam, negrito = false, cor = 0) => { doc.setFont('helvetica', negrito ? 'bold' : 'normal'); doc.setFontSize(tam); doc.setTextColor(cor); };
+  const linha = (x1, y1, x2, y2, esp, cinza = 0) => { doc.setDrawColor(cinza); doc.setLineWidth(esp); doc.line(x1, y1, x2, y2); };
+  let y = 0;
+  function cabecalho() {
+    fonte(12.5, true); doc.text(titulo, M, M + 5);
+    fonte(8); doc.text(`${reqs.length} ${reqs.length === 1 ? 'requisição' : 'requisições'} · ${nItens} ${nItens === 1 ? 'item' : 'itens'} · impresso ${impresso}`, PW - M, M + 5, { align: 'right' });
+    linha(M, M + 7, PW - M, M + 7, 0.6);
+    const ty = M + 11.6;
+    fonte(8.5, true);
+    ['Req.', 'Código', 'Produto', 'Pedido', 'Separado', 'Observação'].forEach((t, i) => {
+      if (i === 0 || i === 4) doc.text(t, xs[i] + larg[i] / 2, ty, { align: 'center' });
+      else if (i === 3) doc.text(t, xs[i] + larg[i] - 1.5, ty, { align: 'right' });
+      else doc.text(t, xs[i] + 1.5, ty);
+    });
+    linha(M, M + 13.6, PW - M, M + 13.6, 0.4);
+    y = M + 13.6;
+  }
+  function faixa(r, cont) {
+    const h = 5.6;
+    doc.setFillColor(228, 228, 228); doc.rect(M, y, W, h, 'F'); linha(M, y, PW - M, y, 0.4);
+    fonte(8, true); const rot = `REQUISIÇÃO ${r.id}${cont ? ' (continuação)' : ''}`; doc.text(rot, M + 1.5, y + 3.9);
+    if (!cont) {
+      const x = M + 1.5 + doc.getTextWidth(rot); fonte(8);
+      let t = ` · ${r.info}`; const cabe = PW - M - 1.5 - x;
+      if (doc.getTextWidth(t) > cabe) { while (t.length > 4 && doc.getTextWidth(t + '...') > cabe) t = t.slice(0, -1); t += '...'; }
+      doc.text(t, x, y + 3.9);
+    }
+    y += h;
+  }
+  const medir = (it) => {
+    fonte(9); const nomes = doc.splitTextToSize(it.descricao || '', larg[2] - 3);
+    const h = Math.max(9, nomes.length * 3.8 + (it.sub ? 3.4 : 0) + 4.6);
+    return { nomes, h };
+  };
+  function item(r, it, m) {
+    const { nomes, h } = m; const meio = y + h / 2;
+    fonte(9.5, true); doc.text(String(r.id), xs[0] + larg[0] / 2, meio + 1.2, { align: 'center' });
+    fonte(8.5); doc.text(it.codigo || '', xs[1] + 1.5, meio + 1.1);
+    const altTexto = nomes.length * 3.8 + (it.sub ? 3.4 : 0);
+    let ty = meio - altTexto / 2 + 2.9;
+    fonte(9); nomes.forEach((l) => { doc.text(l, xs[2] + 1.5, ty); ty += 3.8; });
+    if (it.sub) { fonte(7, false, 60); doc.text(it.sub, xs[2] + 1.5, ty - 0.4); }
+    fonte(10, true); doc.text(it.qtd, xs[3] + larg[3] - 1.5, meio + (it.qtd2 ? 0 : 1.3), { align: 'right' });
+    if (it.qtd2) { fonte(7.5, false, 40); doc.text(it.qtd2, xs[3] + larg[3] - 1.5, meio + 3.6, { align: 'right' }); }
+    linha(xs[3] + larg[3], y, xs[3] + larg[3], y + h, 0.15, 140);
+    doc.setDrawColor(0); doc.setLineWidth(0.45); doc.rect(xs[4], y, larg[4], h);
+    linha(M, y + h, PW - M, y + h, 0.15, 140);
+    y += h;
+  }
+  cabecalho();
+  for (const r of reqs) {
+    let primeira = true;
+    for (const it of r.itens) {
+      const m = medir(it);
+      const precisa = m.h + (primeira ? 5.6 : 0);
+      if (y + precisa > FIM) { doc.addPage(); cabecalho(); if (!primeira) faixa(r, true); }
+      if (primeira) { faixa(r, false); primeira = false; }
+      item(r, it, m);
+    }
+  }
+  if (y + 14 > FIM) { doc.addPage(); cabecalho(); }
+  y += 10; fonte(9);
+  doc.text('Separado por: ______________________________', M, y);
+  doc.text('Conferido por: ______________________________', M + W * 0.37, y);
+  doc.text('Lançado em: ___/___  ___:___', PW - M, y, { align: 'right' });
+  const total = doc.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i); fonte(7, false, 70);
+    doc.text(`Artas Indústria · ${titulo} · impresso ${impresso}`, M, PH - 5);
+    doc.text(`Página ${i} de ${total}`, PW - M, PH - 5, { align: 'right' });
+  }
+  return doc;
+}

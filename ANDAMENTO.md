@@ -48,6 +48,14 @@ valor total só no banco). Saldo do PCP = saldo que já estava no sistema + plan
 códigos informados no chat (EM054, EM057, EM058). Conferência: os 59 produtos com saldo no PCP batem com a coluna Soma
 da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script ficam fora do repositório.
 
+## ✅ 23/12/2026 · v2.48.3 NO AR · REQUISIÇÕES: "IMPRIMIR PARA SEPARAR"
+- Pedido do dono: o Carlos (almoxarifado) imprime as requisições em aberto e entrega a quem separa, que anota à caneta a
+  quantidade que pegou (pode ser um pouco mais ou menos, pelo arredondamento). Modelo aprovado pelo dono (versão 2:
+  preto e branco, compacto, margens pequenas; coluna Observação do tamanho atual; "(continuação)" na quebra de página).
+- Onde: Estoque › Requisições e consumo › aba "A atender" › botão "Imprimir para separar" (canto direito, acima dos
+  cartões) › janela com as requisições marcadas › Imprimir (ou Baixar PDF).
+- Pendente com o dono: pessoal usar e validar.
+
 ## 🟡 23/12/2026 · v2.49 APROVADA PELO CHAT · ENSAIO OK · AGUARDANDO O OK E O HORÁRIO DO DONO
 - Chat aprovou a v2.49 em 23/12 (código `cc9ec74`) + 2 acertos de aparência no ramo (`b024f47`: nomes das masseiras
   quebram linha no Painel; quadro "Massa de outra linha" neutro; testados em 390/800/1280/1920 px nos 2 temas, 10 OK).

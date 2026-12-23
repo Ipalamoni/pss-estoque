@@ -2363,3 +2363,10 @@ html[data-tema="escuro"] .btn-pre { color: var(--cor); }
 /* ===== VERSÃO 2.48.2 — Consumo no setor: busca + grupos por tipo (matéria-prima primeiro; dono, 23/12) ===== */
 .consumo-grupo { display: flex; align-items: baseline; gap: 8px; margin: 18px 0 0; font-size: 1.05rem; }
 .consumo-grupo small { color: var(--texto-2); font-weight: 600; }
+/* ===== VERSÃO 2.48.3 — Requisições › A atender: "Imprimir para separar" (dono, 23/12) ===== */
+.req-barra { display: flex; justify-content: flex-end; margin: 4px 0 10px; }
+.req-barra .btn, .req-imp-topo .btn-link { min-height: 44px; }
+.req-imp-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.req-imp-lista { display: flex; flex-direction: column; gap: 2px; }
+.req-imp-item { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-bottom: 1px solid var(--borda); cursor: pointer; }
+.req-imp-item input { width: 20px; height: 20px; flex: none; }
