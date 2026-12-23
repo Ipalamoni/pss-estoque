@@ -38,7 +38,7 @@ nota de compra"). Conferência: saldo = PCP, custo 0, auditoria registrada. Quan
 Pedido do dono, conferido com o engenheiro: o PCP tinha um estoque "pulmão" de embalagens que não entrou na carga de
 16/12 (essa carga foi só no Almoxarifado). Lançado em produção, só no local PCP: 56 lançamentos de Implantação (#1454 a
 #1509), observação "Ajuste de saldo inicial do PCP…", custo pelo custo médio de cada produto (o custo médio não muda;
-valor total R$ 18.348,00). Saldo do PCP = saldo que já estava no sistema + planilha do engenheiro (53 códigos) + 3
+valor total só no banco). Saldo do PCP = saldo que já estava no sistema + planilha do engenheiro (53 códigos) + 3
 códigos informados no chat (EM054, EM057, EM058). Conferência: os 59 produtos com saldo no PCP batem com a coluna Soma
 da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script ficam fora do repositório.
 
