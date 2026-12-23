@@ -303,3 +303,8 @@ e "Apontar perda") e quadro das masseiras do PCP. Aguardando o OK do dono.
 - O chat aprovou os 3 ajustes de 20/12. A decisão 006 (`2026-12-21_novas-cores-das-masseiras.md`) muda os itens 13, 17
   e 18 desta decisão (cores das masseiras): vermelho = o padeiro precisa agir; amarelo = parada. Feita no mesmo ramo,
   dentro da v2.49 (banco e telas). Ainda NÃO publicar e NÃO mexer no banco real sem o OK do dono.
+- **23/12/2026 · cadastro real antes do ensaio** (dono: "hot dog, bisnaguinha e pão de alho são feitos nas mesmas
+  masseiras"): as masseiras Hot e bisnaguinha 1 e 2 tinham 2 linhas (Hot dog e Bisnaga), o que a v2.49 não aceita.
+  Feito no banco real: uma linha só, "Hot, bisnaga e alho" (as 6 receitas das duas linhas; Bisnaga inativa). Depois
+  disso, o ensaio com os dados reais deu tudo OK (ver ANDAMENTO).
+
