@@ -42,7 +42,13 @@ valor total R$ 18.348,00). Saldo do PCP = saldo que já estava no sistema + plan
 códigos informados no chat (EM054, EM057, EM058). Conferência: os 59 produtos com saldo no PCP batem com a coluna Soma
 da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script ficam fora do repositório.
 
-## 🎨 21/12/2026 · DECISÃO 006 · NOVAS CORES DAS MASSEIRAS (entra na v2.49) · PRONTO PARA O CHAT CONFERIR (no ramo)
+## 🎨 21/12/2026 · DECISÃO 006 · NOVAS CORES DAS MASSEIRAS (entra na v2.49) · AJUSTES DO CHAT DE 23/12 FEITOS · PRONTO PARA O CHAT CONFERIR (no ramo)
+**23/12/2026 · os 5 ajustes do chat ("AJUSTES DA v2.49 ANTES DE PUBLICAR") estão feitos e testados no ramo** (commit
+`cc9ec74`): CSS da junção consertado (cinzas e legenda no tema claro, "Total do item" no recebimento); "Emprestada" →
+"de outra linha" em todos os textos; parada amarela no Painel e no Histórico; parada com batelada aberta sem alerta de
+atraso; regra das bases com a massa de outra linha (+ achado: quem acabou de começar massa de outra linha não nasce
+vermelha). Testes: regra 13 OK, telas novas 34 OK, telas anteriores 30 OK, banco 101 OK. Detalhes no ANDAMENTO do ramo
+`claude/pensive-edison-fo9lp8` (seção "Ajustes do chat antes de publicar"). Banco real e site NÃO mudaram.
 Ramo `claude/pensive-edison-fo9lp8` (fora da `main`): NADA publicado, banco real NÃO alterado, ensaio NÃO feito.
 Texto completo, tabela de estados e testes: `docs/decisoes/2026-12-21_novas-cores-das-masseiras.md`.
 - **Regra**: VERMELHO = o padeiro precisa agir agora (batendo além do tempo + tolerância: "Batendo há muito tempo · 1h15 ·
