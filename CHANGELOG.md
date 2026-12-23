@@ -25,7 +25,7 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
   quantidade. Motivo (dono, 23/12): o engenheiro não achava Sunset, gergelim branco, gergelim preto e fubá; eles estavam
   no fim de uma lista de 65 itens (62º a 65º). Os dados e o acesso estavam certos. A busca só esconde: o que já foi
   digitado em outro item entra na baixa.
-## 18–23/12/2026 · v2.49.0 (app + banco v2.49) · DECISÕES 005 E 006 · NO RAMO, PRONTO PARA O CHAT CONFERIR (não publicada)
+## 18–23/12/2026 · v2.49.0 (app + banco v2.49) · DECISÕES 005 E 006 · PUBLICADA EM 23/12/2026 (banco aplicado às 16:58, CONFERÊNCIA 16/16 OK)
 - Ajustes do chat (23/12, só telas): consertados os restos da junção com a v2.48.1 no `css/app.css` (cinzas e legenda
   no tema claro, "Total do item" no recebimento); "Emprestada" virou "De outra linha" em todos os textos; parada é
   amarela também no Painel ("Atrasos e paradas" amarelo só com paradas) e no Histórico; masseira parada com batelada

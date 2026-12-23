@@ -14,8 +14,7 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 ## 🧾 22/12/2026 · v2.48.1 · TOTAL DA NOTA NO RECEBIMENTO · PUBLICADA (feita pelo CHAT direto na `main`, a pedido do dono)
 Só tela (`js/telas/receber.js`, `js/util.js`, `css/app.css`, versão); banco não mudou. Detalhes no CHANGELOG.
 Testado na demonstração com o perfil do almoxarifado: com pedido e sem pedido (10 × R$ 10,00 = R$ 100,00), 390/800/1280 px.
-**PARA O CODE**: antes de continuar a v2.49, juntar a `main` no ramo `claude/pensive-edison-fo9lp8` (conflito esperado só em
-`versao.js`, `sw.js`, fim do `css/app.css`, CHANGELOG e ANDAMENTO: manter 2.49.0 e os dois textos/estilos).
+(Junção com a v2.49 feita em 23/12; a v2.49 já está no ar.)
 
 ## 🧂 4 MATÉRIAS-PRIMAS NOVAS NO PCP · 22/12/2026 · FEITO (banco de produção)
 - **Ajuste das quantidades (22/12, à noite, pedido do dono; o engenheiro já tinha consumido)**: conferido antes que o
@@ -56,7 +55,17 @@ da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script fi
   cartões) › janela com as requisições marcadas › Imprimir (ou Baixar PDF).
 - Pendente com o dono: pessoal usar e validar.
 
-## 🟡 23/12/2026 · v2.49 APROVADA PELO CHAT · ENSAIO OK · AGUARDANDO O OK E O HORÁRIO DO DONO
+## ✅ 23/12/2026 · v2.49.0 NO AR (app + banco) · DECISÕES 005 E 006 · PUBLICADA COM O OK DO DONO
+- Dono: "Pode publicar agora" (23/12). Feito às 16:58 (Brasília): antes, conferido no banco real 0 masseiras com 2
+  linhas, 0 bateladas abertas, 0 programações de hoje; guardada a FOTO das definições (164 funções, 81 gatilhos, 49
+  regras de acesso, 24 tabelas em tempo real). Banco v2.49 numa transação única (1,7 s) → CONFERÊNCIA 16/16 OK, versão
+  2.49.0, turno 00:00. Site 2.49.0 publicado em seguida (ramo juntado na `main`); conferido no ar: abre na 2.49.0, tela
+  de login, sem erros, 1280 e 390 px.
+- DESFAZER gerado a partir das duas fotos e GUARDADO SÓ NO RASCUNHO DO CLAUDE (não rodado; não vai ao repositório). Se o
+  rascunho se perder, a volta é pelo backup de 23/12 (v2.48.1, conferido) + site 2.48.3.
+- Próximo: o pessoal usar (masseiras, pesagem, PCP) e o dono/chat validar; backup completo novo da v2.49.
+
+### Histórico do ensaio (23/12/2026)
 - Chat aprovou a v2.49 em 23/12 (código `cc9ec74`) + 2 acertos de aparência no ramo (`b024f47`: nomes das masseiras
   quebram linha no Painel; quadro "Massa de outra linha" neutro; testados em 390/800/1280/1920 px nos 2 temas, 10 OK).
 - 1ª tentativa de ensaio PAROU (condição combinada): as masseiras Hot e bisnaguinha 1 e 2 tinham 2 linhas (Hot dog e

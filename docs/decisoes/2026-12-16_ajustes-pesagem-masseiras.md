@@ -307,4 +307,5 @@ e "Apontar perda") e quadro das masseiras do PCP. Aguardando o OK do dono.
   masseiras"): as masseiras Hot e bisnaguinha 1 e 2 tinham 2 linhas (Hot dog e Bisnaga), o que a v2.49 não aceita.
   Feito no banco real: uma linha só, "Hot, bisnaga e alho" (as 6 receitas das duas linhas; Bisnaga inativa). Depois
   disso, o ensaio com os dados reais deu tudo OK (ver ANDAMENTO).
-
+- **23/12/2026 · PUBLICADA**: dono deu o OK ("Pode publicar agora"); banco v2.49 aplicado numa transação única
+  (CONFERÊNCIA 16/16 OK) e site 2.49.0 publicado em seguida. Status: 🟢 IMPLEMENTADO (v2.49.0).

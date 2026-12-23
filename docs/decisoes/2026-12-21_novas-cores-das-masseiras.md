@@ -126,3 +126,5 @@ depois de publicada, ou entra na própria v2.49 se ele pedir).
   (própria linha + massa de outra linha), livres há mais tempo primeiro. Acrescentado (achado no teste): sem base da
   própria linha, a inatividade de quem faz massa de outra linha começa no início dessa massa (não nasce vermelha).
   Testes: regra 13 OK; telas novas 34 OK; telas anteriores 30 OK; banco 101 OK. Banco v2.49 não mudou.
+- **23/12/2026 · PUBLICADA**: dono deu o OK ("Pode publicar agora"); banco v2.49 aplicado numa transação única
+  (CONFERÊNCIA 16/16 OK) e site 2.49.0 publicado em seguida. Status: 🟢 IMPLEMENTADO (v2.49.0).
