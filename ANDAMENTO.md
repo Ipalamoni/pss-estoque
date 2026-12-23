@@ -42,6 +42,21 @@ valor total só no banco). Saldo do PCP = saldo que já estava no sistema + plan
 códigos informados no chat (EM054, EM057, EM058). Conferência: os 59 produtos com saldo no PCP batem com a coluna Soma
 da planilha entregue ao dono; Almoxarifado não foi tocado. Planilha e script ficam fora do repositório.
 
+## ⛔ 23/12/2026 · v2.49 APROVADA PELO CHAT · ENSAIO PAROU NA CONDIÇÃO COMBINADA (masseira com 2 linhas) · AGUARDANDO O DONO
+- Chat aprovou a v2.49 em 23/12 (código `cc9ec74`) + 2 acertos de aparência feitos no ramo (`b024f47`: nomes das masseiras
+  quebram linha no Painel; quadro "Massa de outra linha" neutro, testados em 390/800/1280/1920 px nos 2 temas, 10 OK).
+- Backup completo novo feito (ver abaixo). Ensaio: a conferência prévia no banco real (só leitura) achou as masseiras
+  **Hot e bisnaguinha 1 e 2 com 2 linhas** (Hot dog e Bisnaga). A v2.49 exige 1 linha por masseira e PARA sozinha nesse
+  caso. Ensaio, banco e site NÃO mudaram. Programações no banco real: nenhuma (nenhuma ficaria sem linha).
+- Falta o dono decidir o cadastro: (A) juntar Hot dog e Bisnaga numa linha só, com as 2 masseiras e as 6 massas; ou
+  (B) cada masseira numa linha (a outra massa pelo botão "Fazer massa de outra linha"). Depois: ensaio, OK + horário.
+
+## ✅ 23/12/2026 · BACKUP COMPLETO v2.48.1 (`backup_artas_v2.48.1_2026-12-23.zip`, 9,8 MB; código `56ef87f`)
+- Site v2.48.1 + banco v2.48.0, dados de 23/12. Arquivos: 186 idênticos (SHA-256). Restauração OK (55/55; segurança
+  igual à de produção item por item). Reconstrução do zero OK, sem comparação com o site oficial (a senha nova do
+  usuário `conferencia` não pôde ser gravada nesta sessão). Novidade no pacote: a lista de produtos reais protegidos
+  na limpeza (`demo_base.info` › `produtos_reais`). Entregue ao dono para guardar no OneDrive (ARTAS\Artas Industria\BKP).
+
 ## 🎨 21/12/2026 · DECISÃO 006 · NOVAS CORES DAS MASSEIRAS (entra na v2.49) · AJUSTES DO CHAT DE 23/12 FEITOS · PRONTO PARA O CHAT CONFERIR (no ramo)
 ### Ajustes do chat antes de publicar (23/12/2026) · FEITOS no ramo · PRONTO PARA O CHAT CONFERIR
 Pedido do chat ("DECISÃO DO CHAT: AJUSTES DA v2.49 ANTES DE PUBLICAR", conferido no commit `0289c9e`). Banco v2.49 NÃO

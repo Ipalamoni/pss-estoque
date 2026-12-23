@@ -91,8 +91,10 @@ antigas, use-as. Recomende ligar a verificação em duas etapas nas duas.
   fichas técnicas, auditoria e preferências.
 - No fim, a tabela de CONFERÊNCIA deve mostrar `OK` em todas as linhas.
 - Ele se recusa a rodar num banco que já tenha pedidos/movimentos/produções (proteção contra sobrescrever).
-- Também recria, numa área FECHADA para o site (schema `demo_base`), o ponto de partida das demonstrações e a lista de
-  usuários protegidos, usados pelo `site/ferramentas/zerar_demonstracao.sql` ("volta como estava antes").
+- Também recria, numa área FECHADA para o site (schema `demo_base`), o ponto de partida das demonstrações, a lista de
+  usuários protegidos e a lista de PRODUTOS REAIS (`demo_base.info` › `produtos_reais`: matérias-primas reais que, como
+  as embalagens, a limpeza nunca apaga nem zera), usados pelo `site/ferramentas/zerar_demonstracao.sql` ("volta como
+  estava antes").
 - Se o dono quiser começar **sem** os dados antigos, pule este passo e use o passo 7B.
 
 ### Passo 5 · Função do servidor `admin-usuarios`
