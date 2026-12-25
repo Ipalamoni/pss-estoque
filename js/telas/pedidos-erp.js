@@ -2,7 +2,7 @@
 // PREVISÃO · Pedidos em aberto (v2.25): tabelão dos pedidos de venda que vêm do ERP
 // (integração a cada 30 min). Só leitura. Por enquanto só o administrador vê (regra no banco: pode('pedidos_erp')).
 // =====================================================================
-import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Carregando, Etiqueta, avisar, Filtros, MultiEscolha, casaVarios, Busca } from '../ui.js';
+import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Carregando, Etiqueta, avisar, Filtros, MultiEscolha, casaVarios, Busca, limparSe } from '../ui.js';
 import { data, dataHora, hojeISO, somarDias, mensagemErro, pl, num, moeda } from '../util.js';
 import { Exportar } from '../exportar.js';
 
@@ -87,7 +87,7 @@ export function TelaPedidosErp() {
 
   return html`
     <${Cabecalho} titulo="Pedidos em aberto" sub="Pedidos de venda que vêm do ERP a cada 30 minutos (só leitura). Quando o pedido é faturado ou cancelado no ERP, ele sai daqui." />
-    <${Filtros} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Pedido, cliente ou produto…" />`} ativos=${ativos} resumo=${`Venda: ${periodo}`}
+    <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [de, somarDias(hojeISO(), -30), setDe], [ate, somarDias(hojeISO(), 30), setAte], [situacao, ['aberto'], setSituacao], [produtos, [], setProdutos], [grupos, [], setGrupos], [vendedores, [], setVendedores], [cidades, [], setCidades]])} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Pedido, cliente ou produto…" />`} ativos=${ativos} resumo=${`Venda: ${periodo}`}
       acoes=${regs && html`${statusInteg}
         <span class="nota">${pl(tot.pedidos, 'pedido', 'pedidos')} · ${pl(lista.length, 'item', 'itens')}</span>
         <${Exportar} tabela="pedidos-erp.itens" titulo="Pedidos em aberto (ERP)" filtros=${`Data da venda: ${periodo}`} arquivo=${`pedidos-erp-${de}-a-${ate}`}

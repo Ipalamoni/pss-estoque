@@ -5,8 +5,8 @@
 //  - Estoque valorizado por local (inclui em trânsito)
 //  - Saídas avulsas e perdas valorizadas à parte (não entram no custo do produto)
 // =====================================================================
-import { html, useState, useEffect, useMemo, useApp, Tabela, Cartao, Etiqueta, Carregando, avisar, useFiltroMudou, MultiEscolha, casaVarios } from '../ui.js';
-import { TIPOS_PRODUTO, tipoProduto, dataHora, hojeISO, somarDias, num, moeda, mensagemErro, contem } from '../util.js';
+import { html, useState, useEffect, useMemo, useApp, Tabela, Cartao, Etiqueta, Carregando, avisar, useFiltroMudou, MultiEscolha, casaVarios, Filtros, useFiltroSalvo } from '../ui.js';
+import { TIPOS_PRODUTO, tipoProduto, data, dataHora, hojeISO, somarDias, num, moeda, mensagemErro, contem } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { nomeLocal } from '../producao-util.js';
 import { Colunas } from '../graficos.js';
@@ -14,25 +14,31 @@ import { Colunas } from '../graficos.js';
 const m4 = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '–' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
 
-// período + filtros extras + ações (Exportar/Colunas) numa faixa só
-function Periodo({ de, ate, setDe, setAte, children, acoes }) {
-  const h = hojeISO();
-  return html`<div class="filtros filtros-com-acoes">
+// período + filtros extras + ações (Exportar/Colunas) numa faixa só. v2.49.1: o período pronto (Hoje/Ontem/7 dias/
+// Este mês) fica no usuário; datas digitadas só enquanto o sistema está aberto.
+const PERIODOS = { hoje: (h) => [h, h], ontem: (h) => [somarDias(h, -1), somarDias(h, -1)], 7: (h) => [somarDias(h, -6), h], mes: (h) => [h.slice(0, 8) + '01', h] };
+function usarPeriodo(chave, periodo, extra = {}, { memoria = [], validos = {} } = {}) {
+  const F = useFiltroSalvo(chave, { padrao: { periodo, de: '', ate: '', ...extra }, memoria: ['de', 'ate', ...memoria], validos: { periodo: [...Object.keys(PERIODOS), ''], ...validos } });
+  const h = hojeISO(); const pre = PERIODOS[F.f.periodo] && PERIODOS[F.f.periodo](h);
+  const de = pre ? pre[0] : F.f.de || PERIODOS[periodo](h)[0]; const ate = pre ? pre[1] : F.f.ate || h;
+  return [F, { de, ate, periodo: F.f.periodo, setDe: (v) => F.mudar({ periodo: '', de: v, ate }), setAte: (v) => F.mudar({ periodo: '', ate: v, de }),
+    setPeriodo: (v) => F.mudar({ periodo: v, de: '', ate: '' }), aoLimpar: F.ativo && F.limpar }];
+}
+function Periodo({ de, ate, setDe, setAte, periodo, setPeriodo, aoLimpar, children, acoes }) {
+  const chip = (v, t) => html`<button class=${'chip' + (periodo === v ? ' ativo' : '')} aria-pressed=${periodo === v} onClick=${() => setPeriodo(v)}>${t}</button>`;
+  return html`<${Filtros} resumo=${`Período: ${data(de)} a ${data(ate)}`} acoes=${acoes} aoLimpar=${aoLimpar}>
     <label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label>
     <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
-    <span class="chips"><button class="chip" onClick=${() => { setDe(h); setAte(h); }}>Hoje</button>
-      <button class="chip" onClick=${() => { setDe(somarDias(h, -1)); setAte(somarDias(h, -1)); }}>Ontem</button>
-      <button class="chip" onClick=${() => { setDe(somarDias(h, -6)); setAte(h); }}>7 dias</button>
-      <button class="chip" onClick=${() => { setDe(h.slice(0, 8) + '01'); setAte(h); }}>Este mês</button></span>
-    ${children}${acoes && html`<div class="filtros-acoes">${acoes}</div>`}</div>`;
+    <span class="chips">${chip('hoje', 'Hoje')}${chip('ontem', 'Ontem')}${chip('7', '7 dias')}${chip('mes', 'Este mês')}</span>
+    ${children}</${Filtros}>`;
 }
 
 // ------------------------------ PRODUTO ACABADO ----------------------
 export function CustoProdutoAcabado() {
   const { dados, api } = useApp();
-  const [de, setDe] = useState(somarDias(hojeISO(), -6));
-  const [ate, setAte] = useState(hojeISO());
-  const [vis, setVis] = useState('receita');
+  const [F, per] = usarPeriodo('filtro.custos.acabado', '7', { vis: 'receita' }, { validos: { vis: ['receita', 'batelada'] } });
+  const { de, ate } = per;
+  const [vis, setVis] = F.campo('vis');
   const [lista, setLista] = useState(null);
   const mudou = useFiltroMudou([de, ate]);
   useEffect(() => {
@@ -51,7 +57,7 @@ export function CustoProdutoAcabado() {
       const d = r.dias.get(b.data) || { q: 0, tot: 0 }; d.q += b.q; d.tot += b.tot; r.dias.set(b.data, d); m.set(b.ficha_id, r); });
     return [...m.values()].map((r) => ({ ...r, un: r.q > 0 ? r.tot / r.q : null, unPad: r.q > 0 ? r.pad / r.q : null, dif: r.pad > 0 ? ((r.tot - r.pad) / r.pad) * 100 : null }));
   }, [lista]);
-  if (!lista) return html`<${Periodo} de=${de} ate=${ate} setDe=${setDe} setAte=${setAte} /><${Carregando} />`;
+  if (!lista) return html`<${Periodo} ...${per} /><${Carregando} />`;
   const f = (id) => dados.mapa.ficha.get(id);
   const tot = lista.reduce((s, b) => s + b.tot, 0), pad = lista.reduce((s, b) => s + b.pad, 0);
   const unid = (id) => f(id)?.rendimento_unidade || 'un';
@@ -69,7 +75,7 @@ export function CustoProdutoAcabado() {
     { titulo: 'Produzido', valor: (b) => b.q, num: true }, { titulo: 'Custo base', valor: (b) => b.mis, num: true }, { titulo: 'Custo farinha/fermento', valor: (b) => b.mac, num: true },
     { titulo: 'Custo embalagem', valor: (b) => b.emb, num: true }, { titulo: 'Custo total', valor: (b) => b.tot, num: true },
     { titulo: 'Custo unitário', valor: (b) => Number(b.custo_unitario || 0), texto: (b) => m4(b.custo_unitario), num: true }, { titulo: 'Custo padrão', valor: (b) => b.pad, num: true }];
-  return html`<${Periodo} de=${de} ate=${ate} setDe=${setDe} setAte=${setAte} acoes=${html`<${Exportar} tabela="custos-producao.custoprodutoacabado" titulo="Custo do produto acabado" filtros=${`${de} a ${ate}`} arquivo=${`custo-produto-${de}-a-${ate}`} colunas=${vis === 'receita' ? colR : colB} linhas=${vis === 'receita' ? porReceita : lista} />`}>
+  return html`<${Periodo} ...${per} acoes=${html`<${Exportar} tabela="custos-producao.custoprodutoacabado" titulo="Custo do produto acabado" filtros=${`${de} a ${ate}`} arquivo=${`custo-produto-${de}-a-${ate}`} colunas=${vis === 'receita' ? colR : colB} linhas=${vis === 'receita' ? porReceita : lista} />`}>
       <span class="chips" role="group" aria-label="Como ver"><button class=${'chip' + (vis === 'receita' ? ' ativo' : '')} aria-pressed=${!!(vis === 'receita')} onClick=${() => setVis('receita')}>Por receita</button>
       <button class=${'chip' + (vis === 'batelada' ? ' ativo' : '')} aria-pressed=${!!(vis === 'batelada')} onClick=${() => setVis('batelada')}>Por batelada</button></span>
     </${Periodo}>
@@ -109,8 +115,9 @@ export function CustoProdutoAcabado() {
 // ------------------------------ ESTOQUE VALORIZADO -------------------
 export function EstoqueValorizado() {
   const { dados } = useApp();
-  const [tipo, setTipo] = useState([]);   // vários (vazio = todos)
-  const [busca, setBusca] = useState('');
+  const F = useFiltroSalvo('filtro.custos.valorizado', { padrao: { tipo: [], busca: '' }, memoria: ['busca'], validos: { tipo: Object.keys(TIPOS_PRODUTO) } });
+  const [tipo, setTipo] = F.campo('tipo');   // vários (vazio = todos)
+  const [busca, setBusca] = F.campo('busca');
   const transito = useMemo(() => { const m = new Map(); const tm = new Map(dados.transferencias.map((x) => [x.id, x])); dados.transfItens.forEach((i) => { const t = tm.get(i.transferencia_id);
     if (t && t.situacao === 'enviada') m.set(i.produto_id, (m.get(i.produto_id) || 0) + Number(i.quantidade)); }); return m; }, [dados]);
   const locais = dados.locais.filter((l) => l.ativo);
@@ -130,14 +137,15 @@ export function EstoqueValorizado() {
       ${totTr > 0 && html`<${Cartao} titulo="Em trânsito" valor=${moeda(totTr)} cor="c-azul" />`}
     </div>
     ${porTipo.length > 0 && html`<div class="barra-tipos">${porTipo.map((x) => html`<span style=${`flex:${x.v}`} title=${`${TIPOS_PRODUTO[x.k]}: ${moeda(x.v)}`}><b>${TIPOS_PRODUTO[x.k]}</b> ${num((x.v / total) * 100, 0)}%</span>`)}</div>`}
-    <div class="filtros filtros-com-acoes"><div class="busca"><input class="entrada busca" type="search" aria-label="Buscar produto" placeholder="Buscar produto" value=${busca} onInput=${(e) => setBusca(e.target.value)} /></div>
-      <${MultiEscolha} todos="Todos os tipos" rotulo="Tipos" valor=${tipo} aoMudar=${setTipo} opcoes=${Object.entries(TIPOS_PRODUTO).map(([k, v]) => ({ valor: k, rotulo: v }))} />
-      <div class="filtros-acoes"><span class="nota">${linhas.length} produto${linhas.length === 1 ? '' : 's'}</span><${Exportar} tabela="custos-producao.estoquevalorizado" titulo="Estoque valorizado por local" filtros=${dataHora(new Date())} arquivo=${`estoque-valorizado-${hojeISO()}`} linhas=${linhas} colunas=${[
+    <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${tipo.length ? 1 : 0} fixo=${html`<div class="busca"><input class="entrada busca" type="search" aria-label="Buscar produto" placeholder="Buscar produto" value=${busca} onInput=${(e) => setBusca(e.target.value)} /></div>`}
+      acoes=${html`<span class="nota">${linhas.length} produto${linhas.length === 1 ? '' : 's'}</span><${Exportar} tabela="custos-producao.estoquevalorizado" titulo="Estoque valorizado por local" filtros=${dataHora(new Date())} arquivo=${`estoque-valorizado-${hojeISO()}`} linhas=${linhas} colunas=${[
         { titulo: 'Código', valor: (p) => p.codigo }, { titulo: 'Produto', valor: (p) => p.descricao, largura: 32 }, { titulo: 'Tipo', valor: (p) => TIPOS_PRODUTO[tipoProduto(p)] },
         { titulo: 'Unid.', valor: (p) => p.unidade_estoque }, ...locais.map((l) => ({ titulo: nomeLocal(dados, l.id), valor: (p) => Math.round(p.por[l.id] * 1000) / 1000, num: true })),
         { titulo: 'Em trânsito', valor: (p) => p.tr, num: true }, { titulo: 'Total', valor: (p) => Math.round((p.fis + p.tr) * 1000) / 1000, num: true },
         { titulo: 'Custo médio', valor: (p) => p.cm, texto: (p) => m4(p.cm), num: true }, { titulo: 'Valor', valor: (p) => Math.round(p.valor * 100) / 100, texto: (p) => moeda(p.valor), num: true }]}
-        totais=${['TOTAL', '', '', '', ...locais.map((l) => moeda(totLocal(l.id))), moeda(totTr), '', '', moeda(total)]} /></div></div>
+        totais=${['TOTAL', '', '', '', ...locais.map((l) => moeda(totLocal(l.id))), moeda(totTr), '', '', moeda(total)]} />`}>
+      <${MultiEscolha} todos="Todos os tipos" rotulo="Tipos" valor=${tipo} aoMudar=${setTipo} opcoes=${Object.entries(TIPOS_PRODUTO).map(([k, v]) => ({ valor: k, rotulo: v }))} />
+    </${Filtros}>
     <${Tabela} id="custos-producao.estoquevalorizado" linhas=${linhas} ordemInicial=${{ chave: 'valor', dir: -1 }} max=${400} colunas=${[
       { chave: 'cod', titulo: 'Código', valor: (p) => p.codigo, render: (p) => p.codigo }, { chave: 'descricao', titulo: 'Produto', classe: 'col-desc', render: (p) => html`<b>${p.descricao}</b>` },
       ...locais.map((l) => ({ chave: 'l' + l.id, titulo: l.nome, num: true, valor: (p) => p.por[l.id], render: (p) => (Math.abs(p.por[l.id]) > 0.0001 ? html`<span class=${p.por[l.id] < 0 ? 'texto-vermelho' : ''}>${num(p.por[l.id], 2)}</span>` : html`<span class="texto-cinza">–</span>`) })),
@@ -150,8 +158,8 @@ export function EstoqueValorizado() {
 // ------------------------------ SAÍDAS AVULSAS E PERDAS --------------
 export function AvulsasPerdas() {
   const { dados, api } = useApp();
-  const [de, setDe] = useState(hojeISO().slice(0, 8) + '01');
-  const [ate, setAte] = useState(hojeISO());
+  const [, per] = usarPeriodo('filtro.custos.perdas', 'mes');
+  const { de, ate } = per;
   const [movs, setMovs] = useState(null);
   const mudou = useFiltroMudou([de, ate]);
   useEffect(() => {
@@ -160,14 +168,14 @@ export function AvulsasPerdas() {
       .then((l) => { if (vivo) setMovs(l); }).catch((e) => { avisar(mensagemErro(e), 'erro'); if (vivo) setMovs([]); });
     return () => { vivo = false; };
   }, [de, ate, dados.carregadoEm]);
-  if (!movs) return html`<${Periodo} de=${de} ate=${ate} setDe=${setDe} setAte=${setAte} /><${Carregando} />`;
+  if (!movs) return html`<${Periodo} ...${per} /><${Carregando} />`;
   const v = (m) => -Number(m.valor || 0);
   const av = movs.filter((m) => m.tipo === 'saida_avulsa'), pe = movs.filter((m) => m.tipo === 'perda');
   const pr = (m) => dados.mapa.produto.get(m.produto_id);
   const quem = (m) => [dados.mapa.perfil.get(m.usuario_id)?.nome, m.operador_id && `padeiro ${dados.mapa.operador.get(m.operador_id)?.nome}`].filter(Boolean).join(' · ');
   const porProd = new Map(); movs.forEach((m) => porProd.set(m.produto_id, (porProd.get(m.produto_id) || 0) + v(m)));
   const top = [...porProd].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  return html`<${Periodo} de=${de} ate=${ate} setDe=${setDe} setAte=${setAte} acoes=${html`<${Exportar} tabela="custos-producao.avulsasperdas" titulo="Saídas avulsas e perdas" filtros=${`${de} a ${ate}`} arquivo=${`avulsas-perdas-${de}-a-${ate}`} linhas=${movs} colunas=${[
+  return html`<${Periodo} ...${per} acoes=${html`<${Exportar} tabela="custos-producao.avulsasperdas" titulo="Saídas avulsas e perdas" filtros=${`${de} a ${ate}`} arquivo=${`avulsas-perdas-${de}-a-${ate}`} linhas=${movs} colunas=${[
       { titulo: 'Data/hora', valor: (m) => dataHora(m.data_hora) }, { titulo: 'Tipo', valor: (m) => (m.tipo === 'perda' ? 'Perda' : 'Saída avulsa') },
       { titulo: 'Produto', valor: (m) => pr(m)?.descricao, largura: 32 }, { titulo: 'Quantidade', valor: (m) => -Number(m.quantidade), num: true }, { titulo: 'Unid.', valor: (m) => pr(m)?.unidade_estoque },
       { titulo: 'Local', valor: (m) => nomeLocal(dados, m.local_id) }, { titulo: 'Valor', valor: v, texto: (m) => moeda(v(m)), num: true },

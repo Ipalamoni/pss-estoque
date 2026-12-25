@@ -1,5 +1,5 @@
 // Cadastro de fichas técnicas (receitas)
-import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Escolher, QtdUnidade, Busca, Etiqueta, Cabecalho, Carregando, useAcao, confirmar, avisar, n, Filtros } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Escolher, QtdUnidade, Busca, Etiqueta, Cabecalho, Carregando, useAcao, confirmar, avisar, n, Filtros, limparSe } from '../ui.js';
 import { contem, qtd, moeda, fator, dataHora, nomeUsuario, pl, hojeISO } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { UltimaAlteracao } from '../historico.js';
@@ -26,7 +26,7 @@ export function TelaFichas() {
     <${Cabecalho} titulo="Fichas técnicas" sub="Cada ficha é um PI (base, massa…) feito numa célula. Um PI pode ter matérias-primas e outros PIs dentro (estrutura do produto).">
       ${pode && html`<button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Nova ficha</button>`}
     </${Cabecalho}>
-    <${Filtros} acoes=${html`<span class="nota">${pl(linhas.length, 'receita', 'receitas')}</span>
+    <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [inativos, false, setInativos]])} acoes=${html`<span class="nota">${pl(linhas.length, 'receita', 'receitas')}</span>
       <${Exportar} titulo="Fichas técnicas" filtros=${pl(linhas.length, 'receita', 'receitas')} arquivo=${`fichas-tecnicas-${hojeISO()}`} linhas=${linhas.flatMap((f) => itensDe(f.id).map((it, i) => ({ f, it, i })))}
         colunas=${[{ titulo: 'Código', valor: (x) => (x.i === 0 ? x.f.codigo : '') }, { titulo: 'Nome da produção', valor: (x) => (x.i === 0 ? x.f.nome : ''), largura: 28 },
           { titulo: 'Produto final', valor: (x) => (x.i === 0 ? x.f.produto_final : '') }, { titulo: 'Rende por receita', valor: (x) => (x.i === 0 && x.f.rendimento_qtd ? Number(x.f.rendimento_qtd) : '') },

@@ -1,5 +1,5 @@
 // Cadastro de produtos (matérias-primas, embalagens e outros)
-import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Escolher, Busca, Etiqueta, Cabecalho, useAcao, confirmar, n, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Escolher, Busca, Etiqueta, Cabecalho, useAcao, confirmar, n, Filtros, MultiEscolha, casaVarios, useFiltroSalvo } from '../ui.js';
 import { veValores, CATEGORIAS, CATEGORIAS_CADASTRO, UNIDADES_ESTOQUE, UNIDADES_COMPRA, contem, qtdDupla, num, moeda, qu, pl, hojeISO } from '../util.js';
 import { Icone } from '../icones.js';
 import { UltimaAlteracao, HistoricoAuditoria } from '../historico.js';
@@ -9,11 +9,14 @@ const distintos = (lista, campo) => [...new Set(lista.map((x) => x[campo]).filte
 
 export function TelaProdutos() {
   const { dados, podeFazer, estadoRota, setEstadoRota } = useApp();
-  const [busca, setBusca] = useState('');
-  const [cat, setCat] = useState([]);       // vários (vazio = todos)
-  const [grupo, setGrupo] = useState([]);
-  const [classif, setClassif] = useState([]);
-  const [inativos, setInativos] = useState(false);
+  // v2.49.1: filtros lembrados por usuário (busca só enquanto o sistema está aberto)
+  const F = useFiltroSalvo('filtro.produtos', { padrao: { busca: '', cat: [], grupo: [], classif: [], inativos: false }, memoria: ['busca'],
+    validos: { cat: Object.keys(CATEGORIAS) } });
+  const [busca, setBusca] = F.campo('busca');
+  const [cat, setCat] = F.campo('cat');       // vários (vazio = todos)
+  const [grupo] = F.campo('grupo');
+  const [classif, setClassif] = F.campo('classif');
+  const [inativos, setInativos] = F.campo('inativos');
   const [editando, setEditando] = useState(null);
   const pode = podeFazer('cadastro_produto');
   // veio do sininho ("Completar cadastro"): abre o produto direto
@@ -32,7 +35,7 @@ export function TelaProdutos() {
     </${Cabecalho}>
     ${pre.length > 0 && html`<div class="alerta alerta-pre"><b>${pl(pre.length, 'produto pré-cadastrado', 'produtos pré-cadastrados')} no recebimento.</b> ${pode ? 'Abra, complete e salve:' : 'O comprador vai completar:'}
       <span class="pre-lista">${pre.map((p) => html`<button type="button" class="chip" key=${p.id} onClick=${() => setEditando(p)}>${p.descricao}</button>`)}</span></div>`}
-    <${Filtros} acoes=${html`<span class="nota">${pl(linhas.length, 'produto', 'produtos')}</span>
+    <${Filtros} aoLimpar=${F.ativo && F.limpar} acoes=${html`<span class="nota">${pl(linhas.length, 'produto', 'produtos')}</span>
       <${Exportar} tabela="produtos.telaprodutos" titulo="Cadastro de produtos" filtros=${pl(linhas.length, 'produto', 'produtos')} arquivo=${`produtos-${hojeISO()}`} linhas=${linhas} colunas=${[
         { titulo: 'Código', valor: (p) => p.codigo }, { titulo: 'Código ERP', valor: (p) => p.codigo_erp }, { titulo: 'Descrição', valor: (p) => p.descricao, largura: 36 },
         { titulo: 'Categoria', valor: (p) => CATEGORIAS[p.categoria] }, { titulo: 'Grupo', valor: (p) => p.grupo }, { titulo: 'Classif.', valor: (p) => p.classificacao },
@@ -42,7 +45,7 @@ export function TelaProdutos() {
         { titulo: 'Fornecedor principal', valor: (p) => dados.mapa.fornecedor.get(p.fornecedor_padrao_id)?.nome }, { titulo: 'Ativo', valor: (p) => (p.ativo ? 'sim' : 'não') }]} />`} ativos=${[cat.length, grupo.length, classif.length, inativos].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar por código, descrição ou marca" />`}>
       <${MultiEscolha} todos="Todas as categorias" rotulo="Categorias" valor=${cat} aoMudar=${setCat}
         opcoes=${Object.entries(CATEGORIAS).map(([k, v]) => ({ valor: k, rotulo: v }))} />
-      <${MultiEscolha} todos="Todos os grupos" rotulo="Grupos" valor=${grupo} aoMudar=${(v) => { setGrupo(v); setClassif([]); }}
+      <${MultiEscolha} todos="Todos os grupos" rotulo="Grupos" valor=${grupo} aoMudar=${(v) => F.mudar({ grupo: v, classif: [] })}
         opcoes=${grupos.map((g) => ({ valor: g, rotulo: g }))} />
       <${MultiEscolha} todos="Todas as classificações" rotulo="Classificações" valor=${classif} aoMudar=${setClassif}
         opcoes=${classifs.map((c) => ({ valor: c, rotulo: `Classificação ${c}` }))} />

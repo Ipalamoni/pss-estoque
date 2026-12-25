@@ -585,6 +585,7 @@ function App() {
   const [dados, setDados] = useState(null);
   const [rota, setRota] = useState((location.hash || '#inicio').slice(1));
   const [estadoRota, setEstadoRota] = useState(null);
+  const [navSeq, setNavSeq] = useState(0);   // v2.49.1: cada navegação (menu, atalho, voltar) avisa os filtros lembrados
   const [menuAberto, setMenuAberto] = useState(false);
   const [senha, setSenha] = useState(false);
   const [visao, setVisao] = useState(null);
@@ -827,10 +828,10 @@ function App() {
   }
   function voltar() {
     const ant = pilha.current.pop() || 'inicio';
-    voltando.current = true; setEstadoRota(null);
+    voltando.current = true; setEstadoRota(null); setNavSeq((n) => n + 1);
     location.hash = '#' + ant; window.scrollTo(0, 0);
   }
-  function ir(destino, estado = null) { setEstadoRota(estado); if (location.hash.slice(1) === destino) setRota(destino); else location.hash = '#' + destino; window.scrollTo(0, 0); }
+  function ir(destino, estado = null) { setEstadoRota(estado); setNavSeq((n) => n + 1); if (location.hash.slice(1) === destino) setRota(destino); else location.hash = '#' + destino; window.scrollTo(0, 0); }
 
   const telasRef = useRef(null);
   useEffect(() => {   // com o app parado, adianta as telas que esta pessoa pode abrir
@@ -865,7 +866,7 @@ function App() {
   const grupoAtual = (() => { let g = null; for (const m of visiveis) { if (m.grupo) g = m.grupo; else if (m.id === itemAtual.id) return g; } return null; })();
   const Tela = itemAtual.tela;
   telasRef.current = visiveis;
-  const ctx = { quiosque, usuario: atual, real, vendoComo: !!visao, verComo: escolherVisao, papeis, dados, recarregar, ir, voltar, rota: itemAtual.id, garantirHistorico, trilha: { grupo: grupoAtual, titulo: itemAtual.titulo }, estadoRota, setEstadoRota, podeFazer: (a) => pode(papeis, a), api };
+  const ctx = { quiosque, usuario: atual, real, vendoComo: !!visao, verComo: escolherVisao, papeis, dados, recarregar, ir, voltar, rota: itemAtual.id, garantirHistorico, trilha: { grupo: grupoAtual, titulo: itemAtual.titulo }, estadoRota, setEstadoRota, navSeq, podeFazer: (a) => pode(papeis, a), api };
 
   if (quiosque) return html`<${Ctx.Provider} value=${ctx}>
     ${api.modo === 'demo' && html`<div class="faixa-demo">MODO DEMONSTRAÇÃO · dados fictícios
@@ -918,7 +919,7 @@ function App() {
             return html`<button class=${'menu-grupo' + (fechado ? ' fechado' : '')} aria-expanded=${!fechado} onClick=${() => alternarGrupo(m.grupo)}>
               <span>${m.grupo}</span><span class="mg-seta" aria-hidden="true">▾</span></button>`; }
           if (g && gruposFechados.includes(g) && g !== grupoAtual) return null;
-          return html`<a href=${'#' + m.id} title=${m.titulo} class=${'menu-item' + (m.id === itemAtual.id ? ' ativo' : '')} aria-current=${m.id === itemAtual.id ? 'page' : null} onClick=${(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); abrirNovaJanela('#' + m.id); return; } setEstadoRota(null); setMenuAberto(false); }}
+          return html`<a href=${'#' + m.id} title=${m.titulo} class=${'menu-item' + (m.id === itemAtual.id ? ' ativo' : '')} aria-current=${m.id === itemAtual.id ? 'page' : null} onClick=${(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); abrirNovaJanela('#' + m.id); return; } setEstadoRota(null); setNavSeq((n) => n + 1); setMenuAberto(false); }}
             onAuxClick=${(e) => { if (e.button === 1) { e.preventDefault(); abrirNovaJanela('#' + m.id); } }}>
               <${Icone} nome=${m.id} /> <span>${m.titulo}</span></a>`; }); })()}
         <div class="menu-rodape">

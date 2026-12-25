@@ -1,5 +1,5 @@
 // Pedidos de compra: lista, cadastro, detalhe, divergências, PDF / Excel / impressão
-import { html, useRascunho, confirmarDescarte, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Escolher, QtdUnidade, Busca, Etiqueta, Cabecalho, useAcao, confirmar, avisar, n, useHistorico, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useRascunho, confirmarDescarte, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Escolher, QtdUnidade, Busca, Etiqueta, Cabecalho, useAcao, confirmar, avisar, n, useHistorico, Filtros, MultiEscolha, casaVarios, useFiltroSalvo, BotaoLimparItem } from '../ui.js';
 import { STATUS_PEDIDO, numeroPedido, data, dataHora, hojeISO, somarDias, moeda, qtd, num, contem, fator, qu, pl, plural, nomeUsuario, mensagemErro } from '../util.js';
 import { pdfPedido, pdfTabela, salvarPDF, imprimirPDF, excel, pdfBlob, compartilhar } from '../export.js';
 import { Exportar } from '../exportar.js';
@@ -26,14 +26,19 @@ export function SituacaoPedido({ pedido, r }) {
 
 export function TelaPedidos() {
   const { dados, podeFazer, estadoRota, setEstadoRota } = useApp();
-  const [busca, setBusca] = useState('');
-  // visão rápida (uma) + situações (várias, vazio = todas)
-  const [filtro, setFiltro] = useState(STATUS_PEDIDO[estadoRota?.filtro] ? 'todos' : estadoRota?.filtro || 'pendentes');
-  const [situacoes, setSituacoes] = useState(STATUS_PEDIDO[estadoRota?.filtro] ? [estadoRota.filtro] : []);
-  const [de, setDe] = useState('');
+  // visão rápida (uma) + situações (várias, vazio = todas). v2.49.1: lembrados por usuário; busca, datas e fornecedor só
+  // enquanto o sistema está aberto; vindo de cartão/aviso (estadoRota.filtro), vale só nesta visita
+  const LIMPO = { busca: '', filtro: 'todos', situacoes: [], de: '', ate: '', forn: null };
+  const rota = estadoRota?.filtro ? (STATUS_PEDIDO[estadoRota.filtro] ? { filtro: 'todos', situacoes: [estadoRota.filtro] } : { filtro: estadoRota.filtro }) : null;
+  const F = useFiltroSalvo('filtro.pedidos', { padrao: { ...LIMPO, filtro: 'pendentes' }, limpo: LIMPO, memoria: ['busca', 'de', 'ate', 'forn'], rota,
+    validos: { filtro: ['pendentes', 'atrasados', 'semana', 'divergencia', 'divergentes', 'todos'], situacoes: Object.keys(STATUS_PEDIDO), forn: dados.fornecedores.map((f) => f.id) } });
+  const [busca, setBusca] = F.campo('busca');
+  const [filtro, setFiltro] = F.campo('filtro');
+  const [situacoes, setSituacoes] = F.campo('situacoes');
+  const [de, setDe] = F.campo('de');
   useHistorico(de);
-  const [ate, setAte] = useState('');
-  const [forn, setForn] = useState(null);
+  const [ate, setAte] = F.campo('ate');
+  const [forn, setForn] = F.campo('forn');
   const [aberto, setAberto] = useState(estadoRota?.abrir || null);
   const [editando, setEditando] = useState(estadoRota?.novo ? {} : null);
   const [pendencias, setPendencias] = useState(!!estadoRota?.pendencias);
@@ -85,7 +90,7 @@ export function TelaPedidos() {
     </${Cabecalho}>
     ${ultimas && html`<${UltimasCompras} aoFechar=${() => setUltimas(false)} />`}
     <${AvisoRecebimentos} aoVer=${() => setPendencias(true)} />
-    <${Filtros} acoes=${html`<span class="nota">${pl(linhas.length, 'pedido', 'pedidos')}</span>
+    <${Filtros} aoLimpar=${F.ativo && F.limpar} acoes=${html`<span class="nota">${pl(linhas.length, 'pedido', 'pedidos')}</span>
       <${Exportar} tabela="pedidos.telapedidos" titulo="Pedidos de compra" filtros=${pl(linhas.length, 'pedido', 'pedidos')} arquivo=${`pedidos-${hojeISO()}`} colunas=${colExp} linhas=${linhas}
         abas=${abasPedidos} totais=${['', '', '', '', '', '', 'TOTAL', moeda(total), '', '', '', '']} />`} ativos=${[filtro !== 'pendentes', situacoes.length, de, ate, forn].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Nº do pedido ou fornecedor" />`}>
       <select class="entrada" aria-label="Situação do pedido" value=${filtro} onChange=${(e) => setFiltro(e.target.value)}>
@@ -101,7 +106,7 @@ export function TelaPedidos() {
       <label class="campo-inline">Pedido de <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label>
       <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
       <div class="filtro-escolher"><${Escolher} itens=${dados.fornecedores} valor=${forn} aoMudar=${setForn} rotuloDe=${(f) => f.nome} placeholder="Fornecedor (todos)" /></div>
-      ${forn && html`<button class="btn btn-sec" onClick=${() => setForn(null)}>Limpar fornecedor</button>`}
+      ${forn && html`<${BotaoLimparItem} texto="Limpar fornecedor" aoLimpar=${() => setForn(null)} />`}
     </${Filtros}>
     <${Tabela} id="pedidos.telapedidos" linhas=${linhas} aoClicar=${(p) => setAberto(p.id)} ordemInicial=${{ chave: 'id', dir: -1 }}
       colunas=${[
@@ -460,9 +465,9 @@ export function UltimasCompras({ aoFechar, produtoInicial, fornecedorInicial }) 
       arquivo=${`ultimas-compras-${hojeISO()}`} colunas=${colunas} linhas=${linhas} /><span class="espaco"></span><button class="btn btn-sec" onClick=${aoFechar}>Fechar</button>`}>
     <div class="filtros">
       <div class="filtro-escolher"><${Escolher} itens=${dados.produtos} valor=${prod} aoMudar=${setProd} rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`} placeholder="Produto (todos)" /></div>
-      ${prod && html`<button class="btn btn-sec btn-peq" onClick=${() => setProd(null)}>Limpar produto</button>`}
+      ${prod && html`<${BotaoLimparItem} texto="Limpar produto" aoLimpar=${() => setProd(null)} />`}
       <div class="filtro-escolher"><${Escolher} itens=${dados.fornecedores} valor=${forn} aoMudar=${setForn} rotuloDe=${(x) => x.nome} placeholder="Fornecedor (todos)" /></div>
-      ${forn && html`<button class="btn btn-sec btn-peq" onClick=${() => setForn(null)}>Limpar fornecedor</button>`}
+      ${forn && html`<${BotaoLimparItem} texto="Limpar fornecedor" aoLimpar=${() => setForn(null)} />`}
       ${!prod && html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto ou fornecedor" />`}
       <label class="check"><input type="checkbox" checked=${so} onChange=${(e) => setSo(e.target.checked)} /> Só a última de cada produto/fornecedor</label>
     </div>

@@ -4,7 +4,7 @@
 //  - marca "lançado no sistema" / "pendente"
 //  - comprador ou financeiro ajustam a previsão de pagamento (com motivo)
 // =====================================================================
-import { html, useState, useMemo, useEffect, useApp, Tabela, Cartao, Cabecalho, Etiqueta, Busca, useAcao, avisar, useHistorico, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Tabela, Cartao, Cabecalho, Etiqueta, Busca, useAcao, avisar, useHistorico, Filtros, MultiEscolha, casaVarios, limparSe } from '../ui.js';
 import { STATUS_PEDIDO, numeroPedido, data, dataHora, hojeISO, somarDias, moeda, pl, contem, nomeUsuario, formatarDoc } from '../util.js';
 import { PedidoDetalhe, AjustarPagamento } from './pedidos.js';
 import { entregaFin, linhasFinanceiro } from '../resumos.js';
@@ -126,7 +126,8 @@ export function TelaFinanceiro() {
       { titulo: 'Unid.', valor: (x) => x.i.unidade }, { titulo: 'Preço unit.', valor: (x) => Number(x.i.preco_unitario) },
       { titulo: 'Total', valor: (x) => Number(x.i.valor_total) }] },
   ];
-  const limpar = () => { setRapido('todos'); setBusca(''); setPedDe(''); setPedAte(''); setVenDe(''); setVenAte(''); setLanc(''); setEnt([]); };
+  // v2.49.1: "Limpar filtros" padronizado (componente Filtros; aparece só quando há algo filtrado)
+  const limpar = limparSe([[rapido, 'todos', setRapido], [busca, '', setBusca], [pedDe, '', setPedDe], [pedAte, '', setPedAte], [venDe, '', setVenDe], [venAte, '', setVenAte], [lanc, '', setLanc], [ent, [], setEnt]]);
   const pedidoAberto = aberto && dados.pedidos.find((p) => p.id === aberto);
   const pedidoAjustar = ajustar && dados.pedidos.find((p) => p.id === ajustar);
 
@@ -142,7 +143,7 @@ export function TelaFinanceiro() {
     <div class="chips">
       ${Object.entries(RAPIDOS).map(([k, v]) => html`<button class=${'chip' + (rapido === k ? ' ativo' : '')} aria-pressed=${!!(rapido === k)} onClick=${() => setRapido(k)}>${v.t}</button>`)}
     </div>
-    <${Filtros} acoes=${html`<span class="nota">${pl(linhas.length, 'pedido', 'pedidos')}</span>
+    <${Filtros} aoLimpar=${limpar} acoes=${html`<span class="nota">${pl(linhas.length, 'pedido', 'pedidos')}</span>
       <${Exportar} tabela="financeiro.telafinanceiro" titulo="Financeiro - pedidos a pagar" filtros=${filtrosTxt} arquivo=${`financeiro-pedidos-${hoje}`}
         colunas=${colPdf} linhas=${linhas} abas=${abas} totais=${['', '', '', 'TOTAL', moeda(total), '', '', '', '', '', '']} />`} ativos=${[pedDe, pedAte, venDe, venAte, lanc, ent.length].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Nº do pedido ou fornecedor" />`}>
       <label class="campo-inline">Pedido de <input class="entrada" type="date" value=${pedDe} onChange=${(e) => setPedDe(e.target.value)} /></label>
@@ -154,7 +155,6 @@ export function TelaFinanceiro() {
       </select>
       <${MultiEscolha} todos="Entrega: todas" rotulo="Situação da entrega" valor=${ent} aoMudar=${setEnt}
         opcoes=${[['pendente', 'Pendente'], ['parcial', 'Parcial'], ['recebido', 'Recebido'], ['cancelado', 'Cancelado']].map(([k, v]) => ({ valor: k, rotulo: `Entrega: ${v.toLowerCase()}` }))} />
-      <button class="btn btn-sec btn-peq" onClick=${limpar}>Limpar filtros</button>
     </${Filtros}>
     <${Tabela} id="financeiro.telafinanceiro" linhas=${linhas} aoClicar=${(p) => setAberto(p.id)} ordemInicial=${{ chave: 'pgto', dir: 1 }}
       classeLinha=${(p) => (p.alertaEntrega || p.alertaCancelado ? 'linha-alerta' : '')}

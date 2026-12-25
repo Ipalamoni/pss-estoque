@@ -7,6 +7,18 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 25/12/2026 · v2.49.1 (só app; banco não muda) · FILTROS LEMBRADOS POR USUÁRIO + "LIMPAR FILTROS" (decisão 007)
+- Lembram o último filtro de cada pessoa (no usuário, vale em qualquer aparelho): Estoque por local, Posição de estoque,
+  Kardex, Produtos, Painel do comprador, Pedidos de compra, Relatórios (cada relatório o seu, e a aba aberta), Painel
+  de Estoque e Compras (período) e Central de Custos (cada aba o seu, e a aba aberta).
+- Ficam guardados: unidade, local, tipo, categoria, grupo, classificação, situação, usuários, caixinhas, período pronto
+  (Este mês, 30 dias...) e a aba/visão. Só enquanto o sistema está aberto: busca, produto, fornecedor e datas digitadas.
+- Vindo de cartão/aviso/atalho com filtro próprio: vale só naquela visita; abrir pelo menu volta o filtro salvo.
+  "Ver como outro perfil" não grava. Outro usuário no mesmo aparelho não herda o filtro. Sem internet, fica o do aparelho.
+- Botão "Limpar filtros" igual em todas as telas com filtro (aparece só quando há algo filtrado; 44 px; no celular fora
+  da gaveta). O limpo também fica lembrado. Inventário, Contagem e as demais telas só limpam, não lembram.
+  "Limpar produto"/"Limpar fornecedor" com o mesmo visual; o do Financeiro passou para o padrão.
+
 ## 23/12/2026 · v2.48.3 (só app; banco não muda) · REQUISIÇÕES: "IMPRIMIR PARA SEPARAR"
 - Requisições › A atender: botão "Imprimir para separar" (modelo aprovado pelo dono em 23/12). Abre uma janela com as
   requisições em aberto (todas marcadas; dá para desmarcar) e os botões Imprimir e Baixar PDF.

@@ -3,7 +3,7 @@
 // e FICHA do veículo (raio-x: gasto mês a mês, tipos de manutenção, linha do tempo, alertas)
 // =====================================================================
 import { html, useState, useMemo, useEffect, useApp, Cabecalho, Modal, Campo, Numero, Escolher, Busca, Tabela, Cartao, Etiqueta, Carregando,
-  Filtros, MultiEscolha, casaVarios, useAcao, Vazio } from '../ui.js';
+  Filtros, MultiEscolha, casaVarios, useAcao, Vazio, limparSe } from '../ui.js';
 import { data, pl, num, contem, hojeISO, diasEntre } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -61,7 +61,7 @@ export function TelaFrotaVeiculos() {
     <${Cabecalho} titulo="Veículos" sub="Cadastro da frota. Toque num veículo para ver o raio-x: gastos, tipos de manutenção e histórico.">
       <button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Novo veículo</button>
     </${Cabecalho}>
-    <${Filtros} ativos=${[cat.length, uso.length, sit.join() !== 'ativo,parado'].filter(Boolean).length}
+    <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [cat, [], setCat], [uso, [], setUso], [sit, ['ativo', 'parado'], setSit]])} ativos=${[cat.length, uso.length, sit.join() !== 'ativo,parado'].filter(Boolean).length}
       fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Placa, marca, modelo ou responsável" />`}
       acoes=${html`<span class="nota">${pl(linhas.length, 'veículo', 'veículos')}</span>
         <${Exportar} tabela="frota.veiculos" titulo="Cadastro da frota" filtros=${pl(linhas.length, 'veículo', 'veículos')} arquivo=${`frota-${hojeISO()}`} colunas=${exp} linhas=${linhas} />`}>

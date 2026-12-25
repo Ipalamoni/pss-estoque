@@ -4,7 +4,7 @@
 // Fonte: contas a pagar (contas Manutenção corretiva, Manutenção preventiva, Pneus).
 // =====================================================================
 import { html, useState, useApp, Cabecalho, Busca, Tabela, Cartao, Etiqueta, Carregando, Vazio, Abas,
-  Filtros, MultiEscolha, casaVarios, Escolher, useAcao, avisar, confirmar } from '../ui.js';
+  Filtros, MultiEscolha, casaVarios, Escolher, useAcao, avisar, confirmar, limparSe } from '../ui.js';
 import { data, dataHora, pl, num, contem, hojeISO, mensagemErro, nomeUsuario } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -101,7 +101,7 @@ export function TelaFrotaPainel() {
       pend > 0 && { icone: 'frota-apontar', texto: html`<b>${pend}</b> ${pend === 1 ? 'nota' : 'notas'} para apontar`, botao: 'Apontar', acao: () => ir('frota-apontar') },
       placasPend > 0 && { icone: 'frota-placas', texto: html`<b>${placasPend}</b> ${placasPend === 1 ? 'placa' : 'placas'} sem cadastro`, botao: 'Resolver', acao: () => ir('frota-placas') },
     ]} />
-    <${Filtros} ativos=${[grupos.length, usos.join() !== 'empresa', !gerais].filter(Boolean).length}
+    <${Filtros} aoLimpar=${limparSe([[grupos, [], setGrupos], [usos, ['empresa'], setUsos], [gerais, true, setGerais], [ver, 'todas', setVer], [tiposCam, [], setTiposCam], [mes, null, setMes]])} ativos=${[grupos.length, usos.join() !== 'empresa', !gerais].filter(Boolean).length}
       acoes=${html`<${Exportar} titulo=${`Gasto por veículo e mês · ${anoV} · ${rotVer}`} filtros=${BASE_TXT[base]} arquivo=${`frota-veiculo-mes-${anoV}`} colunas=${exp} linhas=${calor} />`}>
       <label class="campo-inline">Ano <select class="entrada" value=${anoV} onChange=${(e) => { setAno(Number(e.target.value)); setMes(null); }}>
         ${(f.anos.length ? f.anos : [anoV]).map((a) => html`<option value=${a}>${a}</option>`)}</select></label>
@@ -220,7 +220,7 @@ export function TelaFrotaApontar() {
   return html`
     <${Cabecalho} titulo="Apontar despesas" sub=${`Notas com entrada a partir de ${data(ini)} precisam do tipo de manutenção (pelo menos um); as de antes podem ser apontadas se quiser. Observação e km são opcionais.`} />
     <${Abas} abas=${[{ id: 'pendentes', icone: 'lapis', titulo: 'Para apontar', conta: pend.length, cor: 'amarelo' }, { id: 'antigas', icone: 'calendario', titulo: `Antes de ${data(ini).slice(0, 5)} (opcional)` }, { id: 'feitas', icone: 'check', titulo: 'Já apontadas' }]} ativa=${aba} aoMudar=${(a) => { setAba(a); setMarcados(new Set()); setMax(60); }} />
-    <${Filtros} ativos=${[veics.length, grupos.length].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Placa, fornecedor, nº da nota ou observação" />`}
+    <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [veics, [], setVeics], [grupos, [], setGrupos]])} ativos=${[veics.length, grupos.length].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Placa, fornecedor, nº da nota ou observação" />`}
       acoes=${html`<span class="nota">${pl(lista.length, 'nota', 'notas')} · ${moeda(lista.reduce((t, s) => t + s.total, 0))}</span>
         ${paraApontar && lista.length > 0 && html`<button class="btn btn-pri btn-peq" onClick=${() => setApontar({ fila: lista, i: 0 })}>Apontar em sequência</button>`}
         <button class=${'btn btn-sec btn-peq' + (varios ? ' ativo' : '')} aria-pressed=${varios} onClick=${() => { setVarios(!varios); setMarcados(new Set()); }}>${varios ? 'Cancelar seleção' : 'Selecionar várias'}</button>`}>

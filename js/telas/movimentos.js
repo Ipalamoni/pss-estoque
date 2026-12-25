@@ -1,5 +1,5 @@
 // Movimentações (extrato do estoque) e correção de lançamentos
-import { html, useState, useMemo, useEffect, useApp, Modal, Campo, Escolher, QtdUnidade, Etiqueta, Cabecalho, Tabela, Carregando, Cartao, useAcao, avisar, n, Filtros, useFiltroMudou, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Modal, Campo, Escolher, QtdUnidade, Etiqueta, Cabecalho, Tabela, Carregando, Cartao, useAcao, avisar, n, Filtros, useFiltroMudou, MultiEscolha, casaVarios, useFiltroSalvo, BotaoLimparItem } from '../ui.js';
 import { veValores, TIPOS_MOV, ETAPAS_TRANSF, MOTIVOS_INVENTARIO, qtd, moeda, data, dataHora, hojeISO, somarDias, fator, numeroPedido, mensagemErro, diaLocal, qu, plural, pl, nomeUsuario } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -15,14 +15,19 @@ const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
 export function TelaMovimentos() {
   const { dados, usuario, podeFazer, api, estadoRota, setEstadoRota, papeis } = useApp();
   const vv = veValores(papeis);   // pesagem/padeiro: sem custo nem valor
-  const [de, setDe] = useState(somarDias(hojeISO(), estadoRota?.produto ? -60 : -7));
-  const [ate, setAte] = useState(hojeISO());
-  const [prod, setProd] = useState(estadoRota?.produto || null);
+  // v2.49.1: tipos, usuários, local e "esconder transferências" ficam no usuário; produto e datas só enquanto o sistema está aberto
+  const LIMPO = { de: somarDias(hojeISO(), -7), ate: hojeISO(), prod: null, tipo: [], usu: [], loc: '', semTransf: false };
+  const rota = estadoRota?.produto || estadoRota?.local ? { ...(estadoRota.produto ? { prod: estadoRota.produto, de: somarDias(hojeISO(), -60) } : {}), ...(estadoRota.local ? { loc: String(estadoRota.local) } : {}) } : null;
+  const F = useFiltroSalvo('filtro.kardex', { padrao: LIMPO, memoria: ['de', 'ate', 'prod'], rota,
+    validos: { tipo: Object.keys(TIPOS_MOV), usu: dados.perfis.map((u) => u.user_id), loc: dados.locais.map((l) => l.id), prod: dados.produtos.map((x) => x.id) } });
+  const [de, setDe] = F.campo('de');
+  const [ate, setAte] = F.campo('ate');
+  const [prod, setProd] = F.campo('prod');
   useEffect(() => { if (estadoRota) setEstadoRota(null); }, []);
-  const [tipo, setTipo] = useState([]);   // vários (vazio = todos)
-  const [usu, setUsu] = useState([]);
-  const [loc, setLoc] = useState(estadoRota?.local || '');
-  const [semTransf, setSemTransf] = useState(false);
+  const [tipo, setTipo] = F.campo('tipo');   // vários (vazio = todos)
+  const [usu, setUsu] = F.campo('usu');
+  const [loc, setLoc] = F.campo('loc');
+  const [semTransf, setSemTransf] = F.campo('semTransf');
   const [movs, setMovs] = useState(null);
   const [aberto, setAberto] = useState(null);
 
@@ -82,11 +87,11 @@ export function TelaMovimentos() {
   return html`
     <${Cabecalho} titulo="Movimentações (kardex)" sub="Extrato de tudo que entrou e saiu, com o saldo depois de cada lançamento. Escolha um produto para ver a ficha dele. Nenhuma linha é apagada: erro se corrige com nova linha." />
     <${AvisoRecebimentos} />
-    <${Filtros} ativos=${[tipo.length, usu.length, loc, semTransf].filter(Boolean).length}
+    <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${[tipo.length, usu.length, loc, semTransf].filter(Boolean).length}
       acoes=${movs && html`<span class="nota">${lista.length} lançamento${lista.length === 1 ? '' : 's'}</span>
         <${Exportar} tabela="movimentos.telamovimentos" titulo=${titulo} filtros=${filtrosTxt} arquivo=${`${pr ? 'kardex-' + pr.codigo : 'movimentacoes'}-${de}-a-${ate}`} colunas=${colExp} linhas=${linhasExp} />`}
       fixo=${html`<div class="filtro-escolher"><${Escolher} itens=${dados.produtos} valor=${prod} aoMudar=${setProd} rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`} placeholder="Produto (todos)" /></div>
-      ${prod && html`<button class="btn-link" onClick=${() => setProd(null)}>limpar</button>`}`}>
+      ${prod && html`<${BotaoLimparItem} texto="Limpar produto" aoLimpar=${() => setProd(null)} />`}`}>
       <label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label>
       <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
       <${MultiEscolha} todos="Todos os tipos" rotulo="Tipos de lançamento" valor=${tipo} aoMudar=${setTipo}

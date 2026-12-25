@@ -1,7 +1,7 @@
 // =====================================================================
 // PAINEL GERENCIAL — visão de estoque, compras e consumo (controladoria e diretoria)
 // =====================================================================
-import { html, useState, useEffect, useMemo, useApp, Cabecalho, Cartao, Carregando, Etiqueta, Tabela, avisar, useHistorico, useFiltroMudou } from '../ui.js';
+import { html, useState, useEffect, useMemo, useApp, Cabecalho, Cartao, Carregando, Etiqueta, Tabela, avisar, useHistorico, useFiltroMudou, useFiltroSalvo } from '../ui.js';
 import { STATUS_ESTOQUE } from '../calc.js';
 import { CATEGORIAS, plural, moeda, num, data, dataHora, hojeISO, somarDias, diasEntre, pl, qtdDupla, numeroPedido, mensagemErro, diaLocal } from '../util.js';
 import { BarrasH, Colunas, BarraParte } from '../graficos.js';
@@ -67,7 +67,9 @@ function totaisPeriodo(dados, movs, Q) {
 
 export function TelaPainel() {
   const { dados, api, ir } = useApp();
-  const [per, setPer] = useState('mes');
+  // v2.49.1: o período escolhido fica no usuário
+  const F = useFiltroSalvo('filtro.painel', { padrao: { per: 'mes' }, validos: { per: ['mes', 'mes_ant', '90', 'ano'] } });
+  const [per, setPer] = F.campo('per');
   const [movs, setMovs] = useState(null);
   const P = periodo(per);
   const A = anterior(per, P);

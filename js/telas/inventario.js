@@ -1,5 +1,5 @@
 // Inventário: contagem física pelo celular e ajuste das diferenças
-import { html, useRascunho, useState, useMemo, useEffect, useApp, Modal, Campo, QtdUnidade, Busca, Etiqueta, Cabecalho, Abas, Tabela, Carregando, useAcao, confirmar, avisar, n, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useRascunho, useState, useMemo, useEffect, useApp, Modal, Campo, QtdUnidade, Busca, Etiqueta, Cabecalho, Abas, Tabela, Carregando, useAcao, confirmar, avisar, n, Filtros, MultiEscolha, casaVarios, limparSe } from '../ui.js';
 import { CATEGORIAS, MOTIVOS_INVENTARIO, qtd, moeda, num, contem, fator, qtdDupla, dataHora, mensagemErro, qu, plural, pl, nomeUsuario, hojeISO } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { SeletorLocal, useLocalInicial } from '../producao-util.js';
@@ -123,7 +123,7 @@ function Contagem({ aoConcluir, inicial }) {
 
   return html`
     <div class="filtros"><${SeletorLocal} valor=${loc} aoMudar=${(v) => setLoc(v)} rotulo="Contando o local" /></div>
-    <${Filtros} ativos=${[cats.length, so].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar item" />`}
+    <${Filtros} aoLimpar=${limparSe([[cats, [], setCats], [busca, '', setBusca], [so, false, setSo]])} ativos=${[cats.length, so].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar item" />`}
       acoes=${html`<span class="nota">${pl(itens.length, 'item', 'itens')}</span>
       <${Exportar} titulo="Folha de contagem de estoque" filtros=${`${pl(itens.length, 'item', 'itens')} · ${dataHora(new Date())}`} arquivo=${`folha-contagem-${hojeISO()}`} linhas=${itens} paisagem=${false}
         colunas=${[{ titulo: 'Código', valor: (p) => p.codigo }, { titulo: 'Produto', valor: (p) => p.descricao, largura: 38 }, { titulo: 'Unid.', valor: (p) => p.unidade_compra || p.unidade_estoque },

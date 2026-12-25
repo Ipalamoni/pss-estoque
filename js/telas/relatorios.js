@@ -1,5 +1,5 @@
 // Relatórios: pedidos, compras por produto, consumo do período, ajustes e correções
-import { html, useState, useMemo, useEffect, useApp, Escolher, Busca, Etiqueta, Cabecalho, Abas, Tabela, Cartao, Carregando, Modal, avisar, useHistorico, Filtros, useFiltroMudou, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Escolher, Busca, Etiqueta, Cabecalho, Abas, Tabela, Cartao, Carregando, Modal, avisar, useHistorico, Filtros, useFiltroMudou, MultiEscolha, casaVarios, useFiltroSalvo, BotaoLimparItem } from '../ui.js';
 import { MP_EMB_LISTA, casaCategoria, textoVarios, CATEGORIAS, STATUS_PEDIDO, TIPOS_MOV, MOTIVOS_INVENTARIO, qtd, num, moeda, data, dataHora, hojeISO, somarDias, diasEntre, numeroPedido, contem, fator, qu, pl, plural, nomeUsuario, mensagemErro } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { resumoPedido, PrazoEtiqueta, PedidoDetalhe, COR_STATUS } from './pedidos.js';
@@ -9,44 +9,56 @@ const primeiroDoMes = () => hojeISO().slice(0, 8) + '01';
 const inicioDia = (iso) => new Date(iso + 'T00:00:00').toISOString();
 
 export function TelaRelatorios() {
-  const [aba, setAba] = useState('pedidos');
-  const [de, setDe] = useState(somarDias(hojeISO(), -30));
-  useHistorico(de);
-  const [ate, setAte] = useState(hojeISO());
-  const periodo = { de, ate, setDe, setAte };
+  // v2.49.1: a aba aberta fica no usuário; cada relatório guarda o próprio filtro (usarRel)
+  const F = useFiltroSalvo('filtro.relatorios', { padrao: { aba: 'pedidos' }, naoFiltro: ['aba'], validos: { aba: ABAS_REL.map((a) => a.id) } });
+  const [aba, setAba] = F.campo('aba');
   return html`
     <${Cabecalho} titulo="Relatórios" />
-    <${Abas} abas=${[{ id: 'pedidos', icone: 'pedidos', titulo: 'Pedidos de compra' }, { id: 'produtos', icone: 'produtos', titulo: 'Compras por produto' },
-      { id: 'recebimentos', icone: 'receber', titulo: 'Recebimentos' }, { id: 'producoes', icone: 'balanca', titulo: 'Produções (pesagem)' },
-      { id: 'consumo', icone: 'saidas', titulo: 'Consumo do período' }, { id: 'ajustes', icone: 'corrigir', titulo: 'Ajustes e correções' }]} ativa=${aba} aoMudar=${setAba} />
-    ${aba === 'pedidos' && html`<${RelPedidos} ...${periodo} />`}
-    ${aba === 'produtos' && html`<${RelComprasProduto} ...${periodo} />`}
-    ${aba === 'recebimentos' && html`<${RelRecebimentos} ...${periodo} />`}
-    ${aba === 'producoes' && html`<${RelProducoes} ...${periodo} />`}
-    ${aba === 'consumo' && html`<${RelConsumo} ...${periodo} />`}
-    ${aba === 'ajustes' && html`<${RelAjustes} ...${periodo} />`}`;
+    <${Abas} abas=${ABAS_REL} ativa=${aba} aoMudar=${setAba} />
+    ${aba === 'pedidos' && html`<${RelPedidos} />`}
+    ${aba === 'produtos' && html`<${RelComprasProduto} />`}
+    ${aba === 'recebimentos' && html`<${RelRecebimentos} />`}
+    ${aba === 'producoes' && html`<${RelProducoes} />`}
+    ${aba === 'consumo' && html`<${RelConsumo} />`}
+    ${aba === 'ajustes' && html`<${RelAjustes} />`}`;
+}
+const ABAS_REL = [{ id: 'pedidos', icone: 'pedidos', titulo: 'Pedidos de compra' }, { id: 'produtos', icone: 'produtos', titulo: 'Compras por produto' },
+  { id: 'recebimentos', icone: 'receber', titulo: 'Recebimentos' }, { id: 'producoes', icone: 'balanca', titulo: 'Produções (pesagem)' },
+  { id: 'consumo', icone: 'saidas', titulo: 'Consumo do período' }, { id: 'ajustes', icone: 'corrigir', titulo: 'Ajustes e correções' }];
+
+// Filtro de cada relatório (v2.49.1): o período pronto (Este mês / 30 / 90 dias) fica no usuário; datas digitadas,
+// busca, produto e fornecedor só enquanto o sistema está aberto. Devolve [F, per] (per vai para a Barra).
+const PERIODOS = { mes: () => primeiroDoMes(), 30: () => somarDias(hojeISO(), -30), 90: () => somarDias(hojeISO(), -90) };
+function usarRel(id, extra = {}, { padrao = {}, memoria = [], validos = {} } = {}) {
+  const LIMPO = { periodo: '30', de: '', ate: '', ...extra };
+  const F = useFiltroSalvo('filtro.relatorio.' + id, { padrao: { ...LIMPO, ...padrao }, limpo: LIMPO, memoria: ['de', 'ate', ...memoria],
+    validos: { periodo: ['mes', '30', '90', ''], ...validos } });
+  const p = F.f.periodo;
+  const de = PERIODOS[p] ? PERIODOS[p]() : (F.f.de || somarDias(hojeISO(), -30));
+  const ate = PERIODOS[p] ? hojeISO() : (F.f.ate || hojeISO());
+  useHistorico(de);
+  return [F, { de, ate, periodo: p, setDe: (v) => F.mudar({ periodo: '', de: v, ate }), setAte: (v) => F.mudar({ periodo: '', ate: v, de }),
+    setPeriodo: (v) => F.mudar({ periodo: v, de: '', ate: '' }), aoLimpar: F.ativo && F.limpar }];
 }
 
 // faixa única de cada aba: período + filtros da aba + (Exportar e Colunas)
-function Barra({ de, ate, setDe, setAte, acoes, ativos = 0, children }) {
-  return html`<${Filtros} resumo=${`Período: ${data(de)} a ${data(ate)}`} ativos=${ativos} acoes=${acoes}>
+function Barra({ de, ate, setDe, setAte, periodo, setPeriodo, aoLimpar, acoes, ativos = 0, children }) {
+  const chip = (v, t) => html`<button class=${'chip' + (periodo === v ? ' ativo' : '')} aria-pressed=${periodo === v} onClick=${() => setPeriodo(v)}>${t}</button>`;
+  return html`<${Filtros} resumo=${`Período: ${data(de)} a ${data(ate)}`} ativos=${ativos} acoes=${acoes} aoLimpar=${aoLimpar}>
       <label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label>
       <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
-      <span class="chips">
-        <button class="chip" onClick=${() => { setDe(primeiroDoMes()); setAte(hojeISO()); }}>Este mês</button>
-        <button class="chip" onClick=${() => { setDe(somarDias(hojeISO(), -30)); setAte(hojeISO()); }}>30 dias</button>
-        <button class="chip" onClick=${() => { setDe(somarDias(hojeISO(), -90)); setAte(hojeISO()); }}>90 dias</button>
-      </span>
+      <span class="chips">${chip('mes', 'Este mês')}${chip('30', '30 dias')}${chip('90', '90 dias')}</span>
       ${children}
     </${Filtros}>`;
 }
 
 // ---------------------------- PEDIDOS -------------------------------
-function RelPedidos({ de, ate, setDe, setAte }) {
-  const per = { de, ate, setDe, setAte };
+function RelPedidos() {
   const { dados } = useApp();
-  const [status, setStatus] = useState([]);   // vários (vazio = todas)
-  const [forn, setForn] = useState(null);
+  const [F, per] = usarRel('pedidos', { status: [], forn: null }, { memoria: ['forn'], validos: { forn: dados.fornecedores.map((f) => f.id) } });
+  const { de, ate } = per;
+  const [status, setStatus] = F.campo('status');   // vários (vazio = todas)
+  const [forn, setForn] = F.campo('forn');
   const [aberto, setAberto] = useState(null);
   const linhas = useMemo(() => dados.pedidos.filter((p) => p.data_pedido >= de && p.data_pedido <= ate && (!forn || p.fornecedor_id === forn)
     && casaVarios(status, p.status))
@@ -67,7 +79,7 @@ function RelPedidos({ de, ate, setDe, setAte }) {
       <${MultiEscolha} todos="Todas as situações" rotulo="Situações do pedido" valor=${status} aoMudar=${setStatus}
         opcoes=${Object.entries(STATUS_PEDIDO).map(([k, t]) => ({ valor: k, rotulo: t }))} />
       <div class="filtro-escolher"><${Escolher} itens=${dados.fornecedores} valor=${forn} aoMudar=${setForn} rotuloDe=${(f) => f.nome} placeholder="Fornecedor (todos)" /></div>
-      ${forn && html`<button class="btn-link" onClick=${() => setForn(null)}>limpar</button>`}
+      ${forn && html`<${BotaoLimparItem} texto="Limpar fornecedor" aoLimpar=${() => setForn(null)} />`}
     </${Barra}>
     <div class="cartoes">
       <${Cartao} titulo="Pedidos no período" valor=${linhas.length} sub=${moeda(total)} />
@@ -89,11 +101,12 @@ function RelPedidos({ de, ate, setDe, setAte }) {
 }
 
 // ---------------------------- COMPRAS POR PRODUTO -------------------
-function RelComprasProduto({ de, ate, setDe, setAte }) {
-  const per = { de, ate, setDe, setAte };
+function RelComprasProduto() {
   const { dados } = useApp();
-  const [busca, setBusca] = useState('');
-  const [cat, setCat] = useState(MP_EMB_LISTA);   // vários (vazio = todas)
+  const [F, per] = usarRel('compras-produto', { busca: '', cat: [] }, { padrao: { cat: MP_EMB_LISTA }, memoria: ['busca'] });
+  const { de, ate } = per;
+  const [busca, setBusca] = F.campo('busca');
+  const [cat, setCat] = F.campo('cat');   // vários (vazio = todas)
   const [aberto, setAberto] = useState(null);
   const ped = dados.mapa;
   const linhas = useMemo(() => dados.pedidoItens.map((i) => {
@@ -167,11 +180,12 @@ function useMovimentos(de, ate, tipos) {
 }
 
 // ---------------------------- CONSUMO -------------------------------
-function RelConsumo({ de, ate, setDe, setAte }) {
-  const per = { de, ate, setDe, setAte };
+function RelConsumo() {
   const { dados } = useApp();
+  const [F, per] = usarRel('consumo', { cat: [] }, { padrao: { cat: MP_EMB_LISTA } });
+  const { de, ate } = per;
   const movs = useMovimentos(de, ate, ['saida_receita', 'saida_avulsa', 'saida_almox', 'correcao']);
-  const [cat, setCat] = useState(MP_EMB_LISTA);   // vários (vazio = todas)
+  const [cat, setCat] = F.campo('cat');   // vários (vazio = todas)
   const dias = Math.max(diasEntre(de, ate) + 1, 1);
   const linhas = useMemo(() => {
     if (!movs) return [];
@@ -215,11 +229,12 @@ function RelConsumo({ de, ate, setDe, setAte }) {
 }
 
 // ---------------------------- AJUSTES E CORREÇÕES -------------------
-function RelAjustes({ de, ate, setDe, setAte }) {
-  const per = { de, ate, setDe, setAte };
+function RelAjustes() {
   const { dados } = useApp();
+  const [F, per] = usarRel('ajustes', { tipo: [] });
+  const { de, ate } = per;
   const movs = useMovimentos(de, ate, ['inventario', 'correcao', 'saida_avulsa']);
-  const [tipo, setTipo] = useState([]);   // vários (vazio = todos)
+  const [tipo, setTipo] = F.campo('tipo');   // vários (vazio = todos)
   const lista = useMemo(() => (movs || []).filter((m) => casaVarios(tipo, m.tipo)), [movs, tipo]);
   const p = (m) => dados.mapa.produto.get(m.produto_id);
   const total = lista.reduce((s, m) => s + Number(m.valor), 0);
@@ -255,10 +270,11 @@ function RelAjustes({ de, ate, setDe, setAte }) {
 }
 
 // ---------------------------- RECEBIMENTOS --------------------------
-function RelRecebimentos({ de, ate, setDe, setAte }) {
-  const per = { de, ate, setDe, setAte };
+function RelRecebimentos() {
   const { dados } = useApp();
-  const [filtro, setFiltro] = useState([]);   // vários (vazio = todos)
+  const [F, per] = usarRel('recebimentos', { filtro: [] }, { validos: { filtro: ['div', 'pend', 'sem'] } });
+  const { de, ate } = per;
+  const [filtro, setFiltro] = F.campo('filtro');   // vários (vazio = todos)
   const [aberto, setAberto] = useState(null);
   const perfil = (id) => dados.mapa.perfil.get(id);
   const lista = useMemo(() => (dados.recebimentos || []).filter((r) => {
@@ -299,9 +315,10 @@ function RelRecebimentos({ de, ate, setDe, setAte }) {
 }
 
 // ---------------------------- PRODUÇÕES (PESAGEM) -------------------
-function RelProducoes({ de, ate, setDe, setAte }) {
-  const per = { de, ate, setDe, setAte };
+function RelProducoes() {
   const { dados, api } = useApp();
+  const [, per] = usarRel('producoes');
+  const { de, ate } = per;
   const [prods, setProds] = useState(null);
   const [aberta, setAberta] = useState(null);
   const movs = useMovimentos(de, ate, ['saida_receita']);

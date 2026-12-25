@@ -7,7 +7,7 @@
 // Cadastro manual (lançamento, produto que voltou a vender) ou pela sugestão do que já veio nos pedidos do ERP.
 // =====================================================================
 import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Modal, Campo, Numero, Escolher, Busca, Etiqueta, Carregando,
-  useAcao, confirmar, avisar, n, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+  useAcao, confirmar, avisar, n, Filtros, MultiEscolha, casaVarios, limparSe } from '../ui.js';
 import { contem, hojeISO, pl, num, mensagemErro, data } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -67,7 +67,7 @@ export function TelaProdutosComerciais() {
       ${pode && sugestoes?.length > 0 && html`<div class="aviso-chip">
         <${Icone} nome="pedidos-erp" tam=${18} /><span>${pl(sugestoes.length, 'produto veio do ERP sem cadastro', 'produtos vieram do ERP sem cadastro')}</span>
         <button type="button" class="btn btn-destaque btn-peq" onClick=${() => setDoErp(true)}>Cadastrar</button></div>`}</div>`}
-    <${Filtros} ativos=${(massas.length ? 1 : 0) + (inativos ? 1 : 0)}
+    <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [massas, [], setMassas], [inativos, false, setInativos]])} ativos=${(massas.length ? 1 : 0) + (inativos ? 1 : 0)}
       fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar por código, nome comercial ou nome da produção" />`}
       acoes=${html`<span class="nota">${pl(linhas.length, 'produto', 'produtos')}</span>
         <${Exportar} tabela="produtos-comerciais.lista" titulo="Produtos comerciais" filtros=${pl(linhas.length, 'produto', 'produtos')} arquivo=${`produtos-comerciais-${hojeISO()}`} linhas=${linhas} colunas=${[

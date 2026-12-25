@@ -1,5 +1,5 @@
 // Auditoria: quem alterou o quê nos cadastros, pedidos, usuários e configurações
-import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Carregando, Etiqueta, avisar, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Carregando, Etiqueta, avisar, Filtros, MultiEscolha, casaVarios, limparSe } from '../ui.js';
 import { dataHora, hojeISO, somarDias, mensagemErro, nomeUsuario, pl } from '../util.js';
 import { mudancas } from '../historico.js';
 import { Exportar } from '../exportar.js';
@@ -23,7 +23,7 @@ export function TelaAuditoria() {
   const lista = useMemo(() => (regs || []).filter((r) => casaVarios(tabela, r.tabela)), [regs, tabela]);
   return html`
     <${Cabecalho} titulo="Auditoria" sub="Registro automático (feito pelo banco) de toda criação e alteração em cadastros, pedidos, programação, usuários e configurações. Não pode ser editado nem apagado." />
-    <${Filtros} acoes=${regs && html`<span class="nota">${pl(lista.length, 'registro', 'registros')}</span>
+    <${Filtros} aoLimpar=${limparSe([[de, somarDias(hojeISO(), -30), setDe], [ate, hojeISO(), setAte], [tabela, [], setTabela]])} acoes=${regs && html`<span class="nota">${pl(lista.length, 'registro', 'registros')}</span>
       <${Exportar} tabela="auditoria.telaauditoria" titulo="Auditoria" filtros=${`${de.split('-').reverse().join('/')} a ${ate.split('-').reverse().join('/')}`} arquivo=${`auditoria-${de}-a-${ate}`} linhas=${lista}
         colunas=${[{ titulo: 'Data/hora', valor: (r) => dataHora(r.data_hora) }, { titulo: 'Usuário', valor: (r) => (r.usuario_id ? nomeUsuario(dados.mapa.perfil.get(r.usuario_id)) : 'sistema'), largura: 28 },
           { titulo: 'Ação', valor: (r) => ACAO[r.acao]?.[0] }, { titulo: 'Onde', valor: (r) => `${TABELAS[r.tabela] || r.tabela} #${r.registro_id}`, largura: 26 },

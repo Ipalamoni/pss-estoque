@@ -4,7 +4,7 @@
 // Números do mesmo cálculo da Posição de estoque (calc.js: consumo médio, prazo real de entrega,
 // mínimo, sugestão de compra) + os pedidos em aberto. Não grava nada.
 // =====================================================================
-import { html, useState, useMemo, useApp, Cabecalho, Cartao, Etiqueta, Tabela, Busca, Filtros, MultiEscolha, casaVarios, Vazio } from '../ui.js';
+import { html, useState, useMemo, useApp, Cabecalho, Cartao, Etiqueta, Tabela, Busca, Filtros, MultiEscolha, casaVarios, Vazio, useFiltroSalvo } from '../ui.js';
 import { CATEGORIAS, CATEGORIAS_CADASTRO, num, moeda, data, hojeISO, somarDias, diasEntre, pl, qu, qtdDupla, numeroPedido, contem, veValores, diaLocal } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -134,9 +134,13 @@ export function calcularComprador(dados, hoje = hojeISO()) {
 export function TelaPainelComprador() {
   const { dados, ir, papeis } = useApp();
   const vv = veValores(papeis);
-  const [sinal, setSinal] = useState('acao');
-  const [cats, setCats] = useState(['materia_prima', 'embalagem']);
-  const [busca, setBusca] = useState('');
+  // v2.49.1: filtros lembrados por usuário (busca só enquanto o sistema está aberto)
+  const LIMPO = { sinal: 'acao', cats: [], busca: '' };
+  const F = useFiltroSalvo('filtro.painel-comprador', { padrao: { ...LIMPO, cats: ['materia_prima', 'embalagem'] }, limpo: LIMPO, memoria: ['busca'],
+    validos: { cats: CATEGORIAS_CADASTRO, sinal: SINAIS.map(([id]) => id) } });
+  const [sinal, setSinal] = F.campo('sinal');
+  const [cats, setCats] = F.campo('cats');
+  const [busca, setBusca] = F.campo('busca');
   const c = useMemo(() => calcularComprador(dados), [dados]);
   const hoje = hojeISO();
   const semHistorico = !c.itens.some((p) => p.media_dia > 0);
@@ -203,7 +207,7 @@ export function TelaPainelComprador() {
       <h3>Precisa de ação <small>(${pl(lista.length, 'item', 'itens')}, do mais urgente para o menos urgente)</small></h3>
       <div class="chips pc-chips" role="group" aria-label="Mostrar">${SINAIS.map(([id, t]) => html`<button type="button" key=${id}
         class=${'chip' + (sinal === id ? ' ativo' : '')} aria-pressed=${sinal === id} onClick=${() => setSinal(id)}>${t}${id !== 'acao' ? ` (${c.sinais[id]})` : ''}</button>`)}</div>
-      <${Filtros} ativos=${(cats.length ? 1 : 0) + (busca ? 1 : 0)}>
+      <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${(cats.length ? 1 : 0) + (busca ? 1 : 0)}>
         <${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto, marca ou grupo…" />
         <${MultiEscolha} todos="Todas as categorias" rotulo="Categorias" valor=${cats} aoMudar=${setCats}
           opcoes=${CATEGORIAS_CADASTRO.map((x) => ({ valor: x, rotulo: CATEGORIAS[x] }))} />

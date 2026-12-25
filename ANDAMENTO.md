@@ -5,6 +5,16 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 25/12/2026 · v2.49.1 NO AR · DECISÃO 007: FILTROS LEMBRADOS + "LIMPAR FILTROS" (só site)
+- Decisão do chat de 25/12 (aprovada pelo dono), registrada em `docs/decisoes/2026-12-25_lembrar-filtros-e-limpar.md`
+  (007, 🟢 IMPLEMENTADO v2.49.1). Hook `useFiltroSalvo` (js/ui.js) sobre `preferencias_usuario`; `limparSe` para as
+  telas que só limpam; sinal `navSeq` (js/app.js) para a visita por atalho terminar quando a pessoa abre pelo menu.
+- Testado no banco de demonstração com os dados de 23/12: Embalagem lembrada ao sair e voltar, recarregar, sair e
+  entrar; limpo lembrado; dois relatórios com filtros e períodos diferentes; Central de Custos e Painel lembrados;
+  atalho "Itens zerados ou críticos" vale só na visita; outro usuário não herda; Excel sai com o filtro da tela.
+  390/800/1280 px nos dois temas, sem erros.
+- Pendente com o dono/chat: conferir no ar ("PRONTO PARA O CHAT CONFERIR").
+
 ## ✅ 23/12/2026 · v2.48.2 · CONSUMO NO SETOR COM BUSCA E MATÉRIA-PRIMA NO TOPO · PUBLICADA (só site)
 - Dono: o Juliano (engenheiro) não conseguia dar baixa no consumo de Sunset, gergelim branco, gergelim preto e fubá.
   Conferido no banco real: produtos, saldos no PCP e acesso dele certos. Na cópia dos dados reais (backup de 23/12),

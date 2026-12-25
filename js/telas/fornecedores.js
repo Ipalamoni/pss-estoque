@@ -1,5 +1,5 @@
 // Cadastro de fornecedores
-import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Busca, Etiqueta, Cabecalho, useAcao, confirmar, n, Filtros } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Busca, Etiqueta, Cabecalho, useAcao, confirmar, n, Filtros, limparSe } from '../ui.js';
 import { contem, hojeISO, pl, formatarDoc, mascaraDoc, docLimpo, problemaDoc, rotuloDoc, TIPOS_PESSOA } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -23,7 +23,7 @@ export function TelaFornecedores() {
     </${Cabecalho}>
     ${pre.length > 0 && html`<div class="alerta alerta-pre"><b>${pre.length === 1 ? '1 fornecedor pré-cadastrado' : `${pre.length} fornecedores pré-cadastrados`} no recebimento.</b> ${pode ? 'Abra, complete e salve:' : 'O comprador vai completar:'}
       <span class="pre-lista">${pre.map((f) => html`<button type="button" class="chip" key=${f.id} onClick=${() => setEditando(f)}>${f.nome}</button>`)}</span></div>`}
-    <${Filtros} acoes=${html`<span class="nota">${pl(linhas.length, 'fornecedor', 'fornecedores')}</span>
+    <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [inativos, false, setInativos]])} acoes=${html`<span class="nota">${pl(linhas.length, 'fornecedor', 'fornecedores')}</span>
       <${Exportar} tabela="fornecedores.telafornecedores" titulo="Cadastro de fornecedores" filtros=${pl(linhas.length, 'fornecedor', 'fornecedores')} arquivo=${`fornecedores-${hojeISO()}`} linhas=${linhas} colunas=${[
         { titulo: 'Nome fantasia', valor: (f) => f.nome, largura: 28 }, { titulo: 'Razão social', valor: (f) => f.razao_social, largura: 32 }, { titulo: 'Tipo', valor: (f) => (f.tipo_pessoa === 'PF' ? 'Pessoa física' : 'Pessoa jurídica') }, { titulo: 'CNPJ / CPF', valor: (f) => formatarDoc(f.cnpj, f.tipo_pessoa), largura: 20 },
         { titulo: 'Inscr. estadual', valor: (f) => f.inscricao_estadual }, { titulo: 'Contato', valor: (f) => f.contato }, { titulo: 'Telefone', valor: (f) => f.telefone },

@@ -3,7 +3,7 @@
 // =====================================================================
 import { html, render, useState, useEffect, useRef, useMemo, createContext, useContext } from './vendor/preact-htm.js';
 import { lerNumero, unidadesDoProduto, contem, ordenar, qtd } from './util.js';
-import { usePreferencia, salvarPreferencia } from './preferencias.js';
+import { usePreferencia, salvarPreferencia, lerMemoria, guardarMemoria } from './preferencias.js';
 import { Icone } from './icones.js';
 
 export { html, render, useState, useEffect, useRef, useMemo, createContext, useContext };
@@ -294,17 +294,111 @@ export function useCelular(px = 640) {
     return () => (q.removeEventListener ? q.removeEventListener('change', f) : q.removeListener(f)); }, []);
   return cel;
 }
-export function Filtros({ ativos = 0, fixo, resumo, children, rotulo = 'Filtros', acoes }) {
+// =====================================================================
+// v2.49.1 (decisão do chat 25/12): FILTROS LEMBRADOS + "LIMPAR FILTROS"
+// useFiltroSalvo(chave, { padrao, limpo, memoria, rota, validos, naoFiltro, lembrar })
+//  - padrao: filtro inicial de quem NUNCA mexeu · limpo: como fica ao "Limpar filtros" (padrão: tudo "Todos")
+//  - memoria: campos que valem só enquanto o sistema está aberto (busca, produto, fornecedor, datas digitadas)
+//  - os demais vão para a preferência do usuário (preferencias_usuario › chave), ~1 s depois da última mudança
+//  - rota: filtro vindo de cartão/aviso/atalho (estadoRota): vale só naquela visita e não troca o salvo
+//  - validos: { campo: lista de valores que existem/o usuário pode ver } (o resto é ignorado sem erro)
+//  - naoFiltro: campos guardados que NÃO são filtro (aba/visão): "Limpar" não mexe neles
+//  - lembrar: false = tela que não lembra (Inventário, Contagem...): só estado da tela + Limpar
+// Devolve { f, campo(k) => [valor, mudar], mudar(obj), limpar, ativo }.
+// =====================================================================
+const _mesmoTipo = (a, b) => (Array.isArray(a) ? Array.isArray(b) : b === null || a === null || typeof a === typeof b);
+export function useFiltroSalvo(chave, { padrao = {}, limpo, memoria = [], rota = null, validos = {}, naoFiltro = [], lembrar = true } = {}) {
+  const app = useApp() || {};
+  const uid = app.real?.user_id || app.usuario?.user_id || '';
+  const base = limpo || padrao;
+  const salvoBruto = usePreferencia(chave, undefined);
+  const salvo = lembrar ? salvoBruto : undefined;
+  const visitaRota = useRef(!!rota);
+  const tocado = useRef(false);
+  const memCampos = lembrar ? memoria : [];
+  function montar() {
+    if (visitaRota.current) return { ...padrao, ...rota };
+    const ini = { ...padrao };
+    if (salvo && typeof salvo === 'object') {
+      Object.assign(ini, Object.fromEntries(Object.keys(base).filter((k) => !memCampos.includes(k)).map((k) => [k, base[k]])));
+      for (const [k, v] of Object.entries(salvo)) if (k in base && !memCampos.includes(k) && _mesmoTipo(base[k], v)) ini[k] = v;
+    }
+    const m = lembrar ? lerMemoria(chave) : null;
+    if (m) for (const k of memCampos) if (k in m && _mesmoTipo(base[k], m[k])) ini[k] = m[k];
+    return ini;
+  }
+  const [f, setF] = useState(montar);
+  // atalho com filtro próprio (estadoRota) vale só nesta visita; nova navegação para a mesma tela (menu, outro atalho)
+  // começa outra visita: sem atalho volta o filtro salvo
+  const navAntes = useRef(app.navSeq);
+  useEffect(() => {
+    if (navAntes.current === app.navSeq) return;
+    navAntes.current = app.navSeq; visitaRota.current = !!rota; tocado.current = false; setF(montar());
+  }, [app.navSeq]);
+  // preferências chegam do banco depois da tela abrir: aplica, mas nunca por cima do que a pessoa já mexeu
+  useEffect(() => { if (lembrar && !tocado.current && !visitaRota.current) setF(montar()); }, [JSON.stringify(salvo), uid]);
+  // grava ~1 s depois da última mudança, só se mudou; nunca em "ver como outro perfil" nem na visita por atalho
+  const pendente = useRef(null);
+  const gravar = () => { if (!pendente.current) return; const v = pendente.current; pendente.current = null; if (JSON.stringify(v) !== JSON.stringify(salvoBruto)) salvarPreferencia(chave, v); };
+  useEffect(() => {
+    if (!lembrar || !tocado.current || visitaRota.current || app.vendoComo) return undefined;
+    guardarMemoria(chave, Object.fromEntries(memCampos.map((k) => [k, f[k]])));
+    const v = Object.fromEntries(Object.keys(base).filter((k) => !memCampos.includes(k)).map((k) => [k, f[k]]));
+    if (JSON.stringify(v) === JSON.stringify(salvoBruto)) { pendente.current = null; return undefined; }
+    pendente.current = v;
+    const t = setTimeout(gravar, 1000);
+    return () => clearTimeout(t);
+  }, [JSON.stringify(f)]);
+  useEffect(() => () => gravar(), []);   // saiu da tela antes de 1 s: grava na hora
+  // valor salvo que não existe mais (ou que a pessoa não pode ver) é ignorado
+  const vis = { ...f };
+  for (const [k, lista] of Object.entries(validos)) {
+    if (!lista) continue;
+    const ok = new Set(lista.map(String));
+    if (Array.isArray(vis[k])) vis[k] = vis[k].filter((x) => ok.has(String(x)));
+    else if (vis[k] !== null && vis[k] !== '' && vis[k] !== undefined && vis[k] !== base[k] && !ok.has(String(vis[k]))) vis[k] = base[k];
+  }
+  const mudar = (obj) => { tocado.current = true; setF((x) => ({ ...x, ...(typeof obj === 'function' ? obj(x) : obj) })); };
+  const campos = Object.keys(base).filter((k) => !naoFiltro.includes(k));
+  const ativo = campos.some((k) => JSON.stringify(vis[k] ?? null) !== JSON.stringify(base[k] ?? null));
+  const limpar = () => mudar(Object.fromEntries(campos.map((k) => [k, base[k]])));
+  const campo = (k) => [vis[k], (v) => mudar((x) => ({ [k]: typeof v === 'function' ? v(x[k]) : v }))];
+  return { f: vis, campo, mudar, limpar, ativo };
+}
+
+// Botão "Limpar filtros" (o mesmo em todas as telas; aparece só quando há algo filtrado)
+export function BotaoLimpar({ aoLimpar, peq }) {
+  if (!aoLimpar) return null;
+  return html`<button type="button" class=${'btn btn-sec btn-limpar-filtros' + (peq ? ' btn-peq' : '')} onClick=${aoLimpar} title="Tirar todos os filtros">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg> Limpar filtros</button>`;
+}
+
+// Telas que NÃO lembram o filtro: [[valor atual, padrão da tela, mudar], ...] -> função "Limpar filtros" (ou null se nada filtrado)
+export function limparSe(pares) {
+  const iguais = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  if (pares.every(([v, pad]) => iguais(v, pad))) return null;
+  return () => pares.forEach(([v, pad, mudar]) => { if (!iguais(v, pad)) mudar(pad); });
+}
+
+// "Limpar produto" / "Limpar fornecedor": mesmo visual do Limpar filtros (padronizado na v2.49.1)
+export function BotaoLimparItem({ texto, aoLimpar }) {
+  return html`<button type="button" class="btn btn-sec btn-peq btn-limpar-filtros" onClick=${aoLimpar}>
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg> ${texto}</button>`;
+}
+
+export function Filtros({ ativos = 0, fixo, resumo, children, rotulo = 'Filtros', acoes, aoLimpar }) {
   // acoes: contagem + Exportar + Colunas na MESMA faixa dos filtros (relatórios: o máximo de espaço para a tabela)
   const cel = useCelular();
   const [aberto, setAberto] = useState(false);
   const ladoDireito = acoes && html`<div class="filtros-acoes">${acoes}</div>`;
-  if (!cel) return html`<div class=${'filtros' + (acoes ? ' filtros-com-acoes' : '')}>${fixo}${children}${ladoDireito}</div>`;
+  const limparBtn = aoLimpar ? html`<${BotaoLimpar} aoLimpar=${aoLimpar} />` : null;
+  if (!cel) return html`<div class=${'filtros' + (acoes ? ' filtros-com-acoes' : '')}>${fixo}${children}${limparBtn}${ladoDireito}</div>`;
   return html`<div class=${'filtros filtros-cel' + (fixo ? ' com-fixo' : '')}>
     ${fixo}
     <button type="button" class=${'btn btn-sec btn-filtros' + (ativos ? ' com-filtro' : '')} aria-expanded=${aberto} onClick=${() => setAberto(!aberto)}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
       <span class="bf-txt">${resumo || rotulo}</span>${ativos ? html`<span class="bf-n">${ativos}</span>` : ''} <span class="seta-filtros">${aberto ? '▲' : '▼'}</span></button>
+    ${limparBtn}
     ${aberto && html`<div class="filtros-gaveta">${children}
       <button type="button" class="btn btn-pri btn-peq bf-ok" onClick=${() => setAberto(false)}>Ver resultado</button></div>`}
     ${ladoDireito}

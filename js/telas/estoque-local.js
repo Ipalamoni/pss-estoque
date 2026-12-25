@@ -5,7 +5,7 @@
 // somado; numa unidade/local, soma no destino ("chegando") e na origem
 // aparece só como aviso ("saindo").
 // =====================================================================
-import { html, useState, useMemo, useApp, Cabecalho, Abas, Busca, Tabela, Etiqueta, Vazio, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useMemo, useApp, Cabecalho, Abas, Busca, Tabela, Etiqueta, Vazio, Filtros, MultiEscolha, casaVarios, useFiltroSalvo } from '../ui.js';
 import { MP_EMB_LISTA, casaCategoria, textoVarios, num, qu, moeda, contem, TIPOS_PRODUTO, tipoProduto, operaLocal, ehGestao, dataHora, pl, SITUACAO_TRANSF } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { nomeLocal, minutos, tempoTexto } from '../producao-util.js';
@@ -19,17 +19,22 @@ export function TelaEstoqueLocal() {
   const { dados, papeis, podeFazer, estadoRota } = useApp();
   const gestao = ehGestao(papeis);
   const verCusto = podeFazer('custos');
-  const [visao, setVisao] = useState(estadoRota?.visao || 'resumo');
-  const [unid, setUnid] = useState([]);       // listas: vazia = todos
-  const [loc, setLoc] = useState([]);
-  const [tipo, setTipo] = useState(MP_EMB_LISTA);
-  const [busca, setBusca] = useState('');
-  const [soSaldo, setSoSaldo] = useState(true);
-  const [soMov, setSoMov] = useState(false);
+  // v2.49.1: filtros lembrados por usuário (listas: vazia = todos); busca só enquanto o sistema está aberto
+  const permitidos = dados.locais.filter((l) => l.ativo && (gestao || operaLocal(papeis, l)));
+  const LIMPO = { visao: 'resumo', unid: [], loc: [], tipo: [], busca: '', soSaldo: true, soMov: false };
+  const F = useFiltroSalvo('filtro.estoque-local', { padrao: { ...LIMPO, tipo: MP_EMB_LISTA }, limpo: LIMPO, memoria: ['busca'], naoFiltro: ['visao'],
+    rota: estadoRota?.visao ? { visao: estadoRota.visao } : null,
+    validos: { unid: dados.unidades.filter((u) => u.ativa).map((u) => u.id), loc: permitidos.map((l) => l.id), tipo: Object.keys(TIPOS_PRODUTO), visao: VISOES.map((v) => v.id) } });
+  const [visao, setVisao] = F.campo('visao');
+  const [unid] = F.campo('unid');
+  const [loc, setLoc] = F.campo('loc');
+  const [tipo, setTipo] = F.campo('tipo');
+  const [busca, setBusca] = F.campo('busca');
+  const [soSaldo, setSoSaldo] = F.campo('soSaldo');
+  const [soMov, setSoMov] = F.campo('soMov');
   const multi = dados.unidades.filter((u) => u.ativa).length > 1;
 
   // locais que a pessoa pode ver (gestão vê todos; operador vê os seus)
-  const permitidos = dados.locais.filter((l) => l.ativo && (gestao || operaLocal(papeis, l)));
   const locaisDaUnid = permitidos.filter((l) => casaVarios(unid, l.unidade_id));
   const escopo = locaisDaUnid.filter((l) => casaVarios(loc, l.id));
   const ids = new Set(escopo.map((l) => l.id));
@@ -69,8 +74,8 @@ export function TelaEstoqueLocal() {
   const nFiltros = [unid.length, loc.length, tipo.length, !soSaldo, soMov].filter(Boolean).length;
   const unidades = dados.unidades.filter((u) => u.ativa);
   // filtros + (contagem, Exportar, Colunas) numa faixa só: cada formato passa as ações dele
-  const barra = (acoes) => html`<${Filtros} ativos=${nFiltros} acoes=${acoes} fixo=${html`<div class="busca"><${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto, grupo, marca" /></div>`}>
-    ${multi && html`<${MultiEscolha} todos="Todas as unidades" rotulo="Unidades" valor=${unid} aoMudar=${(v) => { setUnid(v); setLoc([]); }}
+  const barra = (acoes) => html`<${Filtros} ativos=${nFiltros} acoes=${acoes} aoLimpar=${F.ativo && F.limpar} fixo=${html`<div class="busca"><${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto, grupo, marca" /></div>`}>
+    ${multi && html`<${MultiEscolha} todos="Todas as unidades" rotulo="Unidades" valor=${unid} aoMudar=${(v) => F.mudar({ unid: v, loc: [] })}
       opcoes=${unidades.map((u) => ({ valor: String(u.id), rotulo: u.nome }))} />`}
     <${MultiEscolha} todos=${gestao ? 'Todos os locais' : 'Todos os meus locais'} rotulo="Locais" valor=${loc} aoMudar=${setLoc}
       opcoes=${locaisDaUnid.map((l) => ({ valor: String(l.id), rotulo: nomeLocal(dados, l.id) }))} />

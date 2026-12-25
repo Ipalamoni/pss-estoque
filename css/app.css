@@ -2637,3 +2637,7 @@ h3:has(> .pg-macs) { flex-wrap: wrap; }
 .req-imp-lista { display: flex; flex-direction: column; gap: 2px; }
 .req-imp-item { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-bottom: 1px solid var(--borda); cursor: pointer; }
 .req-imp-item input { width: 20px; height: 20px; flex: none; }
+/* ===== VERSÃO 2.49.1 — "Limpar filtros" igual em todas as telas (decisão do chat 25/12) ===== */
+.btn-limpar-filtros { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; white-space: nowrap; }
+.btn-limpar-filtros.btn-peq { min-height: 44px; }
+.filtros-cel .btn-limpar-filtros { flex: none; }

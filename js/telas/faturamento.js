@@ -5,7 +5,7 @@
 //  · Simulação: troca a ordem dos pedidos e vê o que passa a faturar (a ordem salva é de todos, com quem mudou)
 // Os dados vêm de UMA função do banco (faturamento_dados), que confere a permissão.
 // =====================================================================
-import { html, useState, useEffect, useRef, useMemo, useApp, Cabecalho, Cartao, Etiqueta, Tabela, Busca, Filtros, MultiEscolha, casaVarios, Carregando, Vazio, Modal, Abas, useAcao } from '../ui.js';
+import { html, useState, useEffect, useRef, useMemo, useApp, Cabecalho, Cartao, Etiqueta, Tabela, Busca, Filtros, MultiEscolha, casaVarios, Carregando, Vazio, Modal, Abas, useAcao, limparSe } from '../ui.js';
 import { data, dataHora, hojeISO, diasEntre, mensagemErro, pl, num, moeda } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
@@ -104,7 +104,7 @@ export function TelaFatPendentes() {
       <${Cartao} titulo="Há 2 dias ou mais" valor=${num(tot.atrasados, 0)} sub=${tot.velho ? `o mais antigo: ${pl(tot.velho, 'dia', 'dias')}` : 'nenhum pedido antigo'}
         cor=${tot.atrasados ? 'c-laranja' : 'c-verde'} aoClicar=${() => { setMinDias(2); setAba('pedidos'); }} />
     </div>
-    <${Filtros} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Pedido, cliente ou produto…" />`} ativos=${ativos}
+    <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [de, '', setDe], [ate, '', setAte], [clientes, [], setClientes], [produtos, [], setProdutos], [minDias, 0, setMinDias]])} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Pedido, cliente ou produto…" />`} ativos=${ativos}
       acoes=${html`<span class="nota">${pl(lista.length, 'pedido', 'pedidos')}</span>`}>
       <label class="campo-inline">Pedido de <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label>
       <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
@@ -176,7 +176,7 @@ export function TelaFatHoje() {
     <${Resumo} r=${calc.resumo} aoVer=${(s) => { setMostrar(s ? [s] : []); setAba('pedidos'); }} np=${calc.naoParam.length} aoNP=${() => setAba('np')} />
     <${Abas} abas=${[{ id: 'pedidos', icone: 'pedidos', titulo: 'Por pedido' }, { id: 'massas', icone: 'masseira', titulo: 'Por massa (pedido × produção)' }, { id: 'np', icone: 'aviso', titulo: 'Não parametrizados', conta: calc.naoParam.length, cor: 'amarelo' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'pedidos' && html`
-      <${Filtros} ativos=${mostrar.length}>
+      <${Filtros} aoLimpar=${limparSe([[mostrar, [], setMostrar]])} ativos=${mostrar.length}>
         <${MultiEscolha} todos="Todas as situações" rotulo="Situação" valor=${mostrar} aoMudar=${setMostrar}
           opcoes=${[{ valor: 'fatura', rotulo: 'Fatura hoje' }, { valor: 'parcial', rotulo: 'Parcial' }, { valor: 'nao', rotulo: 'Não fatura hoje' }]} />
       </${Filtros}>

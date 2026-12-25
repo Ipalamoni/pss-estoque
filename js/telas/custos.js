@@ -7,7 +7,7 @@
 //   ex.: 100 kg a R$ 1,00 → saem 50 → ficam 50 a R$ 1,00 → entram 100 a R$ 1,10
 //        → médio = (50×1,00 + 100×1,10) ÷ 150 = R$ 1,0667/kg
 // =====================================================================
-import { html, useState, useEffect, useMemo, useApp, Tabela, Modal, Cartao, Cabecalho, Etiqueta, Busca, Abas, Carregando, avisar, Filtros, MultiEscolha } from '../ui.js';
+import { html, useState, useEffect, useMemo, useApp, Tabela, Modal, Cartao, Cabecalho, Etiqueta, Busca, Abas, Carregando, avisar, Filtros, MultiEscolha, useFiltroSalvo } from '../ui.js';
 import { MP_EMB_LISTA, casaCategoria, textoVarios, CATEGORIAS, data, dataHora, hojeISO, num, qtd, moeda, pl, contem, numeroPedido, mensagemErro } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { CustoProdutoAcabado, EstoqueValorizado, AvulsasPerdas } from './custos-producao.js';
@@ -29,7 +29,9 @@ function useCustos() {
 }
 
 export function TelaCustos() {
-  const [aba, setAba] = useState('produtos');
+  // v2.49.1: a aba aberta e o filtro de cada aba ficam no usuário
+  const FA = useFiltroSalvo('filtro.custos', { padrao: { aba: 'produtos' }, naoFiltro: ['aba'], validos: { aba: ['produtos', 'fichas', 'acabado', 'valorizado', 'perdas'] } });
+  const [aba, setAba] = FA.campo('aba');
   const ult = useCustos();
   return html`
     <${Cabecalho} titulo="Central de Custos" sub="Matéria-prima, receitas, produto acabado, estoque valorizado e perdas. Visível só para a controladoria e a diretoria." />
@@ -42,9 +44,11 @@ export function TelaCustos() {
 // ------------------------------- PRODUTOS ----------------------------
 function CustosProdutos({ ult }) {
   const { dados } = useApp();
-  const [cat, setCat] = useState(MP_EMB_LISTA);   // vários (vazio = todas)
-  const [busca, setBusca] = useState('');
-  const [inativos, setInativos] = useState(false);
+  const F = useFiltroSalvo('filtro.custos.produtos', { padrao: { cat: MP_EMB_LISTA, busca: '', inativos: false }, limpo: { cat: [], busca: '', inativos: false },
+    memoria: ['busca'], validos: { cat: Object.keys(CATEGORIAS) } });
+  const [cat, setCat] = F.campo('cat');   // vários (vazio = todas)
+  const [busca, setBusca] = F.campo('busca');
+  const [inativos, setInativos] = F.campo('inativos');
   const linhas = useMemo(() => dados.produtos.filter((p) => (inativos || p.ativo) && casaCategoria(cat, p.categoria)
       && contem(`${p.codigo} ${p.descricao} ${p.grupo || ''} ${p.classificacao || ''} ${p.marca || ''}`, busca))
     .map((p) => { const u = ult.get(p.id); const uc = u ? Number(u.ultimo_custo) : null; const cm = Number(p.custo_medio || 0);
@@ -74,7 +78,7 @@ function CustosProdutos({ ult }) {
       <${Cartao} titulo="Último custo acima do médio (+5%)" valor=${subiram} cor=${subiram ? 'c-laranja' : ''} sub="preço subiu na última compra" />
       <${Cartao} titulo="Sem custo de compra" valor=${semCusto} cor=${semCusto ? 'c-laranja' : ''} sub="ainda sem entrada com preço" />
     </div>
-    <${Filtros} ativos=${[cat.length, inativos].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Código, produto, grupo, classificação ou marca" />`}
+    <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${[cat.length, inativos].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Código, produto, grupo, classificação ou marca" />`}
       acoes=${html`<span class="nota">${pl(linhas.length, 'produto', 'produtos')}</span>
       <${Exportar} tabela="custos.custosprodutos" titulo="Gestão de custos - produtos" filtros=${`${textoVarios(cat, CATEGORIAS, 'Todas as categorias')} · ${pl(linhas.length, 'produto', 'produtos')}`}
         arquivo=${`custos-produtos-${hojeISO()}`} colunas=${colExp} linhas=${linhas} />`}>
@@ -118,7 +122,8 @@ export function custoDaFicha(ficha, dados, ult) {
 
 function CustosFichas({ ult }) {
   const { dados } = useApp();
-  const [busca, setBusca] = useState('');
+  const F = useFiltroSalvo('filtro.custos.fichas', { padrao: { busca: '' }, memoria: ['busca'] });
+  const [busca, setBusca] = F.campo('busca');
   const [aberta, setAberta] = useState(null);
   const linhas = useMemo(() => dados.fichas.filter((f) => f.ativo && contem(`${f.codigo} ${f.nome} ${f.produto_final || ''}`, busca))
     .map((f) => ({ ...f, c: custoDaFicha(f, dados, ult) })), [dados, ult, busca]);
@@ -141,7 +146,7 @@ function CustosFichas({ ult }) {
   ];
   const fichaAberta = aberta && linhas.find((f) => f.id === aberta);
   return html`
-    <${Filtros} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Receita ou produto acabado" />`}
+    <${Filtros} aoLimpar=${F.ativo && F.limpar} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Receita ou produto acabado" />`}
       acoes=${html`<span class="nota">${pl(linhas.length, 'receita', 'receitas')}</span>
       <${Exportar} tabela="custos.custosfichas" titulo="Gestão de custos - fichas" filtros=${pl(linhas.length, 'receita', 'receitas')} arquivo=${`custos-fichas-${hojeISO()}`} colunas=${colExp} linhas=${linhas} abas=${abasExcel} />`} />
     <${Tabela} id="custos.custosfichas" linhas=${linhas} aoClicar=${(f) => setAberta(f.id)} ordemInicial=${{ chave: 'nome', dir: 1 }}

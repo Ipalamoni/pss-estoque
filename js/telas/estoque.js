@@ -1,5 +1,5 @@
 // Posição de estoque: saldo, valor, consumo médio, cobertura, mínimos, sugestão de compra
-import { html, useState, useMemo, useEffect, useApp, Modal, Busca, Etiqueta, Cabecalho, Tabela, avisar, Filtros, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Modal, Busca, Etiqueta, Cabecalho, Tabela, avisar, Filtros, MultiEscolha, casaVarios, useFiltroSalvo } from '../ui.js';
 import { STATUS_ESTOQUE } from '../calc.js';
 import { veValores, CATEGORIAS, qtd, num, moeda, contem, qtdDupla, dataHora, hojeISO, mensagemErro, qu, plural, pl } from '../util.js';
 import { pdfTabela } from '../export.js';
@@ -13,14 +13,21 @@ export function TelaEstoque() {
   const { dados, estadoRota, setEstadoRota, ir, papeis } = useApp();
   const vv = veValores(papeis);   // pesagem/padeiro: sem custo nem valor
   // filtros de vários (lista vazia = todos). Padrão: matéria-prima e embalagem (o resto quase não se usa)
-  const [cats, setCats] = useState(() => (estadoRota?.categoria ? [estadoRota.categoria] : ['materia_prima', 'embalagem']));
-  const [status, setStatus] = useState(() => (estadoRota?.status === 'alerta' ? ['zerado', 'critico'] : estadoRota?.status ? [estadoRota.status] : []));
-  const [busca, setBusca] = useState('');
+  // v2.49.1: filtros lembrados por usuário; vindo de cartão/aviso (estadoRota), vale só nesta visita
+  const rota = estadoRota?.categoria || estadoRota?.status ? {
+    ...(estadoRota.categoria ? { cats: [estadoRota.categoria] } : {}),
+    ...(estadoRota.status ? { status: estadoRota.status === 'alerta' ? ['zerado', 'critico'] : [estadoRota.status] } : {}) } : null;
+  const LIMPO = { agrupar: false, cats: [], status: [], grupo: [], classif: [], busca: '' };
+  const F = useFiltroSalvo('filtro.posicao-estoque', { padrao: { ...LIMPO, cats: ['materia_prima', 'embalagem'] }, limpo: LIMPO, memoria: ['busca'], naoFiltro: ['agrupar'], rota,
+    validos: { cats: Object.keys(CATEGORIAS), status: Object.keys(STATUS_ESTOQUE) } });
+  const [cats, setCats] = F.campo('cats');
+  const [status, setStatus] = F.campo('status');
+  const [busca, setBusca] = F.campo('busca');
   const [completo, setCompleto] = useState(window.innerWidth > 760);
   const [aberto, setAberto] = useState(null);
-  const [grupo, setGrupo] = useState([]);
-  const [classif, setClassif] = useState([]);
-  const [agrupar, setAgrupar] = useState(false);
+  const [grupo, setGrupo] = F.campo('grupo');
+  const [classif, setClassif] = F.campo('classif');
+  const [agrupar, setAgrupar] = F.campo('agrupar');
   useEffect(() => { if (estadoRota) setEstadoRota(null); }, []);
   const distintos = (l, c) => [...new Set(l.map((x) => x[c]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const grupos = distintos(dados.produtos, 'grupo');
@@ -93,7 +100,7 @@ export function TelaEstoque() {
   return html`
     <${Cabecalho} titulo="Posição de estoque" sub=${`Atualizado em ${dataHora(dados.carregadoEm)} · consumo médio dos últimos ${params.janela_consumo_dias || 90} dias`} />
     <${AvisoRecebimentos} />
-    <${Filtros} ativos=${[status.length, grupo.length, classif.length, cats.length, completo].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto" />`}
+    <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${[status.length, grupo.length, classif.length, cats.length, completo].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto" />`}
       acoes=${html`<span class="nota">${agrupar ? pl(grupos2.length, 'grupo', 'grupos') : pl(linhas.length, 'item', 'itens')}</span>
       ${agrupar ? html`<${Exportar} tabela="estoque.telaestoque" titulo="Estoque por grupo e classificação" filtros=${dataHora(new Date())} arquivo=${`estoque-por-classificacao-${hojeISO()}`}
           colunas=${colsGrupo} linhas=${grupos2} totais=${['TOTAL', '', '', '', '', moeda(valorTotal), '', '', '', '']} />`
@@ -107,7 +114,7 @@ export function TelaEstoque() {
         opcoes=${Object.entries(CATEGORIAS).map(([k, t]) => ({ valor: k, rotulo: t }))} />
       <${MultiEscolha} todos="Todas as situações" rotulo="Situações" valor=${status} aoMudar=${setStatus}
         opcoes=${Object.entries(STATUS_ESTOQUE).map(([k, x]) => ({ valor: k, rotulo: x.rotulo }))} />
-      <${MultiEscolha} todos="Todos os grupos" rotulo="Grupos" valor=${grupo} aoMudar=${(v) => { setGrupo(v); setClassif([]); }}
+      <${MultiEscolha} todos="Todos os grupos" rotulo="Grupos" valor=${grupo} aoMudar=${(v) => F.mudar({ grupo: v, classif: [] })}
         opcoes=${grupos.map((g) => ({ valor: g, rotulo: g }))} />
       <${MultiEscolha} todos="Todas as classificações" rotulo="Classificações" valor=${classif} aoMudar=${setClassif}
         opcoes=${classifs.map((c) => ({ valor: c, rotulo: `Classificação ${c}` }))} />

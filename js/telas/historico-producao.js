@@ -4,7 +4,7 @@
 // devolveu, perda, saída avulsa, avisos de mudança (e quem ficou ciente) e correções.
 // Só consulta: ninguém altera nada por aqui. (engenharia, gestor da produção, diretoria, admin)
 // =====================================================================
-import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Etiqueta, Cartao, Carregando, Filtros, Busca, avisar, useFiltroMudou, MultiEscolha, casaVarios } from '../ui.js';
+import { html, useState, useEffect, useMemo, useApp, Cabecalho, Tabela, Etiqueta, Cartao, Carregando, Filtros, Busca, avisar, useFiltroMudou, MultiEscolha, casaVarios, limparSe } from '../ui.js';
 import { num, data, dataHora, hojeISO, somarDias, contem, mensagemErro, pl } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { localTipo } from '../producao-util.js';
@@ -158,7 +158,7 @@ export function TelaHistoricoProducao() {
       <${Cartao} titulo="Paradas de masseira" valor=${conta('parou')} cor=${conta('parou') ? 'c-amarelo' : ''} sub=${`${conta('emprestou')} massas de outra linha`} aoClicar=${() => setFAcao(['parou', 'voltou', 'emprestou', 'fim_emprestimo'])} />
       <${Cartao} titulo="Correções" valor=${conta('correcao') + conta('cancelou')} cor=${conta('correcao') + conta('cancelou') ? 'c-laranja' : ''} sub="pelo engenheiro / gestor" aoClicar=${() => setFAcao(['correcao', 'cancelou'])} />
     </div>
-    <${Filtros} acoes=${linhas && html`<span class="nota">${pl(filtradas.length, 'registro', 'registros')}</span>
+    <${Filtros} aoLimpar=${limparSe([[per, 'hoje', setPer], [de, h, setDe], [ate, h, setAte], [fPad, [], setFPad], [fMac, [], setFMac], [fAcao, [], setFAcao], [busca, '', setBusca]])} acoes=${linhas && html`<span class="nota">${pl(filtradas.length, 'registro', 'registros')}</span>
       <${Exportar} tabela="historico-producao.telahistoricoproducao" titulo="Histórico da produção" filtros=${periodo} arquivo=${`historico-producao-${de}-a-${ate}`} paisagem=${true}
         linhas=${filtradas} colunas=${[{ titulo: 'Data e hora', valor: (l) => dataHora(l.quando), largura: 16 }, { titulo: 'Ação', valor: (l) => ACOES[l.acao][0] + (l.fora ? ' (fora da ordem)' : '') + (l.emp ? ' (de outra linha)' : ''), largura: 22 },
           { titulo: 'Padeiro', valor: (l) => l.padeiro || '' }, { titulo: 'Usuário / tablet', valor: (l) => l.usuario || '' }, { titulo: 'Masseira', valor: (l) => l.masseira || '' },
