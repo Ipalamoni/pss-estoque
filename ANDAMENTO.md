@@ -5,16 +5,20 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
-## 🟡 28/12/2026 · PEDIDO DO DONO EM ABERTO: APAGAR O PRODUTO DE TESTE MP066 (Sunset glaze dourador)
-- O dono lançou ~6.200 kg no MP066 para teste; o produto real é o MP078 (Sunset, produto real, nunca tocar). Pedido:
-  apagar o MP066 para não dar confusão ("Pode apagar").
-- Não feito ainda: o token do Supabase (segredo de rede de api.supabase.com) passou a ser recusado ("Invalid access
-  token"). O dono gerou um token novo (só Database = Read and write, projeto estoque-pss) e vai salvar nas configurações
-  do ambiente (Network secrets) e abrir conversa nova.
-- Como fazer: testar `select 1`; levantar tudo do MP066 (produto, movimentos, estoque_local, ficha_itens, pedido_itens,
-  requisições/transferências/inventários, quem lançou); se houver algo do usuário protegido ou o MP066 estiver em ficha
-  técnica, PARAR e mostrar ao dono. Senão: mostrar ao dono o que sai, copiar para `backup_mp066_<data>`, apagar
-  (lançamentos, saldos por local, produto), registrar na auditoria, conferir. MP078 não pode ser tocado.
+## ✅ 28/12/2026 · PRODUTO DE TESTE MP066 APAGADO, FICHAS COM O MP078 · FEITO (banco de produção; app não muda)
+- Pedido do dono: o MP066 (Sunset glaze - dourador, kg) era só teste; o real é o MP078 (Sunset, em litros).
+- Feito: nas fichas B015, B016, B017 e B018 o MP066 (3,1 kg) virou MP078 (3,1 L, confirmado pelo dono: a medida é em
+  litros), com registro no histórico da ficha. Apagados o MP066, o único lançamento dele (carga de teste) e o saldo, e
+  retirado também do ponto de partida (`demo_base`), para a limpeza de testes não falhar.
+- Conferido depois de gravar: nada do MP066 sobrou, as 4 fichas certas, saldo do MP078 igual. Auditoria registrada.
+  Cópia para desfazer: schema `backup_mp066_20261228`.
+- Atenção: o MP078 não baixa pela receita (o engenheiro dá a baixa à mão) e está com custo zero até a 1ª nota de compra;
+  até lá o custo dessas 4 fichas aparece menor.
+- Token do Supabase novo gravado no ambiente e funcionando (o formulário do chat não trocou o antigo; foi preciso
+  adicionar o segredo nas configurações do ambiente).
+- **Itens 9 e 10 do lembrete (EM060 e PRE-00402)**: conferido em 28/12 que os dois já tiveram inventário em 18/12 e
+  consumos/entradas depois. NÃO aplicar as quantidades antigas sem o dono confirmar. Perguntado ao dono se saem da
+  lista; na EM060 falta acertar o custo médio, distorcido pelo lançamento #1410.
 
 ## 🧾 28/12/2026 · v2.49.2 · REQUISIÇÃO DE GERGELIM, FUBÁ E SUNSET · TEXTO PUBLICADO (pelo CHAT, a pedido do dono)
 - Causa: parâmetro `requisicao_categorias` = `embalagem`. **Pendente do dono**: mudar para `embalagem, materia_prima` em
@@ -64,7 +68,7 @@ nota de compra"). Conferência: saldo = PCP, custo 0, auditoria registrada. Quan
 - **Custo**: a 1ª nota de compra com preço vira o custo médio (regra da v2.47: produto com custo zero pega o preço da
   1ª compra, sem média com o zero). No recebimento, "Guardar em" já vem PCP (local padrão).
 - **Atenção 1 (cadastro)**: já existiam produtos de TESTE parecidos (MP004 Fuba italiano, MP033 Gergelim, MP066 Sunset
-  glaze - dourador, em kg), com saldo da carga de teste e usados nas fichas B015–B020 (bases de hambúrguer). Não foram
+  glaze - dourador, em kg; o MP066 foi apagado em 28/12), com saldo da carga de teste e usados nas fichas B015–B020 (bases de hambúrguer). Não foram
   mexidos. Decidir com o dono: inativar os de teste ou trocar nas fichas quando a receita passar a baixar estes.
 - Cadastro "enxuto" a pedido do dono: completar (fornecedor, unidade de compra, mínimo, prazo) na próxima compra.
 

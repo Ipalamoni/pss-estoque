@@ -7,6 +7,10 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 28/12/2026 · só dados (app e estrutura do banco não mudam) · PRODUTO DE TESTE MP066 APAGADO
+- Fichas B015 a B018: Sunset glaze de teste (MP066, 3,1 kg) trocado pelo Sunset real (MP078, 3,1 L). MP066, saldo e
+  lançamento de teste apagados, também do ponto de partida das demonstrações; cópia em `backup_mp066_20261228`.
+
 ## 28/12/2026 · v2.49.2 (só app; banco não muda) · REQUISIÇÃO: TEXTO SEGUE O PARÂMETRO (feita pelo chat, a pedido do dono)
 - O engenheiro não conseguia requisitar gergelim, fubá e Sunset: o parâmetro `requisicao_categorias` só libera embalagem
   (R20, v2.42; o banco também barra). Liberação = o dono muda em Configurações › Parâmetros para
