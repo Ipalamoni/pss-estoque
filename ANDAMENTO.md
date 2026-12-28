@@ -16,6 +16,14 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   técnica, PARAR e mostrar ao dono. Senão: mostrar ao dono o que sai, copiar para `backup_mp066_<data>`, apagar
   (lançamentos, saldos por local, produto), registrar na auditoria, conferir. MP078 não pode ser tocado.
 
+## 🧾 28/12/2026 · v2.49.2 · REQUISIÇÃO DE GERGELIM, FUBÁ E SUNSET · TEXTO PUBLICADO (pelo CHAT, a pedido do dono)
+- Causa: parâmetro `requisicao_categorias` = `embalagem`. **Pendente do dono**: mudar para `embalagem, materia_prima` em
+  Configurações e locais › Parâmetros (substitui a R20 "só embalagem por enquanto"). Testado na demonstração: o
+  engenheiro acha e pede, o almoxarifado recebe o pedido; matéria-prima sem a marca de requisição não aparece.
+- Atenção: os 4 produtos têm local padrão PCP e o saldo inicial foi lançado só no PCP. Para o almoxarifado atender, o
+  saldo precisa estar no Almoxarifado (contar por inventário) e as próximas notas devem entrar lá.
+- **PARA O CODE**: puxar a `main` antes do ajuste dos filtros (decisão 007); a próxima versão é a 2.49.3.
+
 ## ✅ 25/12/2026 · v2.49.1 NO AR · DECISÃO 007: FILTROS LEMBRADOS + "LIMPAR FILTROS" (só site)
 - Decisão do chat de 25/12 (aprovada pelo dono), registrada em `docs/decisoes/2026-12-25_lembrar-filtros-e-limpar.md`
   (007, 🟢 IMPLEMENTADO v2.49.1). Hook `useFiltroSalvo` (js/ui.js) sobre `preferencias_usuario`; `limparSe` para as

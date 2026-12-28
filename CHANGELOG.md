@@ -7,6 +7,12 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 28/12/2026 · v2.49.2 (só app; banco não muda) · REQUISIÇÃO: TEXTO SEGUE O PARÂMETRO (feita pelo chat, a pedido do dono)
+- O engenheiro não conseguia requisitar gergelim, fubá e Sunset: o parâmetro `requisicao_categorias` só libera embalagem
+  (R20, v2.42; o banco também barra). Liberação = o dono muda em Configurações › Parâmetros para
+  `embalagem, materia_prima`. Continuam aparecendo só os produtos marcados "Por requisição / consumo no setor".
+- Nova requisição: o aviso dizia fixo "só de embalagem"; agora mostra as categorias do parâmetro.
+
 ## 25/12/2026 · v2.49.1 (só app; banco não muda) · FILTROS LEMBRADOS POR USUÁRIO + "LIMPAR FILTROS" (decisão 007)
 - Lembram o último filtro de cada pessoa (no usuário, vale em qualquer aparelho): Estoque por local, Posição de estoque,
   Kardex, Produtos, Painel do comprador, Pedidos de compra, Relatórios (cada relatório o seu, e a aba aberta), Painel
