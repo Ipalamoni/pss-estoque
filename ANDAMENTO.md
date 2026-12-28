@@ -16,9 +16,8 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
   até lá o custo dessas 4 fichas aparece menor.
 - Token do Supabase novo gravado no ambiente e funcionando (o formulário do chat não trocou o antigo; foi preciso
   adicionar o segredo nas configurações do ambiente).
-- **Itens 9 e 10 do lembrete (EM060 e PRE-00402)**: conferido em 28/12 que os dois já tiveram inventário em 18/12 e
-  consumos/entradas depois. NÃO aplicar as quantidades antigas sem o dono confirmar. Perguntado ao dono se saem da
-  lista; na EM060 falta acertar o custo médio, distorcido pelo lançamento #1410.
+- **EM060 e PRE-00402 (itens 9 e 10 do lembrete)**: decisão do dono em 28/12: vale o número do inventário de 18/12. Os
+  ajustes de quantidade saíram da lista; não aplicar. Na EM060 fica só o preço do lançamento #1410 a conferir.
 
 ## 🧾 28/12/2026 · v2.49.2 · REQUISIÇÃO DE GERGELIM, FUBÁ E SUNSET · TEXTO PUBLICADO (pelo CHAT, a pedido do dono)
 - Causa: parâmetro `requisicao_categorias` = `embalagem`. **Pendente do dono**: mudar para `embalagem, materia_prima` em
@@ -566,16 +565,10 @@ Acrescentados pelo dono em 15/12/2026 (pedido no chat; escopo de cada um a detal
 7. **Criar o módulo de logística.**
 8. **Fazer estágio na logística.**
 
-Acrescentado pelo dono em 17/12/2026 ("deixa isso aqui para ajustarmos com 7.000 no estoque, me lembre"):
-9. **Ajustar o estoque da EM060 (Caixa forma do pão de alho) para 7.000 un.** Em 17/12 o sistema tinha 23.000 un
-   (Almoxarifado 18.000 da carga + 5.000 do recebimento nº 12, lançamento #1410, já transferidas ao PCP). Fazer JUNTO
-   com o dono, por Inventário (motivo + observação). Confirmar com ele: 7.000 no total ou num local só.
-   Conferir também o PREÇO do lançamento #1410: R$ 106,50 por unidade (5.000 un = R$ 532.500,00) parece preço de
-   caixa/milheiro lançado como unidade; o custo médio da EM060 ficou R$ 106,50.
-10. **Implantar 49.816 un na PRE-00402 (Calço cx pão de hambúrguer craft bum)** (dono, 17/12/2026: "anota aí").
-   Em 17/12: embalagem, ativa, controla estoque, local padrão Almoxarifado, saldo 0, sem custo; o código "PRE-"
-   ficou do pré-cadastro (já revisado). Fazer JUNTO com o dono por Inventário (motivo Outros, "não foi contado na
-   contagem inicial"); confirmar o local e se há custo a informar.
+Acrescentado pelo dono em 17/12/2026 (quantidades encerradas em 28/12/2026: vale o inventário de 18/12):
+9. **Conferir o PREÇO da EM060 (Caixa forma do pão de alho), lançamento #1410**: R$ 106,50 por unidade (5.000 un =
+   R$ 532.500,00) parece preço de caixa/milheiro lançado como unidade; as compras seguintes saíram a R$ 1,02 e R$ 0,61.
+   Em 28/12 o custo médio estava em R$ 7,26. Falta o dono ou o comprador informar o preço certo da nota.
 Quando um item terminar: tirar daqui e do CLAUDE.md (lembrete ativo).
 
 ## ✅ 08/12/2026 · v2.41.0 TEMPERATURA DA MASSA · banco APLICADO em produção (6 × OK) e site publicado
