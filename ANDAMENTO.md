@@ -5,6 +5,17 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 🟡 28/12/2026 · PEDIDO DO DONO EM ABERTO: APAGAR O PRODUTO DE TESTE MP066 (Sunset glaze dourador)
+- O dono lançou ~6.200 kg no MP066 para teste; o produto real é o MP078 (Sunset, produto real, nunca tocar). Pedido:
+  apagar o MP066 para não dar confusão ("Pode apagar").
+- Não feito ainda: o token do Supabase (segredo de rede de api.supabase.com) passou a ser recusado ("Invalid access
+  token"). O dono gerou um token novo (só Database = Read and write, projeto estoque-pss) e vai salvar nas configurações
+  do ambiente (Network secrets) e abrir conversa nova.
+- Como fazer: testar `select 1`; levantar tudo do MP066 (produto, movimentos, estoque_local, ficha_itens, pedido_itens,
+  requisições/transferências/inventários, quem lançou); se houver algo do usuário protegido ou o MP066 estiver em ficha
+  técnica, PARAR e mostrar ao dono. Senão: mostrar ao dono o que sai, copiar para `backup_mp066_<data>`, apagar
+  (lançamentos, saldos por local, produto), registrar na auditoria, conferir. MP078 não pode ser tocado.
+
 ## ✅ 25/12/2026 · v2.49.1 NO AR · DECISÃO 007: FILTROS LEMBRADOS + "LIMPAR FILTROS" (só site)
 - Decisão do chat de 25/12 (aprovada pelo dono), registrada em `docs/decisoes/2026-12-25_lembrar-filtros-e-limpar.md`
   (007, 🟢 IMPLEMENTADO v2.49.1). Hook `useFiltroSalvo` (js/ui.js) sobre `preferencias_usuario`; `limparSe` para as
