@@ -7,6 +7,10 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 29/12/2026 · só dados (app e estrutura do banco não mudam) · CONTAGEM E FUBÁ DE TESTE APAGADO
+- Contagem do dono lançada como Inventário no PCP e no Almoxarifado: MP078, MP079, MP080 e MP081.
+- Fuba grosso italiano da carga de teste (0000008, antigo MP004) apagado; cópia em `backup_fuba_20261229`.
+
 ## 28/12/2026 · só dados (app e estrutura do banco não mudam) · PRODUTO DE TESTE MP066 APAGADO
 - Fichas B015 a B018: Sunset glaze de teste (MP066, 3,1 kg) trocado pelo Sunset real (MP078, 3,1 L). MP066, saldo e
   lançamento de teste apagados, também do ponto de partida das demonstrações; cópia em `backup_mp066_20261228`.
