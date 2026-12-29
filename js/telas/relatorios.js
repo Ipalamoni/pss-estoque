@@ -281,11 +281,12 @@ function RelRecebimentos() {
     const t = new Date(r.data_hora);
     if (t < new Date(de + 'T00:00:00') || t >= new Date(somarDias(ate, 1) + 'T00:00:00')) return false;
     if (!filtro.length) return true;
-    return (filtro.includes('div') && r.divergencia) || (filtro.includes('pend') && r.divergencia && !r.ciente_por) || (filtro.includes('sem') && !r.pedido_id);
+    return (filtro.includes('div') && r.divergencia) || (filtro.includes('pend') && r.divergencia && !r.ciente_por) || (filtro.includes('sem') && !r.pedido_id && !r.de_terceiros) || (filtro.includes('terc') && r.de_terceiros);
   }), [dados, de, ate, filtro.join()]);
-  const forn = (r) => dados.mapa.fornecedor.get(r.fornecedor_id)?.nome;
+  const forn = (r) => (r.de_terceiros ? r.terceiro_nome : dados.mapa.fornecedor.get(r.fornecedor_id)?.nome);
+  const semPed = (r) => (r.de_terceiros ? 'de terceiros' : 'sem pedido');
   const cols = [
-    { titulo: 'Data/hora', valor: (r) => dataHora(r.data_hora) }, { titulo: 'Pedido', valor: (r) => (r.pedido_id ? numeroPedido(r.pedido_id) : 'sem pedido') },
+    { titulo: 'Data/hora', valor: (r) => dataHora(r.data_hora) }, { titulo: 'Pedido', valor: (r) => (r.pedido_id ? numeroPedido(r.pedido_id) : semPed(r)) },
     { titulo: 'Fornecedor', valor: forn, largura: 28 }, { titulo: 'NF', valor: (r) => r.nota_fiscal }, { titulo: 'Recebido por', valor: (r) => nomeUsuario(perfil(r.usuario_id)), largura: 30 },
     { titulo: 'Divergência', valor: (r) => (r.divergencia ? r.divergencia_detalhe : ''), largura: 50 }, { titulo: 'Ressalva / obs.', valor: (r) => r.observacao, largura: 40 },
     { titulo: 'Comprador avisado', valor: (r) => (r.divergencia ? (r.comprador_avisado ? 'sim' : 'não informado') : '') },
@@ -294,7 +295,7 @@ function RelRecebimentos() {
   return html`
     <${Barra} ...${per} ativos=${filtro.length ? 1 : 0} acoes=${html`<${Exportar} tabela="relatorios.relrecebimentos" titulo="Recebimentos" arquivo=${`rel-recebimentos-${de}-a-${ate}`} colunas=${cols} linhas=${lista} filtros=${`${data(de)} a ${data(ate)}`} />`}>
       <${MultiEscolha} todos="Todos os recebimentos" rotulo="Recebimentos" valor=${filtro} aoMudar=${setFiltro}
-        opcoes=${[['div', 'Com divergência'], ['pend', 'Divergência aguardando ciência'], ['sem', 'Sem pedido']].map(([k, t]) => ({ valor: k, rotulo: t }))} />
+        opcoes=${[['div', 'Com divergência'], ['pend', 'Divergência aguardando ciência'], ['sem', 'Sem pedido'], ['terc', 'Estoque de terceiros']].map(([k, t]) => ({ valor: k, rotulo: t }))} />
     </${Barra}>
     <div class="cartoes">
       <${Cartao} titulo="Recebimentos" valor=${lista.length} />
@@ -303,7 +304,7 @@ function RelRecebimentos() {
     </div>
     <${Tabela} id="relatorios.relrecebimentos" linhas=${lista} aoClicar=${(r) => r.pedido_id && setAberto(r.pedido_id)} ordemInicial=${{ chave: 'id', dir: -1 }} colunas=${[
       { chave: 'id', titulo: 'Data/hora', valor: (r) => r.id, render: (r) => dataHora(r.data_hora) },
-      { chave: 'pedido_id', titulo: 'Pedido', render: (r) => (r.pedido_id ? html`<b>${numeroPedido(r.pedido_id)}</b>` : html`<small>sem pedido</small>`) },
+      { chave: 'pedido_id', titulo: 'Pedido', render: (r) => (r.pedido_id ? html`<b>${numeroPedido(r.pedido_id)}</b>` : html`<small>${semPed(r)}</small>`) },
       { chave: 'f', titulo: 'Fornecedor', valor: forn, render: forn },
       { chave: 'nota_fiscal', titulo: 'NF' },
       { chave: 'u', titulo: 'Recebido por', valor: (r) => perfil(r.usuario_id)?.nome, render: (r) => nomeUsuario(perfil(r.usuario_id)) },

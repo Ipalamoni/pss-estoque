@@ -342,6 +342,9 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
 - **Compras**: recebimento com diferença de quantidade/preço exige ressalva; sem pedido entra no estoque e fica
   "divergente"; o comprador (ou admin) dá ciência (`dar_ciencia_divergencia`). Pré-cadastro no recebimento é revisado
   pelo comprador. Sugestão de compra e mínimo calculado pelo consumo médio (janela, nível de serviço, prazo).
+- **Estoque de terceiros** (v2.51): mercadoria do cliente (ex.: embalagem com a marca dele); `produtos.de_terceiros` +
+  `terceiro_nome`; entra só por `registrar_recebimento_terceiros`, sempre sem custo; fora de pedidos, sugestão de compra,
+  avisos do comprador e financeiro (o banco recusa custo e pedido de compra).
 - **Produção em cascata**: ficha = PI; a BASE (pós) é pesada na balança (`registrar_producao` baixa do local Pesagem e
   gera 1 base por receita, que FICA na Pesagem até o botão Enviar; v2.43); a MASSA na masseira (`iniciar_batelada` baixa 1 base + farinha
   e fermento confirmados/trocados pelo padeiro, do local padrão de cada produto); ao finalizar baixam as embalagens.

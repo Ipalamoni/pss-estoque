@@ -5,6 +5,18 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 29/12/2026 · v2.51.0 NO AR · ESTOQUE DE TERCEIROS (banco + site)
+- Pedido do dono: cliente manda a embalagem dele para produzirmos com a marca dele. Botão "Estoque de terceiros" no
+  Recebimento sem pedido: cliente dono + produto + quantidade (nota opcional). Entra sem custo, sem ciência do comprador,
+  fora das compras (painel do comprador, sugestão, pedidos, sininho) e do financeiro. Situação "De terceiros" (roxo).
+- Banco (`atualizar-banco-v2.51.sql`, 4/4 OK): `de_terceiros` e `terceiro_nome` em `produtos` e `recebimentos`;
+  `registrar_recebimento_terceiros` (recebimento) e `produto_de_terceiros` (admin/comprador, caixinha no cadastro).
+  Travas: produto com custo ou em pedido aberto não vira de terceiros; produto de terceiros não entra em pedido, não
+  recebe custo e não troca de cliente no recebimento.
+- Primeiro lançamento feito: EM052 (já existia, para não duplicar), +444,5 kg da nota enviada pelo dono; saldo 529,5 kg.
+- Testes: 28 no banco (inclusive sem login, conta sem perfil e papéis sem acesso) + telas 390/800/1280 nos dois temas.
+- PERGUNTAR AO DONO: PRE-00412 e EM053 também são de terceiros? (o PRE-00412 entrou hoje como compra, a R$ 0,01/kg)
+
 ## ✅ 29/12/2026 · v2.50.0 NO AR · DECISÃO 008: CONSUMO MÉDIO A PARTIR DA ENTRADA DE CADA PRODUTO (banco + site)
 - Banco: `banco/atualizar-banco-v2.50.sql` aplicado (4/4 OK): `estatisticas_estoque` conta cada produto do dia do 1º
   movimento dele até ontem (máx. a janela). Site: "histórico curto · N dias" na Posição de estoque e no detalhe,

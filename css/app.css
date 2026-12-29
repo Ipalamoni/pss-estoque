@@ -2643,3 +2643,13 @@ h3:has(> .pg-macs) { flex-wrap: wrap; }
 .filtros-cel .btn-limpar-filtros { flex: none; }
 /* ===== VERSÃO 2.50 — "histórico curto · N dias" junto do consumo e da cobertura (decisão 008) ===== */
 .hist-curto { display: block; font-size: .72rem; font-weight: 400; color: var(--texto-2); white-space: nowrap; }
+
+/* ===== VERSÃO 2.51 — estoque de terceiros (recebimento sem pedido) ===== */
+.terc-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; color: var(--texto); }
+.terc-faixa > span { flex: 1 1 220px; line-height: 1.4; }
+.terc-botao { min-height: 48px; font-weight: 700; }
+.terc-faixa.ativo { padding: 10px 12px; border-radius: 12px; background: var(--verde-f); border: 1px solid var(--verde); }
+.terc-faixa.ativo .terc-botao { border-color: var(--verde); }
+.terc-campos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 14px; max-width: 760px; }
+.rsp-item.rsp-terc { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.3fr); }
+@media (max-width: 640px) { .terc-campos, .rsp-item.rsp-terc { grid-template-columns: minmax(0, 1fr); } .terc-botao { width: 100%; } }

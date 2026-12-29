@@ -58,7 +58,7 @@ export function calcularComprador(dados, hoje = hojeISO()) {
       pend.set(i.produto_id, l);
     }
   }
-  const itens = dados.ind.filter((p) => p.ativo && p.controla_estoque !== false && CATEGORIAS_CADASTRO.includes(p.categoria)).map((p) => {
+  const itens = dados.ind.filter((p) => p.ativo && !p.de_terceiros && p.controla_estoque !== false && CATEGORIAS_CADASTRO.includes(p.categoria)).map((p) => {
     const peds = (pend.get(p.id) || []).sort((a, b) => String(a.previsao || '9999').localeCompare(String(b.previsao || '9999')));
     const prox = peds[0] || null;
     const caminho = peds.reduce((s, x) => s + x.falta, 0);

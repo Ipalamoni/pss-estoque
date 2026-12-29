@@ -305,7 +305,7 @@ export function pendencias(dados, papeis, eu, agora = Date.now()) {
   // MERCADORIA RECEBIDA (últimos 7 dias): para o comprador do pedido e para o financeiro (some ao abrir)
   const pedidoDe = new Map(dados.pedidos.map((x) => [x.id, x]));
   const compradorAtivo = (uid) => !!dados.mapa.perfil.get(uid)?.ativo;
-  dados.recebimentos.filter((x) => agora - new Date(x.data_hora).getTime() < SEMANA_MS).forEach((x) => {
+  dados.recebimentos.filter((x) => !x.de_terceiros && agora - new Date(x.data_hora).getTime() < SEMANA_MS).forEach((x) => {
     const ped = x.pedido_id ? pedidoDe.get(x.pedido_id) : null;
     const doComprador = tem('comprador') && (!ped || ped.comprador_id === eu || !compradorAtivo(ped.comprador_id));
     if (!doComprador && !tem('financeiro')) return;
@@ -315,7 +315,7 @@ export function pendencias(dados, papeis, eu, agora = Date.now()) {
   });
   // COMPRADOR: recebimento com diferença ou sem pedido esperando a ciência dele; pré-cadastros para completar
   if (tem('comprador')) {
-    dados.recebimentos.filter((x) => !x.ciente_por && (x.divergencia || !x.pedido_id)).forEach((x) => {
+    dados.recebimentos.filter((x) => !x.de_terceiros && !x.ciente_por && (x.divergencia || !x.pedido_id)).forEach((x) => {
       const ped = x.pedido_id ? pedidoDe.get(x.pedido_id) : null;
       if (ped && ped.comprador_id !== eu && compradorAtivo(ped.comprador_id)) return;
       // v2.48: veio sem nota fiscal ("Informar compras") = aviso próprio para o comprador

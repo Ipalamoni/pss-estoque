@@ -216,6 +216,8 @@ function ConferirPedido({ pedido, aoVoltar }) {
 // ------------------------- recebimento SEM pedido -------------------------
 // Fornecedor e nota fiscal obrigatórios (o banco confere). Se o fornecedor ou o produto não
 // estiver cadastrado, o "+" faz um PRÉ-CADASTRO na hora; o comprador completa depois (sininho dele).
+// v2.51 (dono, 29/12): ESTOQUE DE TERCEIROS. O cliente manda a embalagem dele para produzirmos com a marca dele: o botão
+// troca o formulário (cliente dono + quantidade; sem preço, sem comprador, sem financeiro). O banco confere tudo.
 const novaLinha = () => ({ k: Math.random(), produto_id: null, quantidade: '', unidade: null, custo: '' });
 function ReceberSemPedido({ aoVoltar }) {
   const { dados, recarregar, api } = useApp();
@@ -226,6 +228,8 @@ function ReceberSemPedido({ aoVoltar }) {
   const [obs, setObs] = useState('');
   const [avisado, setAvisado] = useState(false);
   const [linhas, setLinhas] = useState([novaLinha()]);
+  const [terc, setTerc] = useState(false);
+  const [cliente, setCliente] = useState('');
   const [preForn, setPreForn] = useState(false);
   const [preProd, setPreProd] = useState(null);   // k da linha que pediu o pré-cadastro
   const [ocupado, executar] = useAcao();
@@ -255,27 +259,61 @@ function ReceberSemPedido({ aoVoltar }) {
       itens: its.map((l) => ({ produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: l.unidade, custo_unitario: n(l.custo), ...extraDestino(dados, l, prod(l.produto_id)) })) } }), 'Recebido sem pedido. O comprador vai ver o aviso no sistema.');
     if (res) { await recarregar(); aoVoltar(); }
   }
+  // de terceiros: aparecem os produtos do cliente e os que ainda não têm custo (o que a empresa compra fica fora)
+  const clientes = [...new Set(dados.produtos.filter((x) => x.de_terceiros && x.terceiro_nome).map((x) => x.terceiro_nome))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const opcoes = dados.produtos.filter((x) => x.ativo && x.categoria !== 'intermediario' && (terc ? x.categoria !== 'produto_acabado' && x.controla_estoque !== false && !(Number(x.custo_medio) > 0) : !x.de_terceiros))
+    .sort((a, b) => (terc ? Number(!!b.de_terceiros) - Number(!!a.de_terceiros) : 0));
+  function alternarTerceiros() {
+    const novo = !terc;
+    setTerc(novo);
+    // produto escolhido que não serve no outro tipo de recebimento sai da linha (a quantidade digitada fica)
+    setLinhas((l) => l.map((x) => { const p = prod(x.produto_id); if (!p) return x;
+      return (novo ? Number(p.custo_medio) > 0 || p.controla_estoque === false || p.categoria === 'produto_acabado' : p.de_terceiros) ? { ...x, produto_id: null, unidade: null } : x; }));
+  }
+  async function registrarTerceiros() {
+    const its = linhas.filter((l) => l.produto_id && n(l.quantidade) > 0);
+    if (cliente.trim().length < 2) return avisar('Informe de qual cliente é a mercadoria.', 'erro');
+    if (!its.length || its.length < linhas.filter((l) => l.produto_id).length) return avisar('Informe o produto e a quantidade de cada item.', 'erro');
+    const novos = its.map((l) => prod(l.produto_id)).filter((p) => !p.de_terceiros && !p.pre_cadastro);
+    const ok = await confirmar({ titulo: 'Confirmar estoque de terceiros', ok: 'Dar entrada no estoque', mensagem: html`
+      <p>Mercadoria de <b>${cliente.trim()}</b>${nf.trim() ? ` · NF ${nf.trim()}` : ''}</p>
+      <ul class="lista-simples">${its.map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${prod(l.produto_id)?.descricao}</li>`)}</ul>
+      <p>Entra sem custo. Não vai para compras nem para o financeiro.</p>
+      ${novos.length > 0 && html`<div class="alerta">A partir de agora, <b>${novos.map((p) => p.descricao).join(', ')}</b> fica como produto do cliente e sai das compras. Confira se é o produto certo.</div>`}` });
+    if (!ok) return;
+    const res = await executar(() => api.rpc('registrar_recebimento_terceiros', { p: { terceiro_nome: cliente, nota_fiscal: nf.trim() || null, observacao: obs,
+      itens: its.map((l) => ({ produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: l.unidade, ...extraDestino(dados, l, prod(l.produto_id)) })) } }), 'Estoque de terceiros registrado.');
+    if (res) { await recarregar(); aoVoltar(); }
+  }
   return html`<${AreaProtegida} rotulo="recebimento sem pedido">
     <${Cabecalho} aoVoltar=${protegido(aoVoltar)} titulo="Recebimento sem pedido" sub="Mercadoria que chegou sem pedido de compra no sistema" />
-    <div class="rsp-forn">
+    <div class=${'terc-faixa' + (terc ? ' ativo' : '')}>
+      <button type="button" class="btn btn-sec terc-botao" aria-pressed=${terc} onClick=${alternarTerceiros}>${terc ? '✓ ' : ''}Estoque de terceiros</button>
+      <span>${terc ? html`<b>Mercadoria do cliente.</b> Entra só a quantidade: sem custo, sem compras, sem financeiro. Não é? Toque de novo.` : 'O cliente mandou a embalagem dele? Toque aqui.'}</span>
+    </div>
+    ${terc ? html`<div class="terc-campos">
+      <${Campo} rotulo="De qual cliente é?" obrigatorio><input class="entrada" list="terc-clientes" maxlength="100" value=${cliente} onInput=${(e) => setCliente(e.target.value)} placeholder="Nome do cliente" /></${Campo}>
+      <datalist id="terc-clientes">${clientes.map((c) => html`<option value=${c} />`)}</datalist>
+      <${Campo} rotulo="Nº da nota fiscal (se tiver)"><input class="entrada" inputmode="numeric" maxlength="60" value=${nf} onInput=${(e) => setNf(e.target.value)} /></${Campo}>
+    </div>` : html`<div class="rsp-forn">
       <${Campo} rotulo="Fornecedor" obrigatorio ajuda="Não está na lista? Toque em “+ Pré-cadastro” e escreva a razão social.">
         <div class="escolher-mais"><${Escolher} itens=${dados.fornecedores.filter((x) => x.ativo)} valor=${forn} aoMudar=${setForn} rotuloDe=${(x) => x.nome}
           detalheDe=${(x) => (x.pre_cadastro ? 'pré-cadastro' : '')} placeholder="Buscar fornecedor…" />
           <button type="button" class="btn btn-pre" title="Fornecedor não está na lista? Faça o pré-cadastro" aria-label="Pré-cadastro de fornecedor" onClick=${() => setPreForn(true)}>+ Pré-cadastro</button></div></${Campo}>
     </div>
-    <${CampoNota} nf=${nf} setNf=${setNf} semNota=${semNota} setSemNota=${setSemNota} motivo=${motivoNota} setMotivo=${setMotivoNota} />
+    <${CampoNota} nf=${nf} setNf=${setNf} semNota=${semNota} setSemNota=${setSemNota} motivo=${motivoNota} setMotivo=${setMotivoNota} />`}
     <h3>O que chegou</h3>
     <div class="rsp-lista">
-      ${linhas.map((l) => { const p = prod(l.produto_id); return html`<div class="rsp-item" key=${l.k}>
+      ${linhas.map((l) => { const p = prod(l.produto_id); return html`<div class=${'rsp-item' + (terc ? ' rsp-terc' : '')} key=${l.k}>
         <div class="rsp-prod">
-          <div class="escolher-mais"><${Escolher} itens=${dados.produtos.filter((x) => x.ativo && x.categoria !== 'intermediario')} valor=${l.produto_id} rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`}
-            aoMudar=${(id, pr) => mudar(l.k, { produto_id: id, unidade: pr.unidade_compra || pr.unidade_estoque })} placeholder="Buscar produto…" />
+          <div class="escolher-mais"><${Escolher} itens=${opcoes} valor=${l.produto_id} rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`} detalheDe=${(x) => (x.de_terceiros ? `do cliente ${x.terceiro_nome}` : '')}
+            aoMudar=${(id, pr) => { mudar(l.k, { produto_id: id, unidade: pr.unidade_compra || pr.unidade_estoque }); if (terc && pr.de_terceiros && !cliente.trim()) setCliente(pr.terceiro_nome); }} placeholder="Buscar produto…" />
             <button type="button" class="btn btn-pre" title="Produto não está na lista? Faça o pré-cadastro" aria-label="Pré-cadastro de produto" onClick=${() => setPreProd(l.k)}>+ Pré-cadastro</button></div>
           ${p?.pre_cadastro && html`<small class="texto-laranja">Pré-cadastro: o comprador vai completar o cadastro.</small>`}
         </div>
         <label class="rsp-campo"><span>Quantidade</span><${QtdUnidade} produto=${p} valor=${l.quantidade} unidade=${l.unidade} desabilitado=${!p} aoMudar=${(v, u) => mudar(l.k, { quantidade: v, unidade: u })} /></label>
-        <label class="rsp-campo"><span>Preço por ${l.unidade || 'unidade'}${p?.pre_cadastro ? ' *' : ' (opcional)'}</span><${Numero} valor=${l.custo} aoMudar=${(v) => mudar(l.k, { custo: v })} placeholder="0,00" /></label>
-        <div class="rsp-campo rsp-total"><span>Total</span><b>${totalLinha(l) > 0 ? moedaNota(totalLinha(l)) : '–'}</b></div>
+        ${!terc && html`<label class="rsp-campo"><span>Preço por ${l.unidade || 'unidade'}${p?.pre_cadastro ? ' *' : ' (opcional)'}</span><${Numero} valor=${l.custo} aoMudar=${(v) => mudar(l.k, { custo: v })} placeholder="0,00" /></label>
+        <div class="rsp-campo rsp-total"><span>Total</span><b>${totalLinha(l) > 0 ? moedaNota(totalLinha(l)) : '–'}</b></div>`}
         <${Destino} p=${p} l=${l} aoMudar=${(ch) => mudar(l.k, ch)} />
         ${linhas.length > 1 && html`<button type="button" class="btn btn-sec btn-peq rsp-remover" onClick=${() => setLinhas((x) => x.filter((y) => y.k !== l.k))}>✕ Tirar item</button>`}
       </div>`; })}
@@ -283,6 +321,8 @@ function ReceberSemPedido({ aoVoltar }) {
     <div class="rsp-rodape">
       <button class="btn btn-sec btn-bloco-cel" onClick=${() => setLinhas((x) => [...x, novaLinha()])}>+ Item</button>
     </div>
+    ${terc ? html`<${Campo} rotulo="Observação (opcional)"><textarea class="entrada" rows="2" maxlength="1000" value=${obs} onInput=${(e) => setObs(e.target.value)}></textarea></${Campo}>
+    <div class="barra-acao"><button class="btn btn-pri btn-grande" disabled=${ocupado} onClick=${registrarTerceiros}>${ocupado ? 'Registrando…' : 'Receber estoque de terceiros'}</button></div>` : html`
     <${TotalNota} total=${totalNota} semPreco=${semPrecoQtd} />
     <div class="painel painel-alerta">
       <h3>⚠ Recebimento sem pedido de compra</h3>
@@ -291,9 +331,9 @@ function ReceberSemPedido({ aoVoltar }) {
     </div>
     <${Campo} rotulo="Ressalva (obrigatória)" obrigatorio ajuda="Por que chegou sem pedido? Com quem foi combinado?"><textarea class="entrada" rows="3" value=${obs} onInput=${(e) => setObs(e.target.value)}></textarea></${Campo}>
     <p class="nota">Produto já cadastrado e sem preço informado: a entrada usa o custo médio atual.</p>
-    <div class="barra-acao"><button class="btn btn-alerta btn-grande" disabled=${ocupado} onClick=${registrar}>${ocupado ? 'Registrando…' : 'Receber sem pedido'}</button></div>
+    <div class="barra-acao"><button class="btn btn-alerta btn-grande" disabled=${ocupado} onClick=${registrar}>${ocupado ? 'Registrando…' : 'Receber sem pedido'}</button></div>`}
     ${preForn && html`<${PreFornecedor} aoFechar=${(id) => { setPreForn(false); if (id) setForn(id); }} />`}
-    ${preProd !== null && html`<${PreProduto} aoFechar=${(r) => { const k = preProd; setPreProd(null); if (r) mudar(k, { produto_id: r.id, unidade: r.unidade }); }} />`}
+    ${preProd !== null && html`<${PreProduto} catInicial=${terc ? 'embalagem' : 'outros'} aoFechar=${(r) => { const k = preProd; setPreProd(null); if (r) mudar(k, { produto_id: r.id, unidade: r.unidade }); }} />`}
   </${AreaProtegida}>`;
 }
 
@@ -316,11 +356,11 @@ function PreFornecedor({ aoFechar }) {
 
 // pré-cadastro do produto: nome curto + unidade + tipo (o comprador completa depois)
 const TIPOS_PRE = [['materia_prima', 'Matéria-prima'], ['embalagem', 'Embalagem'], ['escritorio', 'Escritório'], ['limpeza', 'Limpeza'], ['outros', 'Outros']];
-function PreProduto({ aoFechar }) {
+function PreProduto({ aoFechar, catInicial = 'outros' }) {
   const { api, recarregar } = useApp();
   const [desc, setDesc] = useState('');
   const [un, setUn] = useState('');
-  const [cat, setCat] = useState('outros');
+  const [cat, setCat] = useState(catInicial);
   const [ocupado, executar] = useAcao();
   async function salvar() {
     if (desc.trim().length < 3) return avisar('Escreva um nome curto para o produto. Ex.: Caneta azul.', 'erro');

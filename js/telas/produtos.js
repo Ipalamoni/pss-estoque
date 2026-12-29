@@ -1,5 +1,5 @@
 // Cadastro de produtos (matérias-primas, embalagens e outros)
-import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Escolher, Busca, Etiqueta, Cabecalho, useAcao, confirmar, n, Filtros, MultiEscolha, casaVarios, useFiltroSalvo } from '../ui.js';
+import { html, useState, useMemo, useEffect, useApp, Tabela, Modal, Campo, Numero, Escolher, Busca, Etiqueta, Cabecalho, useAcao, confirmar, avisar, n, Filtros, MultiEscolha, casaVarios, useFiltroSalvo } from '../ui.js';
 import { veValores, CATEGORIAS, CATEGORIAS_CADASTRO, UNIDADES_ESTOQUE, UNIDADES_COMPRA, contem, qtdDupla, num, moeda, qu, pl, hojeISO } from '../util.js';
 import { Icone } from '../icones.js';
 import { UltimaAlteracao, HistoricoAuditoria } from '../historico.js';
@@ -54,7 +54,7 @@ export function TelaProdutos() {
     <${Tabela} id="produtos.telaprodutos" linhas=${linhas} aoClicar=${(p) => setEditando(p)} ordemInicial=${{ chave: 'codigo', dir: 1 }}
       colunas=${[
         { chave: 'codigo', titulo: 'Código', render: (p) => html`<b>${p.codigo}</b>` },
-        { chave: 'descricao', titulo: 'Descrição', classe: 'col-desc', render: (p) => html`${p.descricao}${p.pre_cadastro && html`<span class="tag-pre">pré-cadastro</span>`}${!p.ativo && html` <${Etiqueta}>inativo</${Etiqueta}>`}` },
+        { chave: 'descricao', titulo: 'Descrição', classe: 'col-desc', render: (p) => html`${p.descricao}${p.pre_cadastro && html`<span class="tag-pre">pré-cadastro</span>`}${p.de_terceiros && html` <${Etiqueta} cor="roxo">de terceiros</${Etiqueta}>`}${!p.ativo && html` <${Etiqueta}>inativo</${Etiqueta}>`}` },
         { chave: 'categoria', titulo: 'Categoria', render: (p) => CATEGORIAS[p.categoria] },
         { chave: 'grupo', titulo: 'Grupo', render: (p) => p.grupo || '–' },
         { chave: 'classificacao', titulo: 'Classif.', render: (p) => (p.classificacao ? html`<${Etiqueta} cor="azul">${p.classificacao}</${Etiqueta}>` : '–') },
@@ -83,6 +83,8 @@ function FormProduto({ produto, aoFechar, somenteLeitura }) {
     local_padrao_id: produto.local_padrao_id || null, unidade2: produto.unidade2 || '',
     peso_embalagem_g: produto.peso_embalagem_g != null ? String(Number(produto.peso_embalagem_g)).replace('.', ',') : '',
   }));
+  const [terc, setTerc] = useState(!!produto.de_terceiros);
+  const [cliente, setCliente] = useState(produto.terceiro_nome || '');
   const [ocupado, executar] = useAcao();
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
   const temCompra = f.unidade_compra && f.unidade_compra !== f.unidade_estoque;
@@ -97,7 +99,15 @@ function FormProduto({ produto, aoFechar, somenteLeitura }) {
   const pesoObrig = f.categoria === 'embalagem' && f.controla_estoque && ['kg', 'g'].includes(f.unidade_estoque.toLowerCase());
 
   async function salvar() {
-    const ok = await executar(() => api.rpc('salvar_produto', { p: montar() }), 'Produto salvo.');
+    if (terc && cliente.trim().length < 2) return avisar('Estoque de terceiros: informe de qual cliente é.', 'erro');
+    const mudou = terc !== !!produto.de_terceiros || (terc && cliente.trim() !== (produto.terceiro_nome || ''));
+    const ok = await executar(async () => {
+      // de terceiros primeiro: se o banco recusar (tem custo ou pedido em aberto), nada é salvo pela metade
+      if (mudou && produto.id) await api.rpc('produto_de_terceiros', { p_produto: produto.id, p_sim: terc, p_cliente: terc ? cliente : null });
+      const id = await api.rpc('salvar_produto', { p: montar() });
+      if (mudou && !produto.id) await api.rpc('produto_de_terceiros', { p_produto: id, p_sim: true, p_cliente: cliente });
+      return id;
+    }, 'Produto salvo.');
     if (ok) { await recarregar(); aoFechar(); }
   }
   async function alternarAtivo() {
@@ -179,6 +189,11 @@ function FormProduto({ produto, aoFechar, somenteLeitura }) {
             <${Numero} valor=${f.peso_embalagem_g} aoMudar=${set('peso_embalagem_g')} /></${Campo}>`}
         </div>
       </div>
+      ${!sistema && html`<div class="larga bloco-opcoes">
+        <h4>Estoque de terceiros</h4>
+        <label class="check"><input type="checkbox" checked=${terc} onChange=${(e) => setTerc(e.target.checked)} /> A mercadoria é do cliente (sem custo, fora das compras e do financeiro)</label>
+        ${terc && html`<${Campo} rotulo="De qual cliente?" obrigatorio><input class="entrada" maxlength="100" value=${cliente} onInput=${(e) => setCliente(e.target.value)} /></${Campo}>`}
+      </div>`}
       <${Campo} rotulo="Observação" classe="larga"><textarea class="entrada" rows="2" value=${f.observacao} onInput=${set('observacao')}></textarea></${Campo}>
     </fieldset>
     ${produto.id && html`<p class="nota">Saldo atual: <b>${qtdDupla(produto, produto.saldo)}</b> ${veValores(papeis) && html`· Custo médio: <b>${moeda(produto.custo_medio)}/${produto.unidade_estoque}</b>`}.

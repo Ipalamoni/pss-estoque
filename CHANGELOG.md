@@ -7,6 +7,12 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 29/12/2026 · v2.51.0 (app + banco v2.51) · ESTOQUE DE TERCEIROS
+- Recebimento sem pedido ganha o botão "Estoque de terceiros": mercadoria do cliente entra só pela quantidade, sem custo,
+  sem aviso ao comprador, fora das compras e do financeiro. Nota fiscal opcional.
+- Produto marcado "de terceiros" (com o cliente dono): etiqueta em Produtos e na Posição de estoque; caixinha no cadastro
+  (administrador e comprador); filtro no relatório de Recebimentos.
+
 ## 29/12/2026 · v2.50.0 (app + banco v2.50) · CONSUMO MÉDIO A PARTIR DA ENTRADA DE CADA PRODUTO (decisão 008)
 - Consumo médio, desvio, cobertura e dias de histórico contam do 1º movimento de cada produto, não do 1º do sistema.
 - Mínimo calculado só com 30 dias de histórico do próprio produto; até lá vale o definido.

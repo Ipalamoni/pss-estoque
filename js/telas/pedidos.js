@@ -373,7 +373,7 @@ function FormPedido({ pedido: pedidoRecebido, aoFechar }) {
       ${linhas.map((l) => { const p = dados.mapa.produto.get(l.produto_id); const ip = dados.mapa.ind.get(l.produto_id);
         return html`<div class="linha-item linha-pedido" key=${l.k}>
           <div class="li-prod">
-            <${Escolher} itens=${dados.produtos.filter((x) => x.ativo)} valor=${l.produto_id} desabilitado=${l.recebido}
+            <${Escolher} itens=${dados.produtos.filter((x) => x.ativo && !x.de_terceiros)} valor=${l.produto_id} desabilitado=${l.recebido}
               rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`} aoMudar=${(id, pr) => escolherProduto(l.k, id, pr)} placeholder="Produto…" />
             ${ip && html`<small class="dica">Saldo ${qu(ip.saldo, ip.unidade_estoque)} · consumo ${num(ip.media_dia, 1)}/dia${ip.sugestao_compra ? ` · sugestão ${qu(ip.sugestao_compra, ip.unidade_compra || ip.unidade_estoque, 0)}` : ''}</small>`}
             ${l.produto_id && html`<${DicaUltimaCompra} produtoId=${l.produto_id} fornecedorId=${f.fornecedor_id} pedidoId=${pedido.id} aoVer=${() => setHistorico(l.produto_id)} />`}

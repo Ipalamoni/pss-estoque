@@ -11,6 +11,7 @@ export const STATUS_ESTOQUE = {
   aguardando: { rotulo: 'Aguardando entrega', cor: 'azul',            ordem: 3 },
   sem_minimo: { rotulo: 'Sem mínimo',         cor: 'cinza',           ordem: 4 },
   ok:         { rotulo: 'OK',                 cor: 'verde',           ordem: 5 },
+  terceiros:  { rotulo: 'De terceiros',       cor: 'roxo',            ordem: 6 },   // v2.51: do cliente, não se compra
 };
 
 const n = (v, padrao = 0) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? padrao : Number(v));
@@ -62,7 +63,8 @@ export function indicadores(produtos, estatisticas, parametros, fornecedores = [
 
     const limiteCritico = ref !== null ? Math.max(temHistorico ? seguranca : 0, ref * 0.5) : null;
     let status;
-    if (saldo <= 0) status = 'zerado';
+    if (prod.de_terceiros) status = 'terceiros';
+    else if (saldo <= 0) status = 'zerado';
     else if (ref === null) status = 'sem_minimo';
     else if (saldo <= limiteCritico) status = 'critico';
     else if (saldo + aReceber <= ref) status = 'comprar';
@@ -71,7 +73,7 @@ export function indicadores(produtos, estatisticas, parametros, fornecedores = [
 
     // sugestão de compra: abastecer o mínimo + o consumo de um ciclo de compra
     let sugestao = 0;
-    if (ref !== null && saldo + aReceber <= ref) {
+    if (!prod.de_terceiros && ref !== null && saldo + aReceber <= ref) {
       sugestao = Math.max(0, ref + media * ciclo - saldo - aReceber);
     }
     const fat = n(prod.fator_compra, 1) || 1;

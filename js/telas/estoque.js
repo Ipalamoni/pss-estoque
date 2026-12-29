@@ -160,7 +160,7 @@ function DetalheItem({ p, aoFechar, aoVerMov }) {
   const linha = (rot, val, ajuda) => html`<div><small>${rot}</small><b>${val}</b>${ajuda && html`<small class="dica">${ajuda}</small>`}</div>`;
   return html`<${Modal} titulo=${`${p.codigo} · ${p.descricao}`} aoFechar=${aoFechar} largo
     rodape=${html`<button class="btn btn-sec" onClick=${aoVerMov}>Ver movimentações</button><button class="btn btn-pri" onClick=${aoFechar}>Fechar</button>`}>
-    <p><${Etiqueta} cor=${STATUS_ESTOQUE[p.status].cor}>${STATUS_ESTOQUE[p.status].rotulo}</${Etiqueta}></p>
+    <p><${Etiqueta} cor=${STATUS_ESTOQUE[p.status].cor}>${STATUS_ESTOQUE[p.status].rotulo}</${Etiqueta}>${p.de_terceiros && html` Mercadoria do cliente <b>${p.terceiro_nome}</b>: sem custo e fora das compras.`}</p>
     <div class="info-grade">
       ${linha('Grupo / classificação / marca', [p.grupo, p.classificacao && `classificação ${p.classificacao}`, p.marca].filter(Boolean).join(' · ') || '–')}
       ${linha('Saldo', qtdDupla(p, p.saldo))}
