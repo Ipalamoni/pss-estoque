@@ -5,6 +5,13 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 🧂 29/12/2026 · CONTAGEM DO GERGELIM E DO FUBÁ (PCP e Almoxarifado) · FEITO; SUNSET AGUARDANDO O DONO
+- Contagem informada pelo dono, lançada em produção como Inventário: MP079, MP080 e MP081 conferidos no PCP e no
+  Almoxarifado depois de gravar (quantidades só no banco).
+- **MP078 Sunset não lançado**: a quantidade do Almoxarifado veio com dois números diferentes na mesma mensagem.
+- Códigos repetidos: não há. Parecidos da carga de teste, não tocados: MP033 Gergelim (Pesagem; nas fichas B019 e B020)
+  e 0000008 Fuba grosso italiano (Depósito produção; em nenhuma ficha). Perguntar ao dono se saem, como o MP066.
+
 ## ✅ 28/12/2026 · PRODUTO DE TESTE MP066 APAGADO, FICHAS COM O MP078 · FEITO (banco de produção; app não muda)
 - Pedido do dono: o MP066 (Sunset glaze - dourador, kg) era só teste; o real é o MP078 (Sunset, em litros).
 - Feito: nas fichas B015, B016, B017 e B018 o MP066 (3,1 kg) virou MP078 (3,1 L, confirmado pelo dono: a medida é em
