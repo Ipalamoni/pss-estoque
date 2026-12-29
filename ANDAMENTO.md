@@ -11,6 +11,9 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - MP078 Sunset: lançado depois que o dono confirmou a quantidade do Almoxarifado; conferido nos dois locais.
 - Códigos repetidos: não há. Parecidos da carga de teste, não tocados: MP033 Gergelim (Pesagem; nas fichas B019 e B020)
   e 0000008 Fuba grosso italiano (Depósito produção; em nenhuma ficha). Perguntar ao dono se saem, como o MP066.
+- 0000008 (antigo MP004): o dono pediu para apagar SE fosse só teste. NÃO apagado: o saldo é da carga de teste, mas em
+  23/12 o usuário protegido refez o cadastro (código, nome, marca, unidade de compra e fornecedor). Aguarda o dono
+  decidir: apagar tudo ou manter o cadastro e zerar só o saldo de teste.
 
 ## ✅ 28/12/2026 · PRODUTO DE TESTE MP066 APAGADO, FICHAS COM O MP078 · FEITO (banco de produção; app não muda)
 - Pedido do dono: o MP066 (Sunset glaze - dourador, kg) era só teste; o real é o MP078 (Sunset, em litros).
