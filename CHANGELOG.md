@@ -7,6 +7,14 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 29/12/2026 · v2.52.0 (app + banco v2.52) · REQUISIÇÃO ATENDIDA EM PARTE NÃO FICA PENDENTE
+- Pedido do dono: quando o almoxarifado manda menos ou mais do que foi pedido (bobina com peso fechado, ex.: pediu
+  10 kg e foram 8), a requisição vai para ATENDIDA e sai de "A atender" e "Pedidas em aberto".
+- Banco: `_situacao_requisicao` passa a marcar atendida com qualquer quantidade separada/enviada; sem nada enviado (ou
+  separação cancelada) volta a pendente. Requisições "parcial" viram atendida (em produção não havia nenhuma).
+- Histórico: etiqueta "Atendida (parcial)" quando algum item foi menos do que o pedido (também no Excel/PDF), com
+  pedido · enviado · recebido de cada item. Texto da janela "Atender requisição" atualizado.
+
 ## 29/12/2026 · v2.51.0 (app + banco v2.51) · ESTOQUE DE TERCEIROS
 - Recebimento sem pedido ganha o botão "Estoque de terceiros": mercadoria do cliente entra só pela quantidade, sem custo,
   sem aviso ao comprador, fora das compras e do financeiro. Nota fiscal opcional.

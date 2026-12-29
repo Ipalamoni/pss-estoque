@@ -5,6 +5,17 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 29/12/2026 · v2.52.0 NO AR · REQUISIÇÃO ATENDIDA EM PARTE VAI PARA ATENDIDA (banco + site)
+- Pedido do dono: enviado menos (ou mais) do que o pedido = requisição ATENDIDA, junto com as outras (não fica pendente);
+  para consultar, o Histórico mostra "Atendida (parcial)" e pedido · enviado · recebido de cada item.
+- Banco v2.52 aplicado em produção (4 × OK; não havia requisição parcial). Arquivo `banco/atualizar-banco-v2.52.sql`
+  (também no fim do `banco-demo.sql`).
+- Testado: banco de demonstração (separar 8 de 10 = atendida; cancelar a separação = pendente; enviar 8 = atendida;
+  2 itens com só 1 enviado = atendida; pediu 23, mandou 25 = atendida; sem envio = pendente e quem pediu cancela;
+  atendida não cancela; sem login e logado não chamam a função interna) e na tela (Carlos atende 80 de 100 kg: sai de
+  "A atender" e de "Pedidas em aberto" do Juliano, Histórico "Atendida (parcial)"; 390/800/1280 sem rolagem lateral).
+- Atenção: item que o almoxarifado deixar de enviar também conta como atendido (fica no Histórico como enviado 0).
+
 ## ✅ 29/12/2026 · v2.51.0 NO AR · ESTOQUE DE TERCEIROS (banco + site)
 - Pedido do dono: cliente manda a embalagem dele para produzirmos com a marca dele. Botão "Estoque de terceiros" no
   Recebimento sem pedido: cliente dono + produto + quantidade (nota opcional). Entra sem custo, sem ciência do comprador,

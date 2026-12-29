@@ -231,7 +231,7 @@ function Atender({ r, aoFechar }) {
   }
   return html`<${Modal} titulo=${`Atender requisição nº ${r.id}`} aoFechar=${aoFechar} largo
     rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button><button class="btn btn-pri btn-grande" disabled=${ocupado} onClick=${ok}>${enviar ? 'Separar e enviar' : 'Separar'}</button>`}>
-    <p>Marque o que vai mandar agora. Pode mandar parte e o resto depois. Para bobinas, pese e conte: o sistema guarda o peso médio.</p>
+    <p>Marque o que vai mandar. Se mandar menos ou mais do que foi pedido (ex.: bobina com peso fechado), a requisição fica <b>atendida</b> do mesmo jeito; o Histórico mostra o pedido e o enviado. Para bobinas, pese e conte: o sistema guarda o peso médio.</p>
     <div class="lista-conferencia">${r.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id); const v = vals[i.id]; const s = saldoLocal(dados, i.produto_id, r.origem_id);
       const falta = Math.max(0, Number(i.quantidade) - Number(i.atendido)); const m = mediaBobina(s);
       return html`<div class=${'conf-item ' + (v.marcado ? 'ok' : 'off')}>
@@ -314,16 +314,18 @@ function Historico() {
   const texto = (x) => x.itens.map((i) => { const p = dados.mapa.produto.get(i.produto_id); const un = p?.unidade_estoque;
     const rec = i.recebido == null ? null : Number(i.recebido); const faltou = rec == null ? 0 : Number(i.atendido) - rec;
     return `${p?.descricao}: pedido ${qtdReq(i.quantidade, un)} · enviado ${qtdReq(i.atendido, un)}${rec != null ? ` · recebido ${qtdReq(rec, un)}` : ''}${faltou > 0.0001 ? ` (não chegou ${qtdReq(faltou, un)}, voltou ao estoque)` : ''}`; }).join(' · ');
-  const linhas = r.rs.map((x) => ({ ...x, itens: r.its.filter((i) => i.requisicao_id === x.id) })).filter((x) => contem(`${x.id} ${texto(x)} ${x.observacao || ''}`, busca));
+  // v2.52: atendida com menos do que o pedido em algum item = "Atendida (parcial)" (fica junto com as atendidas)
+  const rotulo = (x) => (x.situacao === 'atendida' && x.itens.some((i) => Number(i.atendido) < Number(i.quantidade) - 0.0005) ? 'Atendida (parcial)' : SITUACAO_REQ[x.situacao]);
+  const linhas = r.rs.map((x) => ({ ...x, itens: r.its.filter((i) => i.requisicao_id === x.id) })).filter((x) => contem(`${x.id} ${rotulo(x)} ${texto(x)} ${x.observacao || ''}`, busca));
   return html`<div class="filtros filtros-com-acoes"><label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label> <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
       <div class="busca"><input class="entrada busca" type="search" aria-label="Buscar" placeholder="Buscar" value=${busca} onInput=${(e) => setBusca(e.target.value)} /></div>
       <div class="filtros-acoes"><${Exportar} titulo="Relatório de requisições" filtros=${`${de} a ${ate}`} arquivo="requisicoes" linhas=${linhas} colunas=${[
-        { titulo: 'Nº', valor: (x) => x.id }, { titulo: 'Data', valor: (x) => dataHora(x.criado_em) }, { titulo: 'Situação', valor: (x) => SITUACAO_REQ[x.situacao] },
+        { titulo: 'Nº', valor: (x) => x.id }, { titulo: 'Data', valor: (x) => dataHora(x.criado_em) }, { titulo: 'Situação', valor: rotulo },
         { titulo: 'Pediu', valor: (x) => dados.mapa.perfil.get(x.solicitante_id)?.nome || '' }, { titulo: 'Atende', valor: (x) => nomeLocal(dados, x.origem_id) },
         { titulo: 'Para', valor: (x) => nomeLocal(dados, x.destino_id) }, { titulo: 'Itens (pedido · enviado · recebido)', valor: texto, largura: 70 }, { titulo: 'Motivo encerramento', valor: (x) => x.encerrada_motivo || '' }]} /></div></div>
     <${Tabela} linhas=${linhas} vazio="Nenhuma requisição no período." colunas=${[
       { chave: 'id', titulo: 'Nº', num: true }, { chave: 'criado_em', titulo: 'Data', render: (x) => dataHora(x.criado_em) },
-      { chave: 'sit', titulo: 'Situação', valor: (x) => x.situacao, render: (x) => html`<${Etiqueta} cor=${COR[x.situacao]}>${SITUACAO_REQ[x.situacao]}</${Etiqueta}>` },
+      { chave: 'sit', titulo: 'Situação', valor: rotulo, render: (x) => html`<${Etiqueta} cor=${COR[x.situacao]}>${rotulo(x)}</${Etiqueta}>` },
       { chave: 'quem', titulo: 'Pediu', render: (x) => dados.mapa.perfil.get(x.solicitante_id)?.nome || '' },
       { chave: 'it', titulo: 'Itens', render: (x) => html`<small>${texto(x)}</small>` },
     ]} />`;
