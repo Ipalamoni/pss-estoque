@@ -1,6 +1,6 @@
 # Decisão 008 · Consumo médio contado a partir da entrada de cada produto (29/12/2026)
 
-Situação: 🟡 PENDENTE. Muda o banco (função `estatisticas_estoque`) e o site (`js/calc.js` e telas).
+Situação: 🟢 IMPLEMENTADO (v2.50.0, 29/12/2026). Muda o banco (função `estatisticas_estoque`) e o site (`js/calc.js` e telas).
 
 ## Texto completo da decisão (como veio do chat, aprovada pelo dono em 29/12/2026, 11h03)
 

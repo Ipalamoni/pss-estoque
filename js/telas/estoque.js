@@ -8,6 +8,9 @@ import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
 
 const v = (x, c = 2) => (x === null || x === undefined ? '–' : num(x, c));
+// v2.50 (decisão 008): produto com poucos dias de uso = a média ainda pode mudar bastante
+const curto = (p) => p.historico_curto && html`<small class="hist-curto">histórico curto · ${pl(p.dias_historico, 'dia', 'dias')}</small>`;
+const esperaMinimo = (p) => (p.dias_faltam > 0 ? `faltam ${pl(p.dias_faltam, 'dia', 'dias')} de histórico`.replace('faltam 1 ', 'falta 1 ') : 'sem consumo no período');
 
 export function TelaEstoque() {
   const { dados, estadoRota, setEstadoRota, ir, papeis } = useApp();
@@ -63,12 +66,12 @@ export function TelaEstoque() {
     { chave: 'conversao', titulo: 'Conversão', valor: (p) => (p.unidade_compra ? Number(p.fator_compra) : 0), render: (p) => (p.unidade_compra ? `1 ${p.unidade_compra} = ${qu(Number(p.fator_compra), p.unidade_estoque)}` : '–'), exp: (p) => (p.unidade_compra ? `1 ${p.unidade_compra} = ${qu(Number(p.fator_compra), p.unidade_estoque)}` : '') },
     vv && completo && { chave: 'custo_medio', titulo: 'Custo médio', num: true, render: (p) => moeda(p.custo_medio), exp: (p) => p.custo_medio, txt: (p) => moeda(p.custo_medio) },
     vv && { chave: 'valor', titulo: 'Valor total', num: true, render: (p) => moeda(p.valor), exp: (p) => Math.round(p.valor * 100) / 100, txt: (p) => moeda(p.valor) },
-    completo && { chave: 'media_dia', titulo: 'Consumo/dia', num: true, render: (p) => v(p.media_dia), exp: (p) => p.media_dia, txt: (p) => v(p.media_dia) },
+    completo && { chave: 'media_dia', titulo: 'Consumo/dia', num: true, render: (p) => html`${v(p.media_dia)}${curto(p)}`, exp: (p) => p.media_dia, txt: (p) => v(p.media_dia) },
     completo && { chave: 'media_semana', titulo: 'Consumo/semana', num: true, render: (p) => v(p.media_semana, 1), exp: (p) => p.media_semana, txt: (p) => v(p.media_semana, 1) },
     completo && { chave: 'media_mes', titulo: 'Consumo/mês', num: true, render: (p) => v(p.media_mes, 1), exp: (p) => p.media_mes, txt: (p) => v(p.media_mes, 1) },
-    { chave: 'cobertura', titulo: 'Cobertura (dias)', num: true, valor: (p) => p.cobertura ?? 99999, render: (p) => (p.cobertura === null ? '–' : num(p.cobertura, 1)), exp: (p) => p.cobertura, txt: (p) => v(p.cobertura, 1) },
+    { chave: 'cobertura', titulo: 'Cobertura (dias)', num: true, valor: (p) => p.cobertura ?? 99999, render: (p) => (p.cobertura === null ? '–' : html`${num(p.cobertura, 1)}${curto(p)}`), exp: (p) => p.cobertura, txt: (p) => v(p.cobertura, 1) },
     completo && { chave: 'min_definido', titulo: 'Mín. definido', num: true, render: (p) => v(p.min_definido, 1), exp: (p) => p.min_definido, txt: (p) => v(p.min_definido, 1) },
-    completo && { chave: 'min_calculado', titulo: 'Mín. calculado', num: true, render: (p) => (p.min_calculado === null ? html`<small title=${`Precisa de ${params.dias_minimos_calculo || 30} dias de uso`}>aguardando</small>` : v(p.min_calculado, 1)),
+    completo && { chave: 'min_calculado', titulo: 'Mín. calculado', num: true, render: (p) => (p.min_calculado === null ? html`<small title=${esperaMinimo(p)}>aguardando</small>` : v(p.min_calculado, 1)),
       exp: (p) => p.min_calculado, txt: (p) => v(p.min_calculado, 1) },
     completo && { chave: 'a_receber', titulo: 'A receber', num: true, render: (p) => (p.a_receber ? v(p.a_receber, 1) : '–'), exp: (p) => p.a_receber, txt: (p) => (p.a_receber ? v(p.a_receber, 1) : '') },
     { chave: 'sugestao_compra', titulo: 'Sugestão de compra', num: true, render: (p) => (p.sugestao_compra ? html`<b>${p.sugestao_compra}</b> <small>${plural(p.unidade_compra || p.unidade_estoque, p.sugestao_compra)}</small>` : '–'),
@@ -77,6 +80,8 @@ export function TelaEstoque() {
   ].filter(Boolean);
 
   const colsExp = colunas.map((c) => ({ titulo: c.titulo, valor: c.exp, texto: c.txt || c.exp, num: c.num, largura: c.largura }));
+  // no PDF/impressão os dias vão numa coluna própria (o Excel já tem a dele)
+  colsExp.splice(colsExp.findIndex((c) => c.titulo === 'Cobertura (dias)') + 1, 0, { titulo: 'Dias de histórico', valor: (p) => p.dias_historico, texto: (p) => String(p.dias_historico), num: true });
   const abasExcel = () => [{ nome: 'Posição de estoque', linhas, colunas: [
     ['Código', (p) => p.codigo], ['Código ERP', (p) => p.codigo_erp], ['Descrição', (p) => p.descricao], ['Categoria', (p) => CATEGORIAS[p.categoria]], ['Grupo', (p) => p.grupo], ['Classificação', (p) => p.classificacao],
     ['Marca', (p) => p.marca], ['Unid. estoque', (p) => p.unidade_estoque],
@@ -98,7 +103,7 @@ export function TelaEstoque() {
       totais: colsExp.map((c, i) => (i === iValor ? moeda(valorTotal) : i === 0 ? 'TOTAL' : '')) }); };
 
   return html`
-    <${Cabecalho} titulo="Posição de estoque" sub=${`Atualizado em ${dataHora(dados.carregadoEm)} · consumo médio dos últimos ${params.janela_consumo_dias || 90} dias`} />
+    <${Cabecalho} titulo="Posição de estoque" sub=${`Atualizado em ${dataHora(dados.carregadoEm)} · consumo médio de cada produto desde a entrada dele (até ${params.janela_consumo_dias || 90} dias)`} />
     <${AvisoRecebimentos} />
     <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${[status.length, grupo.length, classif.length, cats.length, completo].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto" />`}
       acoes=${html`<span class="nota">${agrupar ? pl(grupos2.length, 'grupo', 'grupos') : pl(linhas.length, 'item', 'itens')}</span>
@@ -139,9 +144,9 @@ export function TelaEstoque() {
     <details class="legenda">
       <summary>Como ler esta tela</summary>
       <ul>
-        <li><b>Consumo/dia</b>: média do que saiu por dia (receitas, saídas avulsas e do almoxarifado), contando também os dias sem saída.</li>
+        <li><b>Consumo/dia</b>: média do que saiu por dia (receitas, saídas avulsas e do almoxarifado), contando desde o dia em que o produto entrou no sistema (até ${params.janela_consumo_dias || 90} dias) e também os dias sem saída. <b>Histórico curto</b>: menos de ${params.dias_minimos_calculo || 30} dias, a média ainda pode mudar bastante.</li>
         <li><b>Cobertura</b>: quantos dias o saldo atual dura no ritmo de consumo médio.</li>
-        <li><b>Mín. definido</b>: digitado no cadastro pela experiência da equipe. <b>Mín. calculado</b>: aparece depois de ${params.dias_minimos_calculo || 30} dias de uso =
+        <li><b>Mín. definido</b>: digitado no cadastro pela experiência da equipe. <b>Mín. calculado</b>: aparece depois de ${params.dias_minimos_calculo || 30} dias de histórico do produto (até lá vale o definido) =
           consumo médio × prazo de entrega + estoque de segurança (folga para variação do consumo e do prazo, com ${params.nivel_servico_z || 1.65} desvios‑padrão).</li>
         <li><b>Situação</b>: <b>Zerado</b> sem saldo · <b>Crítico</b> saldo abaixo da segurança (ou de metade do mínimo) · <b>Comprar</b> saldo + o que já está pedido não cobre o mínimo ·
           <b>Aguardando entrega</b> abaixo do mínimo mas com pedido a caminho · <b>OK</b>.</li>
@@ -161,13 +166,14 @@ function DetalheItem({ p, aoFechar, aoVerMov }) {
       ${linha('Saldo', qtdDupla(p, p.saldo))}
       ${linha('Custo médio', `${moeda(p.custo_medio)} / ${p.unidade_estoque}`)}
       ${linha('Valor em estoque', moeda(p.valor))}
-      ${linha('Consumo médio', `${v(p.media_dia)} ${p.unidade_estoque}/dia`, `${v(p.media_semana, 1)}/semana · ${v(p.media_mes, 1)}/mês · ${pl(p.dias_historico, 'dia', 'dias')} de histórico`)}
+      ${linha('Consumo médio', `${v(p.media_dia)} ${p.unidade_estoque}/dia`, `${v(p.media_semana, 1)}/semana · ${v(p.media_mes, 1)}/mês · ${p.historico_curto ? 'histórico curto · ' : ''}${pl(p.dias_historico, 'dia', 'dias')}${p.historico_curto ? '' : ' de histórico'}`)}
       ${linha('Variação diária (desvio)', `${v(p.desvio_dia)} ${p.unidade_estoque}`)}
-      ${linha('Cobertura', p.cobertura === null ? 'sem consumo' : `${num(p.cobertura, 1)} ${p.cobertura >= 1 && p.cobertura < 2 ? 'dia' : 'dias'}`)}
+      ${linha('Cobertura', p.cobertura === null ? 'sem consumo' : `${num(p.cobertura, 1)} ${p.cobertura >= 1 && p.cobertura < 2 ? 'dia' : 'dias'}`,
+        p.cobertura !== null && p.historico_curto && `histórico curto · ${pl(p.dias_historico, 'dia', 'dias')}`)}
       ${linha('Prazo de entrega', `${num(p.prazo, 1)} ${p.prazo >= 1 && p.prazo < 2 ? 'dia' : 'dias'}`, `origem: ${p.fonte_prazo}`)}
-      ${linha('Estoque de segurança', p.estoque_seguranca === null ? 'aguardando histórico' : `${v(p.estoque_seguranca, 1)} ${p.unidade_estoque}`)}
+      ${linha('Estoque de segurança', p.estoque_seguranca === null ? 'aguardando' : `${v(p.estoque_seguranca, 1)} ${p.unidade_estoque}`, p.estoque_seguranca === null && esperaMinimo(p))}
       ${linha('Mínimo definido', p.min_definido === null ? '–' : `${v(p.min_definido, 1)} ${p.unidade_estoque}`)}
-      ${linha('Mínimo calculado', p.min_calculado === null ? 'aguardando histórico' : `${v(p.min_calculado, 1)} ${p.unidade_estoque}`)}
+      ${linha('Mínimo calculado', p.min_calculado === null ? 'aguardando' : `${v(p.min_calculado, 1)} ${p.unidade_estoque}`, p.min_calculado === null && esperaMinimo(p))}
       ${linha('A receber (pedidos)', `${v(p.a_receber, 1)} ${p.unidade_estoque}`)}
       ${linha('Sugestão de compra', p.sugestao_compra ? qu(p.sugestao_compra, p.unidade_compra || p.unidade_estoque, 0) : '–')}
       ${linha('Última saída', p.ultima_saida ? dataHora(p.ultima_saida) : '–')}

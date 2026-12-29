@@ -83,6 +83,8 @@ export function indicadores(produtos, estatisticas, parametros, fornecedores = [
       saldo_compra: prod.unidade_compra ? saldo / fat : null,
       media_dia: media, media_semana: media * 7, media_mes: media * 30, desvio_dia: desvio,
       dias_historico: dias, tem_historico: temHistorico,
+      // v2.50 (decisão 008): produto com menos dias que o necessário para o mínimo calculado (sem movimento = 0 dias)
+      historico_curto: dias > 0 && dias < diasMin, dias_faltam: Math.max(diasMin - dias, 0),
       cobertura: media > 0 ? saldo / media : null,
       prazo: L, prazo_desvio: Ldesv, fonte_prazo: fonteL,
       estoque_seguranca: temHistorico ? arred(seguranca) : null,
@@ -100,20 +102,22 @@ function arred(v) { return Math.round(v * 1000) / 1000; }
 // no Supabase quem calcula é a função estatisticas_estoque, com a mesma regra)
 export function calcularEstatisticas({ produtos, movimentos, pedidos, pedidoItens, janela = 90, hoje }) {
   const diaDe = (ts) => {
-    const d = new Date(ts);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return new Date(new Date(ts).getTime() - 3 * 3600000).toISOString().slice(0, 10);   // dia de Brasília
   };
-  const somar = (iso, k) => { const [a, m, d] = iso.split('-').map(Number); const x = new Date(a, m - 1, d + k); return diaDe(x); };
+  const somar = (iso, k) => { const [a, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(a, m - 1, d + k)).toISOString().slice(0, 10); };
   const dif = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
 
   const hojeIso = hoje || diaDe(new Date());
-  let ini = movimentos.length ? movimentos.reduce((m, x) => (diaDe(x.data_hora) < m ? diaDe(x.data_hora) : m), hojeIso) : hojeIso;
   const limite = somar(hojeIso, -janela);
-  if (ini < limite) ini = limite;
   const fim = somar(hojeIso, -1);
-  const dias = Math.max(dif(ini, fim) + 1, 0);
+  // v2.50 (decisão 008): cada produto conta do dia do 1º movimento DELE (qualquer tipo), no máximo a janela
+  const inicio = new Map();
+  for (const m of movimentos) {
+    const d = diaDe(m.data_hora);
+    if (!inicio.has(m.produto_id) || d < inicio.get(m.produto_id)) inicio.set(m.produto_id, d);
+  }
 
-  const tiposSaida = new Set(['saida_receita', 'saida_avulsa', 'saida_almox']);
+  const tiposSaida = new Set(['saida_receita', 'saida_avulsa', 'saida_almox', 'consumo']);
   const movPorId = new Map(movimentos.map((m) => [m.id, m]));
   const consumo = new Map(); // produto -> Map(dia -> q)
   const ultima = new Map();
@@ -123,7 +127,7 @@ export function calcularEstatisticas({ produtos, movimentos, pedidos, pedidoIten
     else if (m.tipo === 'correcao') { const o = movPorId.get(m.corrige_id); if (o && tiposSaida.has(o.tipo)) base = o; }
     if (!base) continue;
     const dia = diaDe(base.data_hora);
-    if (dia < ini || dia > fim) continue;
+    if (dia < limite || dia > fim) continue;
     if (!consumo.has(m.produto_id)) consumo.set(m.produto_id, new Map());
     const mp = consumo.get(m.produto_id);
     mp.set(dia, (mp.get(dia) || 0) - Number(m.quantidade));
@@ -161,6 +165,9 @@ export function calcularEstatisticas({ produtos, movimentos, pedidos, pedidoIten
   return produtos.map((p) => {
     const serie = [];
     const mp = consumo.get(p.id) || new Map();
+    const prim = inicio.get(p.id);
+    const ini = prim && prim > limite ? prim : limite;
+    const dias = prim ? Math.max(dif(ini, fim) + 1, 0) : 0;
     for (let i = 0; i < dias; i++) serie.push(mp.get(somar(ini, i)) || 0);
     const l = lts.get(p.id) || [];
     return {

@@ -2641,3 +2641,5 @@ h3:has(> .pg-macs) { flex-wrap: wrap; }
 .btn-limpar-filtros { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; white-space: nowrap; }
 .btn-limpar-filtros.btn-peq { min-height: 44px; }
 .filtros-cel .btn-limpar-filtros { flex: none; }
+/* ===== VERSÃO 2.50 — "histórico curto · N dias" junto do consumo e da cobertura (decisão 008) ===== */
+.hist-curto { display: block; font-size: .72rem; font-weight: 400; color: var(--texto-2); white-space: nowrap; }

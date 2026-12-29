@@ -7,6 +7,11 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 29/12/2026 · v2.50.0 (app + banco v2.50) · CONSUMO MÉDIO A PARTIR DA ENTRADA DE CADA PRODUTO (decisão 008)
+- Consumo médio, desvio, cobertura e dias de histórico contam do 1º movimento de cada produto, não do 1º do sistema.
+- Mínimo calculado só com 30 dias de histórico do próprio produto; até lá vale o definido.
+- Posição de estoque e detalhe mostram "histórico curto · N dias" e quantos dias faltam; PDF ganha "Dias de histórico".
+
 ## 29/12/2026 · só dados (app e estrutura do banco não mudam) · CONTAGEM E FUBÁ DE TESTE APAGADO
 - Contagem do dono lançada como Inventário no PCP e no Almoxarifado: MP078, MP079, MP080 e MP081.
 - Fichas B019 e B020: gergelim de teste (MP033) trocado pelo Gergelim branco (MP079, 1,2 kg); MP033 apagado; cópia em

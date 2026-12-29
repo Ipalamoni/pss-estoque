@@ -5,6 +5,17 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 29/12/2026 · v2.50.0 NO AR · DECISÃO 008: CONSUMO MÉDIO A PARTIR DA ENTRADA DE CADA PRODUTO (banco + site)
+- Banco: `banco/atualizar-banco-v2.50.sql` aplicado (4/4 OK): `estatisticas_estoque` conta cada produto do dia do 1º
+  movimento dele até ontem (máx. a janela). Site: "histórico curto · N dias" na Posição de estoque e no detalhe,
+  "faltam X dias" no mínimo calculado, dias de histórico também no PDF; `js/calc.js` com a mesma regra.
+- Dono viu o "antes × depois" e autorizou. Em 29/12 o sistema tinha completado 30 dias e trocado o mínimo da planilha
+  pelo calculado em 41 embalagens; com a v2.50 o da planilha volta a valer até cada produto ter 30 dias (as embalagens:
+  por volta de 16/01).
+- Testes: 11 dias, produto antigo (igual ao de antes), sem movimento, correção, 29 e 30 dias, entrou hoje; calc.js igual
+  ao banco em todos os produtos; sem login e conta sem perfil barrados; 390/800/1280 px nos dois temas, sem erros.
+- Para o comprador: PRE-00402 e MP078 sem mínimo definido; mínimo da EM033 parece alto para o consumo.
+
 ## 🧂 29/12/2026 · CONTAGEM DO GERGELIM, DO FUBÁ E DO SUNSET (PCP e Almoxarifado) · FEITO
 - Contagem informada pelo dono, lançada em produção como Inventário: MP079, MP080 e MP081 conferidos no PCP e no
   Almoxarifado depois de gravar (quantidades só no banco).
