@@ -9,8 +9,8 @@ Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 - Contagem informada pelo dono, lançada em produção como Inventário: MP079, MP080 e MP081 conferidos no PCP e no
   Almoxarifado depois de gravar (quantidades só no banco).
 - MP078 Sunset: lançado depois que o dono confirmou a quantidade do Almoxarifado; conferido nos dois locais.
-- Códigos repetidos: não há. Parecidos da carga de teste, não tocados: MP033 Gergelim (Pesagem; nas fichas B019 e B020)
-  e 0000008 Fuba grosso italiano (Depósito produção; em nenhuma ficha). Perguntar ao dono se saem, como o MP066.
+- MP033 Gergelim (carga de teste): **APAGADO em 29/12**; nas fichas B019 e B020 entrou o MP079 Gergelim branco (1,2 kg,
+  confirmado pelo dono). Saiu também do ponto de partida. Cópia: schema `backup_mp033_20261229`.
 - 0000008 Fuba grosso italiano (antigo MP004): **APAGADO em 29/12** com o OK do dono, informado de que o usuário
   protegido tinha refeito o cadastro em 23/12. Saiu também do ponto de partida (`demo_base`). Cópia: schema
   `backup_fuba_20261229`. Fica só o MP081. Os demais produtos reais o dono vai cadastrando conforme contar.

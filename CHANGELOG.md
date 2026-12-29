@@ -9,6 +9,8 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ## 29/12/2026 · só dados (app e estrutura do banco não mudam) · CONTAGEM E FUBÁ DE TESTE APAGADO
 - Contagem do dono lançada como Inventário no PCP e no Almoxarifado: MP078, MP079, MP080 e MP081.
+- Fichas B019 e B020: gergelim de teste (MP033) trocado pelo Gergelim branco (MP079, 1,2 kg); MP033 apagado; cópia em
+  `backup_mp033_20261229`.
 - Fuba grosso italiano da carga de teste (0000008, antigo MP004) apagado; cópia em `backup_fuba_20261229`.
 
 ## 28/12/2026 · só dados (app e estrutura do banco não mudam) · PRODUTO DE TESTE MP066 APAGADO
