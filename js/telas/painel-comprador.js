@@ -166,7 +166,7 @@ export function TelaPainelComprador() {
   ];
 
   return html`
-    <${Cabecalho} titulo="Painel do comprador" sub=${`O que vai faltar, o que já está a caminho e o que está sobrando · ${data(hoje)}`}>
+    <${Cabecalho} titulo="Painel do comprador" nota=${data(hoje)} ajuda="O que vai faltar, o que já está a caminho e o que está sobrando.">
       <${Exportar} tabela="painel-comprador.acao" titulo="Painel do comprador — precisa de ação" arquivo=${`painel-comprador-${hoje}`}
         filtros=${SINAIS.find((s) => s[0] === sinal)[1]} colunas=${colunas.map((k) => ({ titulo: k.titulo, valor: k.exp, largura: k.largura }))} linhas=${lista} />
     </${Cabecalho}>

@@ -93,7 +93,7 @@ export function TelaFatPendentes() {
     { chave: 'vendedor', titulo: 'Vendedor', render: (p) => p.vendedor || '–', exp: (p) => p.vendedor || '' },
   ];
   return html`
-    <${Cabecalho} titulo="Pedidos pendentes" sub=${`Pedidos de venda ainda não faturados no ERP${d.sincronizado_em ? ` · ERP atualizado ${dataHora(d.sincronizado_em)}` : ''}`}>
+    <${Cabecalho} titulo="Pedidos pendentes" nota=${d.sincronizado_em ? `ERP atualizado ${dataHora(d.sincronizado_em)}` : null} ajuda="Pedidos de venda ainda não faturados no ERP.">
       <${Exportar} tabela="fat.pendentes" titulo="Pedidos pendentes de faturamento" arquivo=${`pedidos-pendentes-${hoje}`}
         colunas=${colPed.map((c) => ({ titulo: c.titulo, valor: c.exp, largura: c.largura }))} linhas=${lista} paisagem />
     </${Cabecalho}>
@@ -168,7 +168,7 @@ export function TelaFatHoje() {
   if (!d) return html`<${Cabecalho} titulo="Faturar hoje" /><${Estado} erro=${erro} />`;
   const lista = calc.pedidos.filter((p) => casaVarios(mostrar, p.situacao === 'fatura_np' ? 'fatura' : p.situacao === 'so_np' ? 'nao' : p.situacao));
   return html`
-    <${Cabecalho} titulo="Faturar hoje" sub=${`Pedidos em aberto × produção programada para hoje (${data(d.hoje)}), na ordem de chegada dos pedidos`}>
+    <${Cabecalho} titulo="Faturar hoje" nota=${data(d.hoje)} ajuda="Pedidos em aberto × produção programada para hoje, na ordem de chegada dos pedidos.">
       <${Exportar} tabela="fat.hoje" titulo="Faturar hoje" arquivo=${`faturar-hoje-${d.hoje}`} linhas=${lista} paisagem colunas=${colunasExp()} />
     </${Cabecalho}>
     <p class="nota fat-regra">Conta como se tudo o que está programado hoje for finalizado. Massa com marca definida é só daquela marca;
@@ -287,7 +287,7 @@ export function TelaFatSimulacao() {
   const lista = calc.pedidos.map((p, i) => ({ ...p, pos: i }));
   const dif = calc.resumo.fatura - chegada.fatura;
   return html`
-    <${Cabecalho} titulo="Simulação do faturamento" sub="Mude a ordem dos pedidos e veja na hora o que passa a faturar com a produção de hoje">
+    <${Cabecalho} titulo="Simulação do faturamento" ajuda="Mude a ordem dos pedidos e veja na hora o que passa a faturar com a produção de hoje">
       <${Exportar} tabela="fat.sim" titulo="Simulação do faturamento" arquivo=${`simulacao-faturamento-${d.hoje}`} linhas=${lista} paisagem
         colunas=${[{ titulo: 'Ordem', valor: (p) => p.pos + 1 }, ...colunasExp()]} />
     </${Cabecalho}>

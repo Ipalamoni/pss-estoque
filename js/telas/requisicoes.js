@@ -45,7 +45,7 @@ export function TelaRequisicoes() {
   const [imprimir, setImprimir] = useState(false);
   useEffect(() => { if (estadoRota?.abrir?.id) { const r = atender.find((x) => x.id === estadoRota.abrir.id); if (r) { setAba('atender'); setAtendendo(r.id); } setEstadoRota(null); } }, []);
   return html`
-    <${Cabecalho} titulo="Requisições" sub="O PCP pede o material (ex.: bobinas de embalagem), o almoxarifado separa e envia, o PCP recebe e dá baixa no consumo.">
+    <${Cabecalho} titulo="Requisições"  ajuda="O PCP pede o material (ex.: bobinas de embalagem), o almoxarifado separa e envia, o PCP recebe e dá baixa no consumo.">
       ${podePedir && html`<button class="btn btn-pri" onClick=${() => setNova(true)}><${Icone} nome="mais" tam=${16} /> Nova requisição</button>`}
     </${Cabecalho}>
     <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />

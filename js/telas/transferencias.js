@@ -43,7 +43,7 @@ export function TelaTransferencias() {
   ];
   const lista = aba === 'receber' ? receber : aba === 'separadas' ? separadas : enviadas;
   return html`
-    <${Cabecalho} titulo="Transferências" sub="Mover material entre locais e unidades: separar, enviar e o destino recebe.">
+    <${Cabecalho} titulo="Transferências"  ajuda="Mover material entre locais e unidades: separar, enviar e o destino recebe.">
       ${podeCriar && html`<button class="btn btn-pri" onClick=${() => setNova(true)}><${Icone} nome="mais" tam=${16} /> Nova transferência</button>`}
     </${Cabecalho}>
     <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />

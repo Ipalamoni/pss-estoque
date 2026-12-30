@@ -151,6 +151,10 @@ A frota nunca é tocada. Se já houver dados reais, avisar que a limpeza os apag
 ### 2.0 Relatórios e listas com tabela (para analista: o máximo de tela para os dados)
 - Busca, filtros, contagem e botões de ação (Excel, PDF, Imprimir, WhatsApp, Colunas) numa FAIXA SÓ, lado a lado
   (`<Filtros acoes=...>`); só descem para a linha de baixo quando não cabem. Nada de faixas extras acima da tabela.
+- TÍTULO ENXUTO (dono, 30/12/2026, v2.56): nada de frase embaixo do título nas telas de relatório/lista. Explicação = `ajuda`
+  do `Cabecalho` (abre no ⓘ); dado curto (data, "atualizado às") = `nota`, ao lado do título. `sub` só em formulários.
+  A faixa de filtros se aperta sozinha (`ajustarFaixas`): texto de botão que pode sumir vai em `<span class="tx tx-1|2|3">`.
+  Resumo em cartões acima de tabela: `cartoes cartoes-faixa` (uma linha).
 - O botão "Colunas" vai junto do Exportar (`<Exportar tabela="id da Tabela">`), nunca numa faixa própria.
 - Filtros de escolha (locais, tipos, categorias, situações, grupos, usuários...) são de VÁRIOS itens com caixinhas
   (`MultiEscolha` + `casaVarios`; lista vazia = todos). Nada de opções combinadas tipo "Matéria-prima e embalagem":

@@ -56,7 +56,7 @@ export function TelaProdutosComerciais() {
 
   if (!lista) return html`<${Cabecalho} titulo="Produtos comerciais" /><${Carregando} />`;
   return html`
-    <${Cabecalho} titulo="Produtos comerciais" sub="Cada pão comercial (código e nome do ERP) e o nome da produção (a massa) de onde ele sai">
+    <${Cabecalho} titulo="Produtos comerciais"  ajuda="Cada pão comercial (código e nome do ERP) e o nome da produção (a massa) de onde ele sai">
       ${pode && html`<button class="btn btn-sec" onClick=${() => setDoErp(true)}><${Icone} nome="pedidos-erp" tam=${18} /> Escolher do ERP</button>
         <button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Novo produto comercial</button>`}
     </${Cabecalho}>

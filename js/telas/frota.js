@@ -95,7 +95,7 @@ export function TelaFrotaPainel() {
     ...MESES.map((m, i) => ({ titulo: m, valor: (x) => Math.round(x.meses[i] * 100) / 100, texto: (x) => (x.meses[i] ? moeda(x.meses[i]) : ''), num: true })),
     { titulo: 'Total', valor: (x) => Math.round(x.total * 100) / 100, texto: (x) => moeda(x.total), num: true }];
   return html`
-    <${Cabecalho} titulo="Painel da frota" sub=${`Manutenção de veículos: corretiva, preventiva e pneus (contas a pagar)${ultImp ? ` · dados de ${dataHora(ultImp.criado_em)}` : ''}`} />
+    <${Cabecalho} titulo="Painel da frota" nota=${ultImp ? `Dados de ${dataHora(ultImp.criado_em)}` : null} ajuda="Manutenção de veículos: corretiva, preventiva e pneus (contas a pagar)." />
     <${AvisosLinha} itens=${[
       !f.lancamentos.length && { icone: 'frota-importar', texto: 'Ainda não há despesas importadas' },
       pend > 0 && { icone: 'frota-apontar', texto: html`<b>${pend}</b> ${pend === 1 ? 'nota' : 'notas'} para apontar`, botao: 'Apontar', acao: () => ir('frota-apontar') },
@@ -218,7 +218,7 @@ export function TelaFrotaApontar() {
   const sel = lista.filter((s) => marcados.has(s.id));
   const mostrar = lista.slice(0, max);
   return html`
-    <${Cabecalho} titulo="Apontar despesas" sub=${`Notas com entrada a partir de ${data(ini)} precisam do tipo de manutenção (pelo menos um); as de antes podem ser apontadas se quiser. Observação e km são opcionais.`} />
+    <${Cabecalho} titulo="Apontar despesas" ajuda=${`Notas com entrada a partir de ${data(ini)} precisam do tipo de manutenção (pelo menos um); as de antes podem ser apontadas se quiser. Observação e km são opcionais.`} />
     <${Abas} abas=${[{ id: 'pendentes', icone: 'lapis', titulo: 'Para apontar', conta: pend.length, cor: 'amarelo' }, { id: 'antigas', icone: 'calendario', titulo: `Antes de ${data(ini).slice(0, 5)} (opcional)` }, { id: 'feitas', icone: 'check', titulo: 'Já apontadas' }]} ativa=${aba} aoMudar=${(a) => { setAba(a); setMarcados(new Set()); setMax(60); }} />
     <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [veics, [], setVeics], [grupos, [], setGrupos]])} ativos=${[veics.length, grupos.length].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Placa, fornecedor, nº da nota ou observação" />`}
       acoes=${html`<span class="nota">${pl(lista.length, 'nota', 'notas')} · ${moeda(lista.reduce((t, s) => t + s.total, 0))}</span>
@@ -288,7 +288,7 @@ export function TelaFrotaPlacas() {
   const expCorr = [{ titulo: 'Placa digitada no financeiro', valor: (a) => placaBonita(a.placa) }, { titulo: 'Placa certa', valor: (a) => placaBonita(a.v?.placa) },
     { titulo: 'Veículo', valor: (a) => nomeVeiculo(a.v), largura: 28 }, { titulo: 'Corrigido em', valor: (a) => dataHora(a.criado_em) }];
   return html`
-    <${Cabecalho} titulo="Placas a resolver" sub=${`Placas de notas a partir de ${data(ini)} que não estão no cadastro (veículo novo ou erro de digitação). As de antes contam como despesa geral; resolvê-las é opcional (mais abaixo).`} />
+    <${Cabecalho} titulo="Placas a resolver" ajuda=${`Placas de notas a partir de ${data(ini)} que não estão no cadastro (veículo novo ou erro de digitação). As de antes contam como despesa geral; resolvê-las é opcional (mais abaixo).`} />
     ${!lista.length ? html`<${Vazio} texto="✓ Nenhuma placa para resolver. Todas as despesas estão ligadas a um veículo (ou são despesas gerais)." />`
       : html`<p class="nota">${pl(lista.length, 'placa', 'placas')} · ${pl(lista.reduce((t, p) => t + p.notas.length, 0), 'nota', 'notas')} · ${moeda(lista.reduce((t, p) => t + p.total, 0))}.
         Ao corrigir, o sistema lembra para sempre: as próximas notas com a mesma placa errada já entram no veículo certo.</p>

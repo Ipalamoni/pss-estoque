@@ -23,7 +23,7 @@ export function TelaFichas() {
   const linhas = useMemo(() => dados.fichas.filter((f) => (inativos || f.ativo) && contem(`${f.codigo} ${f.nome} ${f.produto_final}`, busca)), [dados, busca, inativos]);
 
   return html`
-    <${Cabecalho} titulo="Fichas técnicas" sub="Cada ficha é um PI (base, massa…) feito numa célula. Um PI pode ter matérias-primas e outros PIs dentro (estrutura do produto).">
+    <${Cabecalho} titulo="Fichas técnicas"  ajuda="Cada ficha é um PI (base, massa…) feito numa célula. Um PI pode ter matérias-primas e outros PIs dentro (estrutura do produto).">
       ${pode && html`<button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Nova ficha</button>`}
     </${Cabecalho}>
     <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [inativos, false, setInativos]])} acoes=${html`<span class="nota">${pl(linhas.length, 'receita', 'receitas')}</span>

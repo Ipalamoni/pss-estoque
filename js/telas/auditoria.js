@@ -22,7 +22,7 @@ export function TelaAuditoria() {
   }, [de, ate, limite]);
   const lista = useMemo(() => (regs || []).filter((r) => casaVarios(tabela, r.tabela)), [regs, tabela]);
   return html`
-    <${Cabecalho} titulo="Auditoria" sub="Registro automático (feito pelo banco) de toda criação e alteração em cadastros, pedidos, programação, usuários e configurações. Não pode ser editado nem apagado." />
+    <${Cabecalho} titulo="Auditoria"  ajuda="Registro automático (feito pelo banco) de toda criação e alteração em cadastros, pedidos, programação, usuários e configurações. Não pode ser editado nem apagado." />
     <${Filtros} aoLimpar=${limparSe([[de, somarDias(hojeISO(), -30), setDe], [ate, hojeISO(), setAte], [tabela, [], setTabela]])} acoes=${regs && html`<span class="nota">${pl(lista.length, 'registro', 'registros')}</span>
       <${Exportar} tabela="auditoria.telaauditoria" titulo="Auditoria" filtros=${`${de.split('-').reverse().join('/')} a ${ate.split('-').reverse().join('/')}`} arquivo=${`auditoria-${de}-a-${ate}`} linhas=${lista}
         colunas=${[{ titulo: 'Data/hora', valor: (r) => dataHora(r.data_hora) }, { titulo: 'Usuário', valor: (r) => (r.usuario_id ? nomeUsuario(dados.mapa.perfil.get(r.usuario_id)) : 'sistema'), largura: 28 },

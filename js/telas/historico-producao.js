@@ -143,7 +143,7 @@ export function TelaHistoricoProducao() {
   const periodo = de === ate ? data(de) : `${data(de)} a ${data(ate)}`;
 
   return html`
-    <${Cabecalho} titulo="Histórico da produção" sub=${`Tudo o que foi feito na produção, com data, hora e quem fez · ${periodo}`} />
+    <${Cabecalho} titulo="Histórico da produção" nota=${periodo} ajuda="Tudo o que foi feito na produção, com data, hora e quem fez." />
     <div class="periodo-barra">
       <span class="periodo-rotulo">Período</span>
       <span class="chips" role="group" aria-label="Período">${PERIODOS.map(([id, t]) => html`<button class=${'chip' + (per === id ? ' ativo' : '')} aria-pressed=${per === id} onClick=${() => escolherPeriodo(id)}>${t}</button>`)}</span>

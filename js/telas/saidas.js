@@ -18,7 +18,7 @@ export function TelaSaidas() {
   const feito = () => setVersao((v) => v + 1);
 
   return html`
-    <${Cabecalho} titulo="Saídas do estoque" sub="Tudo que sai fica registrado com usuário, data e hora" />
+    <${Cabecalho} titulo="Saídas do estoque"  ajuda="Tudo que sai fica registrado com usuário, data e hora" />
     <${Abas} abas=${abas} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'receita' && html`<${SaidaReceita} fichaInicial=${fichaInicial} aoConcluir=${feito} />`}
     ${aba === 'avulsa' && html`<${SaidaAvulsa} aoConcluir=${feito} />`}

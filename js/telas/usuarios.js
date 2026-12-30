@@ -23,7 +23,7 @@ export function TelaUsuarios() {
   const [aba, setAba] = useState('usuarios');
   const eu = real || usuario;
   return html`
-    <${Cabecalho} titulo="Usuários e acessos" sub="Cada pessoa tem login e senha próprios. Os papéis definem o que ela pode fazer (uma pessoa pode ter mais de um).">
+    <${Cabecalho} titulo="Usuários e acessos"  ajuda="Cada pessoa tem login e senha próprios. Os papéis definem o que ela pode fazer (uma pessoa pode ter mais de um).">
       <button class="btn btn-pri" onClick=${() => setNovo(true)}><${Icone} nome="mais" tam=${18} /> Novo usuário</button>
     </${Cabecalho}>
     <${Abas} abas=${[{ id: 'usuarios', icone: 'usuarios', titulo: 'Usuários' }, { id: 'acessos', icone: 'chave', titulo: 'Registro de acessos' }, { id: 'papeis', icone: 'auditoria', titulo: 'O que cada papel faz' }]} ativa=${aba} aoMudar=${setAba} />

@@ -103,7 +103,7 @@ export function TelaEstoque() {
       totais: colsExp.map((c, i) => (i === iValor ? moeda(valorTotal) : i === 0 ? 'TOTAL' : '')) }); };
 
   return html`
-    <${Cabecalho} titulo="Posição de estoque" sub=${`Atualizado em ${dataHora(dados.carregadoEm)} · consumo médio de cada produto desde a entrada dele (até ${params.janela_consumo_dias || 90} dias)`} />
+    <${Cabecalho} titulo="Posição de estoque" nota=${`Atualizado em ${dataHora(dados.carregadoEm)}`} ajuda=${`Consumo médio de cada produto desde a entrada dele (até ${params.janela_consumo_dias || 90} dias).`} />
     <${AvisoRecebimentos} />
     <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${[status.length, grupo.length, classif.length, cats.length, completo].filter(Boolean).length} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Buscar produto" />`}
       acoes=${html`<span class="nota">${agrupar ? pl(grupos2.length, 'grupo', 'grupos') : pl(linhas.length, 'item', 'itens')}</span>

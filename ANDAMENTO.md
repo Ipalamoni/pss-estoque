@@ -5,6 +5,10 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/12/2026 · v2.56.0 NO AR · Mais tela para o relatório + custo no Kardex (app + banco)
+- Estoque por local: a tabela começa 104 px mais alto em 1903 px; ganho parecido nas outras telas de lista. 34 telas
+  conferidas em 390/800/1280/1903 px, sem erros. Kardex: 690 de 690 lançamentos de produção com o custo médio provado.
+
 ## ✅ 30/12/2026 · v2.55.0 NO AR · Corrigir preço da entrada + aviso do recebimento com cores (app + banco)
 - Quem corrige: administrador e comprador (decisão do dono). 32 testes de banco e telas em 390/800/1280 px, sem falhas; a
   conta foi conferida com os 122 produtos movimentados em produção (todos batem).

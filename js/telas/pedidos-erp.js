@@ -86,7 +86,7 @@ export function TelaPedidosErp() {
     : html`<${Etiqueta} cor="verde">ERP atualizado ${dataHora(ultimo.criado_em)}</${Etiqueta}>`;
 
   return html`
-    <${Cabecalho} titulo="Pedidos em aberto" sub="Pedidos de venda que vêm do ERP a cada 30 minutos (só leitura). Quando o pedido é faturado ou cancelado no ERP, ele sai daqui." />
+    <${Cabecalho} titulo="Pedidos em aberto"  ajuda="Pedidos de venda que vêm do ERP a cada 30 minutos (só leitura). Quando o pedido é faturado ou cancelado no ERP, ele sai daqui." />
     <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [de, somarDias(hojeISO(), -30), setDe], [ate, somarDias(hojeISO(), 30), setAte], [situacao, ['aberto'], setSituacao], [produtos, [], setProdutos], [grupos, [], setGrupos], [vendedores, [], setVendedores], [cidades, [], setCidades]])} fixo=${html`<${Busca} valor=${busca} aoMudar=${setBusca} placeholder="Pedido, cliente ou produto…" />`} ativos=${ativos} resumo=${`Venda: ${periodo}`}
       acoes=${regs && html`${statusInteg}
         <span class="nota">${pl(tot.pedidos, 'pedido', 'pedidos')} · ${pl(lista.length, 'item', 'itens')}</span>

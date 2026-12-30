@@ -71,12 +71,12 @@ export function Exportar(props) {
     ${props.tabela && html`<${BotaoColunas} id=${props.tabela} />`}
   </div>`;
   return html`<div class="exportar" ref=${ref}>
-    <button class="btn btn-sec btn-peq" disabled=${ocupado} title="Baixar em Excel" onClick=${() => fazer('excel')}><${Icone} nome="excel" tam=${16} /> Excel</button>
-    <button class="btn btn-sec btn-peq" disabled=${ocupado} title="Baixar em PDF" onClick=${() => fazer('pdf')}><${Icone} nome="pdf" tam=${16} /> PDF</button>
-    ${!sem.has('imprimir') && html`<button class="btn btn-sec btn-peq so-tela" disabled=${ocupado} title="Imprimir" onClick=${() => fazer('imprimir')}><${Icone} nome="imprimir" tam=${16} /></button>`}
+    <button class="btn btn-sec btn-peq" disabled=${ocupado} title="Baixar em Excel" onClick=${() => fazer('excel')}><${Icone} nome="excel" tam=${16} /> <span class="tx tx-2">Excel</span></button>
+    <button class="btn btn-sec btn-peq" disabled=${ocupado} title="Baixar em PDF" onClick=${() => fazer('pdf')}><${Icone} nome="pdf" tam=${16} /> <span class="tx tx-2">PDF</span></button>
+    ${!sem.has('imprimir') && html`<button class="btn btn-sec btn-peq so-tela" disabled=${ocupado} title="Imprimir" aria-label="Imprimir" onClick=${() => fazer('imprimir')}><${Icone} nome="imprimir" tam=${16} /></button>`}
     <span class="exportar-envio">
       <button class="btn btn-zap btn-peq" disabled=${ocupado} title="Enviar pelo WhatsApp" onClick=${() => setMenu(!menu)}>
-        <${Icone} nome="whatsapp" tam=${16} /> WhatsApp <${Icone} nome="setaBaixo" tam=${14} /></button>
+        <${Icone} nome="whatsapp" tam=${16} /> <span class="tx tx-1">WhatsApp</span> <${Icone} nome="setaBaixo" tam=${14} /></button>
       ${menu && html`<div class="menu-suspenso">
         <button onClick=${() => fazer('pdf', true)}><${Icone} nome="pdf" tam=${16} /> Enviar em PDF</button>
         <button onClick=${() => fazer('excel', true)}><${Icone} nome="excel" tam=${16} /> Enviar em Excel</button>

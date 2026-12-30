@@ -133,7 +133,7 @@ export function TelaPrevisao() {
   ];
 
   return html`
-    <${Cabecalho} titulo="Programado × produzido" sub=${reduzido ? 'O que está programado e quanto já foi produzido, hoje e amanhã' : 'Receitas programadas × rendimento de cada receita, e o que já foi produzido (bateladas finalizadas)'} />
+    <${Cabecalho} titulo="Programado × produzido"  ajuda=${reduzido ? 'O que está programado e quanto já foi produzido, hoje e amanhã' : 'Receitas programadas × rendimento de cada receita, e o que já foi produzido (bateladas finalizadas)'} />
     <div class="filtros filtros-com-acoes"><div class="chips" role="group" aria-label="Período">
       ${PERIODOS.filter((p) => !reduzido || ['hoje', 'amanha'].includes(p.id)).map((p) => html`<button class=${'chip' + (per === p.id ? ' ativo' : '')} aria-pressed=${!!(per === p.id)} onClick=${() => escolher(p.id)}>${p.t}</button>`)}
     </div>

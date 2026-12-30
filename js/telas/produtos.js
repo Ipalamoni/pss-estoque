@@ -30,7 +30,7 @@ export function TelaProdutos() {
     && contem(`${p.codigo} ${p.descricao} ${p.id} ${p.marca || ''} ${p.grupo || ''}`, busca)), [dados, busca, cat, grupo, classif, inativos]);
 
   return html`
-    <${Cabecalho} titulo="Produtos" sub="Matérias-primas, embalagens e materiais controlados no estoque">
+    <${Cabecalho} titulo="Produtos"  ajuda="Matérias-primas, embalagens e materiais controlados no estoque">
       ${pode && html`<button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Novo produto</button>`}
     </${Cabecalho}>
     ${pre.length > 0 && html`<div class="alerta alerta-pre"><b>${pl(pre.length, 'produto pré-cadastrado', 'produtos pré-cadastrados')} no recebimento.</b> ${pode ? 'Abra, complete e salve:' : 'O comprador vai completar:'}

@@ -97,7 +97,7 @@ export function TelaPainel() {
     html`<button class=${'chip' + (per === id ? ' ativo' : '')} aria-pressed=${!!(per === id)} onClick=${() => setPer(id)}>${t}</button>`)}</span>`;
 
   return html`
-    <${Cabecalho} titulo="Painel de Estoque e Compras" sub=${`Estoque, compras e consumo · atualizado em ${dataHora(dados.carregadoEm || new Date())}`}>
+    <${Cabecalho} titulo="Painel de Estoque e Compras" nota=${`Atualizado em ${dataHora(dados.carregadoEm || new Date())}`}>
       ${cmp && html`<${Exportar} tabela="painel.telapainel" titulo="Painel de Estoque e Compras" filtros=${`Compras e consumo: ${P.rotulo} (${data(P.de)} a ${data(P.ate)})`}
         arquivo=${`painel-gerencial-${h}`} paisagem=${false} colunas=${[{ titulo: 'Indicador', valor: (l) => l[0], largura: 42 }, { titulo: 'Valor', valor: (l) => l[1], largura: 22 }, { titulo: 'Detalhe', valor: (l) => l[2] || '', largura: 40 }]}
         linhas=${resumoIndicadores(est, cmp, P)} abas=${() => abasExcel(est, cmp, P, dados)} />`}

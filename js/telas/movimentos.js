@@ -30,6 +30,7 @@ export function TelaMovimentos() {
   const [loc, setLoc] = F.campo('loc');
   const [semTransf, setSemTransf] = F.campo('semTransf');
   const [movs, setMovs] = useState(null);
+  const [medios, setMedios] = useState(() => new Map());   // v2.56: custo médio antes/depois de cada lançamento (o banco refaz a conta)
   const [aberto, setAberto] = useState(null);
 
   const mudou = useFiltroMudou([de, ate, prod, loc]);
@@ -39,6 +40,18 @@ export function TelaMovimentos() {
     catch (e) { avisar(mensagemErro(e), 'erro'); setMovs([]); }
   }
   useEffect(() => { carregar(); }, [de, ate, prod, loc, dados.carregadoEm]);
+  useEffect(() => {
+    if (!vv || !movs || !movs.length) return undefined;
+    let vivo = true;
+    api.rpc('kardex_custo_medio', { p_desde: inicioDia(de), p_ate: inicioDia(somarDias(ate, 1)), p_produto: prod || null })
+      .then((l) => { if (vivo) setMedios(new Map((l || []).map((x) => [Number(x.movimento_id), x]))); })
+      .catch((e) => { if (vivo) { setMedios(new Map()); avisar(`Custo médio não carregou: ${mensagemErro(e)}`, 'erro'); } });
+    return () => { vivo = false; };
+  }, [movs]);
+  const medio = (m) => { const x = medios.get(Number(m.id)); return x && x.medio_depois != null ? Number(x.medio_depois) : null; };
+  // o lançamento mudou o custo médio? 1 = subiu, -1 = baixou, 0 = não mexeu (diferença menor que R$ 0,0001 não conta)
+  const mexeu = (m) => { const x = medios.get(Number(m.id)); if (!x || x.medio_depois == null) return 0;
+    const dif = Number(x.medio_depois) - Number(x.medio_antes); return Math.abs(dif) < 0.00005 ? 0 : Math.sign(dif); };
 
   const lista = useMemo(() => (movs || []).filter((m) => casaVarios(tipo, m.tipo) && casaVarios(usu, m.usuario_id) && !(semTransf && ehTransf(m))), [movs, tipo, usu, semTransf]);
   const corrigidos = useMemo(() => new Set((movs || []).filter((m) => m.corrige_id).map((m) => m.corrige_id)), [movs]);
@@ -57,8 +70,10 @@ export function TelaMovimentos() {
     { titulo: 'Local', valor: (m) => (m.local_id ? nomeLocal(dados, m.local_id) : '') }, { titulo: 'No local', valor: (m) => (m.local_id ? qLocal(m) : ''), num: true },
     { titulo: 'Saldo no local', valor: (m) => (m.saldo_local_apos != null ? Number(m.saldo_local_apos) : ''), num: true },
     { titulo: 'Padeiro', valor: (m) => dados.mapa.operador.get(m.operador_id)?.nome || '' },
-    ...(vv ? [{ titulo: 'Custo unit.', valor: (m) => Number(m.custo_unitario), texto: (m) => moeda(m.custo_unitario), num: true }, { titulo: 'Valor', valor: (m) => Number(m.valor), texto: (m) => moeda(m.valor), num: true }] : []),
-    { titulo: 'Saldo após', valor: (m) => Number(m.saldo_apos), num: true }, { titulo: 'Usuário', valor: (m) => dados.mapa.perfil.get(m.usuario_id)?.nome },
+    ...(vv ? [{ titulo: 'Custo unit.', valor: (m) => Number(m.custo_unitario), texto: (m) => (ehTransf(m) ? '' : moedaUnit(m.custo_unitario)), num: true }, { titulo: 'Valor', valor: (m) => Number(m.valor), texto: (m) => moeda(m.valor), num: true }] : []),
+    { titulo: 'Saldo após', valor: (m) => Number(m.saldo_apos), num: true },
+    ...(vv ? [{ titulo: 'C. médio após', valor: (m) => medio(m) ?? '', texto: (m) => (medio(m) == null ? '' : moedaUnit(medio(m))), num: true }] : []),
+    { titulo: 'Usuário', valor: (m) => dados.mapa.perfil.get(m.usuario_id)?.nome },
     { titulo: 'Referência', valor: ref }, { titulo: 'Destino', valor: (m) => m.destino }, { titulo: 'Motivo', valor: (m) => MOTIVOS_INVENTARIO[m.motivo] || m.motivo },
     { titulo: 'Observação', valor: (m) => m.observacao, largura: 45 }];
   // KARDEX: com um produto escolhido, mostra saldo inicial, entradas, saídas e saldo final do período
@@ -83,16 +98,18 @@ export function TelaMovimentos() {
   }, [movs, lista, prod, loc]);
   const titulo = (pr ? `Kardex · ${pr.codigo} ${pr.descricao}` : 'Movimentações do estoque') + (loc ? ` · ${nomeLocal(dados, Number(loc))}` : '');
   const filtrosTxt = `${data(de)} a ${data(ate)}${tipo.length ? ' · ' + tipo.map((t) => TIPOS_MOV[t] || t).join(', ') : ''}${kardex ? ` · saldo inicial ${qu(kardex.ini, pr.unidade_estoque)} · saldo final ${qu(kardex.fim, pr.unidade_estoque)}` : ''}`;
+  const temEtapa = lista.some((m) => m.etapa);   // coluna Etapa só quando há transferência na lista
+  const doMedio = vv && pr && movs ? [...movs].sort((a, b) => a.id - b.id).map((m) => medios.get(Number(m.id))).filter((x) => x && x.medio_depois != null) : [];
   const linhasExp = [...lista].sort((a, b) => a.id - b.id);
 
   return html`
-    <${Cabecalho} titulo="Movimentações (kardex)" sub="Extrato de tudo que entrou e saiu, com o saldo depois de cada lançamento. Escolha um produto para ver a ficha dele. Nenhuma linha é apagada: erro se corrige com nova linha." />
+    <${Cabecalho} titulo="Kardex (movimentações)" nota=${pr ? html`<b>${pr.codigo} · ${pr.descricao}</b>` : null} ajuda="Extrato de tudo que entrou e saiu, com o saldo depois de cada lançamento. Escolha um produto para ver a ficha dele. Na coluna C. médio após, ▲ e ▼ marcam o lançamento que subiu ou baixou o custo médio. Nenhuma linha é apagada: erro se corrige com nova linha." />
     <${AvisoRecebimentos} />
     <${Filtros} aoLimpar=${F.ativo && F.limpar} ativos=${[tipo.length, usu.length, loc, semTransf].filter(Boolean).length}
       acoes=${movs && html`<span class="nota">${lista.length} lançamento${lista.length === 1 ? '' : 's'}</span>
         <${Exportar} tabela="movimentos.telamovimentos" titulo=${titulo} filtros=${filtrosTxt} arquivo=${`${pr ? 'kardex-' + pr.codigo : 'movimentacoes'}-${de}-a-${ate}`} colunas=${colExp} linhas=${linhasExp} />`}
       fixo=${html`<div class="filtro-escolher"><${Escolher} itens=${dados.produtos} valor=${prod} aoMudar=${setProd} rotuloDe=${(x) => `${x.codigo} · ${x.descricao}`} placeholder="Produto (todos)" /></div>
-      ${prod && html`<${BotaoLimparItem} texto="Limpar produto" aoLimpar=${() => setProd(null)} />`}`}>
+      ${prod && html`<${BotaoLimparItem} texto=${html`Limpar<span class="tx tx-2"> produto</span>`} aoLimpar=${() => setProd(null)} />`}`}>
       <label class="campo-inline">De <input class="entrada" type="date" value=${de} onChange=${(e) => setDe(e.target.value)} /></label>
       <label class="campo-inline">até <input class="entrada" type="date" value=${ate} onChange=${(e) => setAte(e.target.value)} /></label>
       <${MultiEscolha} todos="Todos os tipos" rotulo="Tipos de lançamento" valor=${tipo} aoMudar=${setTipo}
@@ -103,29 +120,36 @@ export function TelaMovimentos() {
         ${dados.locais.map((l) => html`<option value=${l.id}>${nomeLocal(dados, l.id)}</option>`)}</select>`}
       <label class="check"><input type="checkbox" checked=${semTransf} onChange=${(e) => setSemTransf(e.target.checked)} /> Esconder transferências</label>
     </${Filtros}>
-    ${kardex && html`<div class="cartoes">
+    ${kardex && html`<div class="cartoes cartoes-faixa">
       <${Cartao} titulo=${kardex.local ? 'No local, no início' : 'Saldo no início do período'} valor=${qu(kardex.ini, pr.unidade_estoque)} />
       <${Cartao} titulo="Entradas" valor=${qu(kardex.ent, pr.unidade_estoque)} />
       <${Cartao} titulo="Saídas" valor=${qu(kardex.sai, pr.unidade_estoque)} />
       <${Cartao} titulo=${kardex.local ? 'No local, no fim' : 'Saldo no fim do período'} valor=${qu(kardex.fim, pr.unidade_estoque)} sub=${kardex.local ? '' : `hoje: ${qu(pr.saldo, pr.unidade_estoque)} (inclui em trânsito)`} />
+      ${doMedio.length > 0 && html`<${Cartao} titulo="Custo médio no período" valor=${`${Number(doMedio[0].medio_antes) > 0 ? moedaUnit(doMedio[0].medio_antes) + ' → ' : ''}${moedaUnit(doMedio[doMedio.length - 1].medio_depois)}`} />`}
     </div>`}
     ${movs === null ? html`<${Carregando} />` : html`<${Tabela} id="movimentos.telamovimentos" linhas=${lista} max=${500} aoClicar=${setAberto} colunas=${[
       { chave: 'id', titulo: 'Nº', num: true, render: (m) => html`<small>#${m.id}</small>` },
       { chave: 'data_hora', titulo: 'Data/hora', render: (m) => dataHora(m.data_hora) },
-      { chave: 'cod', titulo: 'Código', valor: (m) => p(m)?.codigo, render: (m) => p(m)?.codigo }, { chave: 'prod', titulo: 'Produto', valor: (m) => p(m)?.descricao, render: (m) => html`<b>${p(m)?.descricao}</b>` },
+      !pr && { chave: 'cod', titulo: 'Código', valor: (m) => p(m)?.codigo, render: (m) => p(m)?.codigo }, !pr && { chave: 'prod', titulo: 'Produto', valor: (m) => p(m)?.descricao, render: (m) => html`<b>${p(m)?.descricao}</b>` },
       { chave: 'tipo', titulo: 'Tipo', render: (m) => html`<${Etiqueta} cor=${COR_TIPO[m.tipo]}>${TIPOS_MOV[m.tipo]}</${Etiqueta}>${corrigidos.has(m.id) && html` <${Etiqueta} cor="laranja">corrigido</${Etiqueta}>`}` },
       { chave: 'quantidade', titulo: 'Quantidade', num: true, valor: (m) => (loc ? qLocal(m) : Number(m.quantidade)), render: (m) => { const q = loc || ehTransf(m) ? qLocal(m) : Number(m.quantidade);
         return html`<b class=${ehTransf(m) ? 'texto-azul' : q < 0 ? 'texto-vermelho' : 'texto-verde'}>${q > 0 ? '+' : ''}${qtd(q)}</b> ${p(m)?.unidade_estoque}${ehTransf(m) && !loc ? html` <small class="texto-cinza">(no local)</small>` : ''}`; } },
-      { chave: 'local', titulo: 'Local', valor: (m) => nomeLocal(dados, m.local_id), render: (m) => (m.local_id ? html`${nomeLocal(dados, m.local_id)}` : '–') }, { chave: 'etapa', titulo: 'Etapa', render: (m) => (m.etapa ? html`${ETAPAS_TRANSF[m.etapa] || m.etapa}` : '–') },
+      { chave: 'local', titulo: 'Local', valor: (m) => nomeLocal(dados, m.local_id), render: (m) => (m.local_id ? html`${nomeLocal(dados, m.local_id)}` : '–') }, temEtapa && { chave: 'etapa', titulo: 'Etapa', render: (m) => (m.etapa ? html`${ETAPAS_TRANSF[m.etapa] || m.etapa}` : '–') },
+      vv && { chave: 'custo_unitario', titulo: 'Custo unit.', num: true, valor: (m) => (ehTransf(m) ? 0 : Number(m.custo_unitario)), render: (m) => (ehTransf(m) ? html`<span class="texto-cinza">–</span>` : mexeu(m) ? html`<b>${moedaUnit(m.custo_unitario)}</b>` : moedaUnit(m.custo_unitario)) },
       vv && { chave: 'valor', titulo: 'Valor', num: true, render: (m) => (ehTransf(m) ? html`<span class="texto-cinza">–</span>` : moeda(m.valor)) },
       { chave: 'saldo_apos', titulo: loc ? 'Saldo no local' : 'Saldo após', num: true, render: (m) => (loc ? (m.saldo_local_apos != null ? qtd(m.saldo_local_apos) : '–') : qtd(m.saldo_apos)) },
+      vv && { chave: 'medio', titulo: 'C. médio após', num: true, valor: (m) => medio(m) ?? 0, render: (m) => { const v = medio(m), d = mexeu(m);
+        if (v == null) return html`<span class="texto-cinza">–</span>`;
+        if (!d) return html`<span class="texto-cinza">${moedaUnit(v)}</span>`;
+        const antes = `Este lançamento ${d > 0 ? 'subiu' : 'baixou'} o custo médio: era ${moedaUnit(medios.get(Number(m.id)).medio_antes)}`;
+        return html`<span class=${'medio-mudou ' + (d > 0 ? 'subiu' : 'baixou')} title=${antes}><span aria-hidden="true">${d > 0 ? '▲' : '▼'}</span><span class="so-leitor">${antes}, ficou </span> ${moedaUnit(v)}</span>`; } },
       { chave: 'u', titulo: 'Usuário', valor: (m) => dados.mapa.perfil.get(m.usuario_id)?.nome, render: (m) => html`${nomeUsuario(dados.mapa.perfil.get(m.usuario_id))}` }, { chave: 'padeiro', titulo: 'Padeiro', valor: (m) => dados.mapa.operador.get(m.operador_id)?.nome || '', render: (m) => (m.operador_id ? dados.mapa.operador.get(m.operador_id)?.nome : '–') },
       { chave: 'obs', titulo: 'Referência / observação', valor: (m) => m.observacao, render: (m) => html`<small>${[ref(m), m.destino, MOTIVOS_INVENTARIO[m.motivo] || m.motivo, m.observacao].filter(Boolean).join(' · ')}</small>` },
     ]} />`}
-    ${aberto && html`<${DetalheMovimento} mov=${aberto} podeCorrigir=${podeCorrigir(aberto)} aoFechar=${(ok) => { setAberto(null); if (ok) carregar(); }} />`}`;
+    ${aberto && html`<${DetalheMovimento} mov=${aberto} medio=${medios.get(Number(aberto.id))} podeCorrigir=${podeCorrigir(aberto)} aoFechar=${(ok) => { setAberto(null); if (ok) carregar(); }} />`}`;
 }
 
-function DetalheMovimento({ mov, podeCorrigir, aoFechar }) {
+function DetalheMovimento({ mov, medio, podeCorrigir, aoFechar }) {
   const { dados, api, papeis, podeFazer } = useApp();
   const [preco, setPreco] = useState(false);
   const [corr, setCorr] = useState(null);
@@ -147,7 +171,7 @@ function DetalheMovimento({ mov, podeCorrigir, aoFechar }) {
       ${linha('Produto', `${p?.codigo} · ${p?.descricao}`)}${linha('Tipo', TIPOS_MOV[mov.tipo])}${linha('Data/hora', dataHora(mov.data_hora))}
       ${linha('Quantidade', `${qu(mov.quantidade, p?.unidade_estoque)}`)}
       ${mov.qtd_informada !== null && mov.unidade_informada && mov.unidade_informada !== p?.unidade_estoque && linha('Digitado', `${qu(mov.qtd_informada, mov.unidade_informada)}`)}
-      ${veValores(papeis) && html`${linha('Custo unitário', moedaUnit(mov.custo_unitario))}${linha('Valor', moeda(mov.valor))}`}${linha('Saldo depois', `${qu(mov.saldo_apos, p?.unidade_estoque)}`)}
+      ${veValores(papeis) && html`${linha('Custo unitário', moedaUnit(mov.custo_unitario))}${linha('Valor', moeda(mov.valor))}${medio && medio.medio_depois != null && linha('Custo médio: antes → depois', `${moedaUnit(medio.medio_antes)} → ${moedaUnit(medio.medio_depois)}`)}`}${linha('Saldo depois', `${qu(mov.saldo_apos, p?.unidade_estoque)}`)}
       ${linha('Local', mov.local_id ? nomeLocal(dados, mov.local_id) : '')}${linha('Etapa', mov.etapa ? ETAPAS_TRANSF[mov.etapa] || mov.etapa : '')}
       ${linha('No local', mov.local_id && mov.qtd_local != null ? qu(mov.qtd_local, p?.unidade_estoque) : '')}${linha('Saldo no local depois', mov.saldo_local_apos != null ? qu(mov.saldo_local_apos, p?.unidade_estoque) : '')}
       ${linha('Padeiro', dados.mapa.operador.get(mov.operador_id)?.nome)}${linha('Transferência', mov.transferencia_id ? `nº ${mov.transferencia_id}` : '')}${linha('Batelada', mov.batelada_id ? `nº ${mov.batelada_id}` : '')}

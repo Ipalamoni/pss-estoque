@@ -60,7 +60,7 @@ export function TelaPainelProducao() {
   function alternarTela() { const v = !tela; setTela(v); try { localStorage.setItem('pss-painel-tv', v ? '1' : '0'); } catch { /* ignora */ } }
 
   return html`<div class=${'painel-prod' + (tela ? ' modo-tv' : '')}>
-    <${Cabecalho} titulo="Painel de Produção" sub=${`${data(dia)} · atualiza sozinho · ${new Date(agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}>
+    <${Cabecalho} titulo="Painel de Produção" nota=${`${data(dia)} · atualiza sozinho · ${new Date(agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}>
       <div class="chips">${DIAS.map((d) => html`<button class=${'chip' + (desloc === d.id ? ' ativo' : '')} aria-pressed=${!!(desloc === d.id)} onClick=${() => setDesloc(d.id)}>${d.t}</button>`)}</div>
       ${dados.linhas.length > 0 && html`<select class="entrada entrada-auto" aria-label="Linha de produção" value=${linha} onChange=${(e) => setLinha(e.target.value)}>
         <option value="">Todas as linhas</option>${dados.linhas.map((l) => html`<option value=${String(l.id)}>${l.nome}</option>`)}</select>`}

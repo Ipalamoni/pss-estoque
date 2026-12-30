@@ -11,7 +11,7 @@ export function TelaCadastrosProducao() {
   const [aba, setAba] = useState('maceiras');
   const edita = pode(papeis, 'producao_config');
   return html`
-    <${Cabecalho} titulo="Cadastros da produção" sub="Masseiras, linhas, operadores (padeiros e balança) e os tempos que acendem o semáforo." />
+    <${Cabecalho} titulo="Cadastros da produção"  ajuda="Masseiras, linhas, operadores (padeiros e balança) e os tempos que acendem o semáforo." />
     <${Abas} abas=${[{ id: 'maceiras', icone: 'masseira', titulo: 'Masseiras' }, { id: 'padeiros', icone: 'usuarios', titulo: 'Operadores' }, { id: 'celulas', icone: 'grade', titulo: 'Células produtivas' }, { id: 'linhas', icone: 'linhas', titulo: 'Linhas' }, { id: 'tempos', icone: 'relogio', titulo: 'Tempos e semáforo' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'maceiras' && html`<${Maceiras} edita=${edita} />`}
     ${aba === 'padeiros' && html`<${Padeiros} edita=${edita} />`}

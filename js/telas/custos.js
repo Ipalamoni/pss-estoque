@@ -34,7 +34,7 @@ export function TelaCustos() {
   const [aba, setAba] = FA.campo('aba');
   const ult = useCustos();
   return html`
-    <${Cabecalho} titulo="Central de Custos" sub="Matéria-prima, receitas, produto acabado, estoque valorizado e perdas. Visível só para a controladoria e a diretoria." />
+    <${Cabecalho} titulo="Central de Custos"  ajuda="Matéria-prima, receitas, produto acabado, estoque valorizado e perdas. Visível só para a controladoria e a diretoria." />
     <${Abas} abas=${[{ id: 'produtos', icone: 'produtos', titulo: 'Matéria-prima' }, { id: 'fichas', icone: 'fichas', titulo: 'Receitas (padrão)' }, { id: 'acabado', icone: 'caixa', titulo: 'Produto acabado' },
       { id: 'valorizado', icone: 'custos', titulo: 'Estoque valorizado' }, { id: 'perdas', icone: 'lixeira', titulo: 'Avulsas e perdas' }]} ativa=${aba} aoMudar=${setAba} />
     ${aba === 'acabado' ? html`<${CustoProdutoAcabado} />` : aba === 'valorizado' ? html`<${EstoqueValorizado} />` : aba === 'perdas' ? html`<${AvulsasPerdas} />`

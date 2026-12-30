@@ -58,7 +58,7 @@ export function TelaFrotaVeiculos() {
     { titulo: 'Responsável', valor: (x) => x.responsavel }, { titulo: 'Pneus', valor: (x) => [x.pneus_qtd, x.pneus_medida].filter(Boolean).join(' × ') },
     { titulo: 'Licenciamento', valor: (x) => data(x.licenciamento_venc) }, { titulo: 'Seguro', valor: (x) => data(x.seguro_venc) }];
   return html`
-    <${Cabecalho} titulo="Veículos" sub="Cadastro da frota. Toque num veículo para ver o raio-x: gastos, tipos de manutenção e histórico.">
+    <${Cabecalho} titulo="Veículos"  ajuda="Cadastro da frota. Toque num veículo para ver o raio-x: gastos, tipos de manutenção e histórico.">
       <button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Novo veículo</button>
     </${Cabecalho}>
     <${Filtros} aoLimpar=${limparSe([[busca, '', setBusca], [cat, [], setCat], [uso, [], setUso], [sit, ['ativo', 'parado'], setSit]])} ativos=${[cat.length, uso.length, sit.join() !== 'ativo,parado'].filter(Boolean).length}

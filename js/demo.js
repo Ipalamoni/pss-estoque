@@ -8,7 +8,7 @@
 //    (gerado por ferramentas-dev/montar_demo.py a partir da pasta sql/).
 // =====================================================================
 
-const NOME_BANCO = 'idb://pss-estoque-demo-v9';   // v9: banco novo com a v2.55 (corrigir preço de entrada)
+const NOME_BANCO = 'idb://pss-estoque-demo-v10';   // v10: banco novo com a v2.56 (custo médio no Kardex)
 const CHAVE_SESSAO = 'pss-estoque-demo-v2-sessao';
 let db = null;            // PGlite
 let preparando = null;    // promessa da carga inicial

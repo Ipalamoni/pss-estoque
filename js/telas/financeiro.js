@@ -132,7 +132,7 @@ export function TelaFinanceiro() {
   const pedidoAjustar = ajustar && dados.pedidos.find((p) => p.id === ajustar);
 
   return html`
-    <${Cabecalho} titulo="Financeiro · pedidos a pagar" sub="Pedidos de compra, previsão de pagamento e situação da entrega">
+    <${Cabecalho} titulo="Financeiro · pedidos a pagar"  ajuda="Pedidos de compra, previsão de pagamento e situação da entrega">
     </${Cabecalho}>
     <div class="cartoes">
       ${cards.map((c) => html`<${Cartao} titulo=${c.t} valor=${c.n} sub=${c.sub} cor=${(rapido === c.k ? 'c-ativo ' : '') + c.cor}

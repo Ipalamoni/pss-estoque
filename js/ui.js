@@ -370,7 +370,7 @@ export function useFiltroSalvo(chave, { padrao = {}, limpo, memoria = [], rota =
 export function BotaoLimpar({ aoLimpar, peq }) {
   if (!aoLimpar) return null;
   return html`<button type="button" class=${'btn btn-sec btn-limpar-filtros' + (peq ? ' btn-peq' : '')} onClick=${aoLimpar} title="Tirar todos os filtros">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg> Limpar filtros</button>`;
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg> <span class="tx tx-3">Limpar<span class="tx tx-1"> filtros</span></span></button>`;
 }
 
 // Telas que NÃO lembram o filtro: [[valor atual, padrão da tela, mudar], ...] -> função "Limpar filtros" (ou null se nada filtrado)
@@ -461,22 +461,45 @@ export function Cartao({ titulo, valor, sub, cor = '', aoClicar, variacao }) {
 // sem ele, volta para a tela anterior (ou para o Início).
 // pendencias (v2.49, premissa de 17/12): ETIQUETAS DE PENDÊNCIA compactas AO LADO DO TÍTULO (nada de faixa).
 // Só aparecem quando há algo pendente. Use <EtiquetaPendencia> (uma por pendência).
-export function Cabecalho({ titulo, sub, children, aoVoltar, semVoltar, semTrilha, pendencias }) {
+// v2.56 (dono, 31/12): nas telas de relatório a explicação não ocupa linha. nota = dado curto ao lado do título (ex.: "atualizado às…");
+// ajuda = texto de explicação atrás do ⓘ (aparece ao tocar). sub continua valendo nas telas de formulário.
+export function Cabecalho({ titulo, sub, nota, ajuda, children, aoVoltar, semVoltar, semTrilha, pendencias }) {
   const app = useApp();
+  const cel = useCelular();
   const voltar = aoVoltar || (app && app.rota !== 'inicio' ? app.voltar : null);
   const t = app && app.trilha;
   const trilha = !semTrilha && app && app.rota !== 'inicio' && t;
-  return html`${trilha && html`<nav class="trilha" aria-label="Você está em">
-      <a href="#inicio" onClick=${(e) => { e.preventDefault(); app.ir('inicio'); }}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10" /></svg> Início</a>
+  // v2.56: no computador e no tablet o caminho e o título são UMA linha só (o nome da tela não aparece duas vezes)
+  const casa = html`<a href="#inicio" onClick=${(e) => { e.preventDefault(); app.ir('inicio'); }}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10" /></svg> Início</a>`;
+  const sep = html`<span class="trilha-sep" aria-hidden="true">›</span>`;
+  const trilhaLinha = trilha && !cel && html`<nav class="trilha trilha-linha" aria-label="Você está em">${casa}
+      ${t.grupo && html`${sep}<span>${t.grupo}</span>`}${aoVoltar && t.titulo !== titulo && html`${sep}<span>${t.titulo}</span>`}${sep}</nav>`;
+  return html`${trilha && cel && html`<nav class="trilha" aria-label="Você está em">
+      ${casa}
       ${t.grupo && html`<span class="trilha-sep" aria-hidden="true">›</span><span>${t.grupo}</span>`}
       <span class="trilha-sep trilha-sep-atual" aria-hidden="true">›</span><span class="trilha-atual" aria-current="page">${t.titulo}</span></nav>`}
   <div class="cabecalho">
     <div class="cabecalho-titulo">
       ${!semVoltar && voltar && html`<button class="btn-voltar" title="Voltar" aria-label="Voltar" onClick=${voltar}><${Seta} /></button>`}
-      <div><div class="titulo-pend"><h1>${titulo}</h1>${pendencias && html`<div class="etiq-pend-lista" role="status">${pendencias}</div>`}</div>${sub && html`<p class="sub">${sub}</p>`}</div>
+      <div><div class="titulo-pend">${trilhaLinha}<h1>${titulo}</h1>${ajuda && html`<${AjudaTela} titulo=${titulo} texto=${ajuda} />`}${nota && html`<span class="titulo-nota">${nota}</span>`}${pendencias && html`<div class="etiq-pend-lista" role="status">${pendencias}</div>`}</div>${sub && html`<p class="sub">${sub}</p>`}</div>
     </div>
     ${children && html`<div class="cabecalho-acoes">${children}</div>`}
   </div>`;
+}
+// ⓘ ao lado do título: a explicação da tela abre num balão, sem empurrar o relatório (fecha com Esc ou tocando fora)
+function AjudaTela({ titulo, texto }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e) => { if (ref.current && !ref.current.contains(e.target)) setAberto(false); };
+    const tecla = (e) => { if (e.key === 'Escape') setAberto(false); };
+    document.addEventListener('pointerdown', fora); document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', tecla); };
+  }, [aberto]);
+  return html`<span class="ajuda-tela" ref=${ref}>
+    <button type="button" class="btn-ajuda" aria-label=${`Sobre a tela ${titulo}`} title="Sobre esta tela" aria-expanded=${aberto} onClick=${() => setAberto(!aberto)}><${Icone} nome="info" tam=${18} /></button>
+    <span class=${'ajuda-balao' + (aberto ? ' aberto' : '')} role="status">${aberto ? texto : ''}</span></span>`;
 }
 // ETIQUETA DE PENDÊNCIA (v2.49): botão compacto em forma de pílula, ao lado do título da tela.
 // cor: 'vermelho' (é você quem resolve) · 'azul' (toque para fazer) · 'cinza' (só para saber).
@@ -506,7 +529,7 @@ export function BotaoColunas({ id }) {
   if (!todas) return null;
   const vis = todas.filter((t, i) => i === 0 || !escondidas.includes(t)).length;
   return html`<button type="button" class="btn btn-sec btn-peq" onClick=${() => setEscolher(true)} aria-haspopup="dialog" title="Escolher as colunas da tabela">
-      <span aria-hidden="true">☰</span> Colunas${vis < todas.length ? ` (${vis} de ${todas.length})` : ''}</button>
+      <span aria-hidden="true">☰</span> <span class="tx tx-2">Colunas</span>${vis < todas.length ? html` <span>(${vis} de ${todas.length})</span>` : ''}</button>
     ${escolher && html`<${EscolherColunas} id=${id} todas=${todas.map((t) => ({ titulo: t }))} escondidas=${escondidas} aoFechar=${() => setEscolher(false)} />`}`;
 }
 
@@ -642,8 +665,29 @@ export function iniciarAjustesTela() {
     });
     refazerValores = false;
   };
+  // v2.56 · FAIXA ÚNICA (pedido do dono): filtros + contagem + Excel/PDF/WhatsApp/Colunas na MESMA linha.
+  // Se não couber, encolhe por etapas (data-aperto 1 a 3: some o texto de botões que têm ícone); se nem assim couber numa só, fica na etapa com MENOS linhas.
+  const numaLinha = (el) => el.clientHeight <= Math.max(0, ...[...el.children].map((c) => c.offsetHeight)) + 6;
+  const ajustarFaixas = () => {
+    document.querySelectorAll('.filtros-com-acoes').forEach((el) => {
+      if (!largo.matches || !el.clientWidth) { delete el.dataset.aperto; delete el._faixa; return; }
+      const chave = el.clientWidth + '|' + el.textContent;
+      if (el._faixa === chave && !refazerValores) return;
+      el._faixa = chave;
+      const acoes = el.querySelector('.filtros-acoes');
+      const cabe = () => numaLinha(el) && (!acoes || numaLinha(acoes));
+      delete el.dataset.aperto;
+      let melhor = 0, altura = el.clientHeight;
+      for (let n = 1; n <= 3 && !cabe(); n++) {
+        el.dataset.aperto = n;
+        if (el.clientHeight < altura - 12) { altura = el.clientHeight; melhor = n; }   // só aperta mais se ganhar uma linha inteira
+      }
+      if (melhor) el.dataset.aperto = melhor; else delete el.dataset.aperto;
+    });
+  };
   const ajustar = () => {
     pedido = 0;
+    ajustarFaixas();
     document.querySelectorAll('.tabela-rolagem').forEach((el) => {
       let v = '';
       if (largo.matches && el.offsetParent && !el.closest('.modal')) {

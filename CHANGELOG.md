@@ -7,6 +7,17 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 30/12/2026 · v2.56.0 (app + banco v2.56) · MAIS TELA PARA O RELATÓRIO E CUSTO NO KARDEX
+- Pedido do dono: filtros, contagem e botões (Excel, PDF, imprimir, WhatsApp, Colunas) numa linha só. A faixa se aperta
+  sozinha (`ajustarFaixas`, ui.js): os botões ficam só com o ícone até caber; se não couber, usa o menor número de linhas.
+- Explicação da tela saiu de baixo do título e foi para o ⓘ ao lado dele; caminho e título numa linha só (computador e tablet).
+  Vale para todas as telas de relatório e lista. Botões de exportar num grupo único e discreto.
+- Kardex: colunas "Custo unit." (do lançamento) e "C. médio após" (▲ subiu / ▼ baixou marca quem mudou o custo médio),
+  também no Excel, no PDF e no detalhe. Resumo do produto em faixa, com o custo médio no período. Com um produto escolhido,
+  código e nome ficam no título (não se repetem em cada linha). Título igual ao do menu: "Kardex (movimentações)".
+- Banco: `kardex_custo_medio` (só leitura): refaz a conta do custo médio linha a linha; se não fechar com o de hoje, fica "–".
+- Corrigido: "Pedidos em aberto" alargava a página no celular.
+
 ## 30/12/2026 · v2.55.0 (app + banco v2.55) · CORRIGIR PREÇO DA ENTRADA E NOVO VISUAL DO AVISO
 - Aviso do recebimento redesenhado: preço lançado grande em vermelho, último custo (data em azul) e custo médio em verde,
   total do item, e "Corrigir o preço" como botão principal.

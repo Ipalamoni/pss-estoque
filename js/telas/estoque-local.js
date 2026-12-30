@@ -90,7 +90,7 @@ export function TelaEstoqueLocal() {
   const un = (l, v) => qu(v, l.p.unidade_estoque);
 
   return html`
-    <${Cabecalho} titulo="Estoque por local" sub=${`${rotuloEscopo} · disponível + separado + o que está chegando. O que está saindo aparece só como aviso.`} />
+    <${Cabecalho} titulo="Estoque por local" ajuda="O total soma disponível + separado + o que está chegando. O que está saindo aparece só como aviso." />
     <${Abas} abas=${VISOES} ativa=${visao} aoMudar=${setVisao} />
     ${visao === 'resumo' && html`<${Resumo} barra=${barra} linhas=${linhas} tudo=${tudo} verCusto=${verCusto} un=${un} rotulo=${`${rotuloEscopo} · ${rotuloTipo}`} />`}
     ${visao === 'mapa' && html`<${Mapa} barra=${barra} linhas=${linhas} escopo=${escopo} unid=${unid} multi=${multi} tudo=${tudo} un=${un} rotulo=${`${rotuloEscopo} · ${rotuloTipo}`} />`}

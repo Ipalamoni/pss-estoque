@@ -85,7 +85,7 @@ export function TelaPedidos() {
         ]; };
 
   return html`
-    <${Cabecalho} titulo="Pedidos de compra" sub="Pedidos feitos, o que falta chegar e o que já chegou">
+    <${Cabecalho} titulo="Pedidos de compra"  ajuda="Pedidos feitos, o que falta chegar e o que já chegou">
       <button class="btn btn-sec" onClick=${() => setUltimas(true)}>Últimas compras</button>
       ${podeFazer('pedido') && html`<button class="btn btn-pri" onClick=${() => setEditando({})}><${Icone} nome="mais" tam=${18} /> Novo pedido</button>`}
     </${Cabecalho}>
