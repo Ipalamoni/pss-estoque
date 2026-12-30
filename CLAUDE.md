@@ -20,6 +20,8 @@ Valem para TODA alteração neste projeto, sem precisar o dono pedir de novo.
 
 ## 0. Comunicação com o dono do projeto
 - A cada mensagem do dono, responder logo no início, em português simples: **se entendeu** e **o que vai fazer agora**.
+- PRODUTO, FICHA OU RECEITA: citar SEMPRE o código E o nome juntos (ex.: "EM003 · EP Pão forma trad PSS 400 gr"), nunca
+  só o código: o dono não se orienta pelo código (pedido dele, 30/12/2026). Vale para respostas, tabelas e mensagens.
 - Durante trabalhos longos, mandar avisos curtos de andamento ("terminei X, agora estou em Y").
 - No fim, dizer claramente o que foi feito, o que foi testado, o que ficou pendente e o que depende dele.
 - Sempre que precisar de um TOKEN (ex.: Supabase para aplicar o banco): ANTES de abrir o formulário seguro, mandar o
