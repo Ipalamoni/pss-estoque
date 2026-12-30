@@ -5,6 +5,10 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/12/2026 · v2.53.0 NO AR · Estoque por local com "C. médio" e "Últ. custo" (só site)
+- Pedido do dono. Usa a função `custos_produtos` que já existia. Produto sem custo mostra "–". Testado em 390/800/1280 px,
+  nos dois temas, com os valores conferidos.
+
 ## ✅ 29/12/2026 · v2.52.0 NO AR · REQUISIÇÃO ATENDIDA EM PARTE VAI PARA ATENDIDA (banco + site)
 - Pedido do dono: enviado menos (ou mais) do que o pedido = requisição ATENDIDA, junto com as outras (não fica pendente);
   para consultar, o Histórico mostra "Atendida (parcial)" e pedido · enviado · recebido de cada item.

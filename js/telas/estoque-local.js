@@ -5,8 +5,8 @@
 // somado; numa unidade/local, soma no destino ("chegando") e na origem
 // aparece só como aviso ("saindo").
 // =====================================================================
-import { html, useMemo, useApp, Cabecalho, Abas, Busca, Tabela, Etiqueta, Vazio, Filtros, MultiEscolha, casaVarios, useFiltroSalvo } from '../ui.js';
-import { MP_EMB_LISTA, casaCategoria, textoVarios, num, qu, moeda, contem, TIPOS_PRODUTO, tipoProduto, operaLocal, ehGestao, dataHora, pl, SITUACAO_TRANSF } from '../util.js';
+import { html, useState, useEffect, useMemo, useApp, Cabecalho, Abas, Busca, Tabela, Etiqueta, Vazio, Filtros, MultiEscolha, casaVarios, useFiltroSalvo } from '../ui.js';
+import { MP_EMB_LISTA, casaCategoria, textoVarios, num, qu, moeda, moedaUnit, contem, TIPOS_PRODUTO, tipoProduto, operaLocal, ehGestao, dataHora, pl, SITUACAO_TRANSF } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { nomeLocal, minutos, tempoTexto } from '../producao-util.js';
 
@@ -98,7 +98,23 @@ export function TelaEstoqueLocal() {
     ${visao === 'transito' && html`<${Abertas} ids=${new Set(permitidos.map((l) => l.id))} gestao=${gestao} />`}`;
 }
 
+// v2.53 (dono, 30/12): último custo de entrada de cada produto (mesma função da Central de Custos; o banco confere o papel)
+function useUltimoCusto(ligado) {
+  const { api, dados } = useApp();
+  const [mapa, setMapa] = useState(() => new Map());
+  useEffect(() => {
+    if (!ligado) return undefined;
+    let vivo = true;
+    api.rpc('custos_produtos', {}).then((l) => { if (vivo) setMapa(new Map((l || []).map((x) => [Number(x.produto_id), Number(x.ultimo_custo)]))); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [ligado, dados.carregadoEm]);
+  return mapa;
+}
+
 function Resumo({ barra, linhas, tudo, verCusto, un, rotulo }) {
+  const ultimo = useUltimoCusto(verCusto);
+  const cm = (l) => Number(l.p.custo_medio || 0);
+  const uc = (l) => ultimo.get(Number(l.p.id)) || 0;
   const segunda = (l) => (l.p.unidade2 && l.q2 > 0 ? html`<small> · ${num(l.q2, 0)} ${l.p.unidade2}${l.q2 === 1 ? '' : 's'}</small>` : '');
   const cols = [
     { chave: 'cod', titulo: 'Código', valor: (l) => l.p.codigo, render: (l) => l.p.codigo }, { chave: 'p', titulo: 'Produto', valor: (l) => l.p.descricao, render: (l) => html`<b>${l.p.descricao}</b>`, classe: 'col-desc' }, { chave: 'marca', titulo: 'Marca', valor: (l) => l.p.marca || '', render: (l) => l.p.marca || '–' },
@@ -108,12 +124,15 @@ function Resumo({ barra, linhas, tudo, verCusto, un, rotulo }) {
     { chave: 'transito', titulo: tudo ? 'Em trânsito' : 'Chegando (+)', num: true, valor: (l) => l.transito + l.chegando, render: (l) => (l.transito + l.chegando ? html`<span class="texto-azul">+${un(l, l.transito + l.chegando)}</span>` : '–') },
     ...(!tudo ? [{ chave: 'saindo', titulo: 'Saindo (aviso)', num: true, render: (l) => (l.saindo ? html`<span class="texto-cinza">−${un(l, l.saindo)}</span>` : '–') }] : []),
     { chave: 'total', titulo: 'Total', num: true, render: (l) => html`<b>${un(l, l.total)}</b>` },
-    ...(verCusto ? [{ chave: 'valor', titulo: 'Valor (custo médio)', num: true, render: (l) => moeda(l.valor) }] : []),
+    ...(verCusto ? [{ chave: 'cm', titulo: 'C. médio', num: true, valor: cm, render: (l) => moedaUnit(cm(l)) },
+      { chave: 'uc', titulo: 'Últ. custo', num: true, valor: uc, render: (l) => moedaUnit(uc(l)) },
+      { chave: 'valor', titulo: 'Valor (c. médio)', num: true, render: (l) => moeda(l.valor) }] : []),
   ];
   const exp = [{ titulo: 'Código', valor: (l) => l.p.codigo }, { titulo: 'Produto', valor: (l) => l.p.descricao, largura: 34 }, { titulo: 'Unid.', valor: (l) => l.p.unidade_estoque },
     { titulo: 'Disponível', valor: (l) => l.disp, num: true }, { titulo: 'Separado', valor: (l) => l.sep, num: true },
     { titulo: tudo ? 'Em trânsito' : 'Chegando', valor: (l) => l.transito + l.chegando, num: true }, ...(!tudo ? [{ titulo: 'Saindo (aviso)', valor: (l) => l.saindo, num: true }] : []),
-    { titulo: 'Total', valor: (l) => l.total, num: true }, ...(verCusto ? [{ titulo: 'Valor', valor: (l) => Math.round(l.valor * 100) / 100, num: true }] : [])];
+    { titulo: 'Total', valor: (l) => l.total, num: true }, ...(verCusto ? [{ titulo: 'C. médio', valor: cm, texto: (l) => moedaUnit(cm(l)), num: true },
+      { titulo: 'Últ. custo', valor: uc, texto: (l) => moedaUnit(uc(l)), num: true }, { titulo: 'Valor', valor: (l) => Math.round(l.valor * 100) / 100, num: true }] : [])];
   const valor = linhas.reduce((s, l) => s + l.valor, 0);
   return html`${barra(html`<span class="nota">${pl(linhas.length, 'produto', 'produtos')}${verCusto ? ` · ${moeda(valor)}` : ''}</span>
     <${Exportar} tabela="estoque-local.resumo" titulo="Estoque por local · resumo" filtros=${rotulo} arquivo="estoque-resumo" colunas=${exp} linhas=${linhas} />`)}

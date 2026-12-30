@@ -7,6 +7,10 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 30/12/2026 · v2.53.0 (app) · CUSTOS UNITÁRIOS NO ESTOQUE POR LOCAL
+- Resumo da empresa: colunas "C. médio" (custo médio por unidade) e "Últ. custo" (último custo de entrada) antes do valor,
+  também no Excel e no PDF. Só para quem vê custos (administrador e diretoria). Sem mudança no banco.
+
 ## 29/12/2026 · v2.52.0 (app + banco v2.52) · REQUISIÇÃO ATENDIDA EM PARTE NÃO FICA PENDENTE
 - Pedido do dono: quando o almoxarifado manda menos ou mais do que foi pedido (bobina com peso fechado, ex.: pediu
   10 kg e foram 8), a requisição vai para ATENDIDA e sai de "A atender" e "Pedidas em aberto".
