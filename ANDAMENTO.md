@@ -5,12 +5,14 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## ✅ 30/12/2026 · v2.55.0 NO AR · Corrigir preço da entrada + aviso do recebimento com cores (app + banco)
+- Quem corrige: administrador e comprador (decisão do dono). 32 testes de banco e telas em 390/800/1280 px, sem falhas; a
+  conta foi conferida com os 122 produtos movimentados em produção (todos batem).
+- 🟡 COM O DONO: corrigir pela tela a EM003 · EP Pão forma trad PSS 400 gr (lançamento 1539, nota 070.318; provável R$ 0,235) e
+  a EM060 · Caixa forma do pão de alho (lançamento 1410, nota 007.123; falta o preço certo).
+
 ## ✅ 30/12/2026 · v2.54.0 NO AR · Aviso de preço fora do normal no recebimento (app + banco)
 - Limite de 10% (parâmetro `alerta_custo_pct`). 24 testes de banco e telas em 390/800/1280 px, sem falhas.
-- 🟡 AGUARDANDO O DONO: "Corrigir preço" de entrada já gravada (hoje só se corrige quantidade; zerar e relançar NÃO acerta o
-  custo quando já houve consumo). Proposta: comprador e administrador corrigem no Kardex, com motivo; recalcula o custo
-  médio e os consumos seguintes. Casos à espera: EM003 · EP Pão forma trad PSS 400 gr (lançamento 1539) e
-  EM060 · Caixa forma do pão de alho (lançamento 1410).
 
 ## ✅ 30/12/2026 · v2.53.0 NO AR · Estoque por local com "C. médio" e "Últ. custo" (só site)
 - Pedido do dono. Usa a função `custos_produtos` que já existia. Produto sem custo mostra "–". Testado em 390/800/1280 px,

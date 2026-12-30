@@ -97,28 +97,33 @@ const irParaPreco = (k) => setTimeout(() => {   // leva direto ao campo do preç
   const el = document.querySelector(`[data-preco="${k}"] input`);
   if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); el.select(); }
 }, 150);
-function textoDif(c) {
-  if (c.pct === null) return 'Primeira entrada com preço deste produto. Confira com atenção.';
-  const base = c.ultimo ? 'último custo' : 'custo médio'; const vezes = c.custo / (c.ultimo || c.medio);
-  if (vezes >= 2) return `MUITO ACIMA: ${vezes.toLocaleString('pt-BR', { maximumFractionDigits: vezes < 10 ? 1 : 0 })} vezes o ${base}`;
-  const p = Math.abs(Number(c.pct)).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
-  return c.pct > 0 ? `${p}% ACIMA do ${base}` : `${p}% ABAIXO do ${base}`;
+// v2.55 (dono, 30/12): cores com significado: vermelho = o que está sendo lançado, verde = referência, azul = data
+function difCusto(c) {
+  if (c.pct === null) return { cor: 'novo', sinal: '!', forte: 'PRIMEIRA ENTRADA COM PREÇO', resto: 'não há custo anterior para comparar' };
+  const base = c.ultimo ? 'último custo' : 'custo médio'; const vezes = c.custo / (c.ultimo || c.medio); const pct = Math.abs(Number(c.pct));
+  const br = (v, d = 0) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
+  if (vezes >= 2) return { sinal: '▲', forte: 'MUITO ACIMA', resto: `${br(vezes, vezes < 10 ? 1 : 0)} vezes o ${base}` };
+  if (vezes <= 0.5) return { sinal: '▼', forte: 'MUITO ABAIXO', resto: `${br(pct, pct > 99 ? 1 : 0)}% menor que o ${base}` };
+  return c.pct > 0 ? { sinal: '▲', forte: 'ACIMA', resto: `${br(pct)}% maior que o ${base}` } : { sinal: '▼', forte: 'ABAIXO', resto: `${br(pct)}% menor que o ${base}` };
 }
 async function conferirCustos({ api, dados, executar, pacote, unidadeDe }) {
   const achados = await executar(() => api.rpc('conferir_custos_recebimento', { p: pacote }).then((l) => ({ l: l || [] })));
   if (!achados) return null;
   if (!achados.l.length) return { ok: true };
-  const ok = await confirmar({ titulo: 'Confira o preço antes de gravar', cancelar: 'Corrigir o preço', ok: 'Conferi, está certo', grande: true, mensagem: html`
-    <p>O preço ${achados.l.length === 1 ? 'deste item está' : 'destes itens está'} fora do normal. <b>Olhe na nota: o preço é por qual unidade?</b></p>
-    ${achados.l.map((c) => { const p = dados.mapa.produto.get(Number(c.produto_id)); const un = unidadeDe(c.indice); const f = fator(p, un);
-      return html`<div class="custo-conf" key=${c.indice}>
+  const ok = await confirmar({ titulo: 'Confira o preço antes de gravar', cancelar: 'Corrigir o preço', ok: 'Conferi, está certo', grande: true, destacarCancelar: true, mensagem: html`
+    ${achados.l.map((c) => { const p = dados.mapa.produto.get(Number(c.produto_id)); const un = unidadeDe(c.indice); const f = fator(p, un); const d = difCusto(c);
+      const it = pacote.itens[c.indice]; const total = c.custo * it.quantidade * fator(p, it.unidade);
+      return html`<div class=${'custo-conf' + (d.cor ? ' cc-' + d.cor : '')} key=${c.indice}>
         <b class="cc-prod">${p?.codigo} · ${p?.descricao}</b>
-        <div class="cc-linha cc-digitado"><span>Você está lançando</span><b>${custoNota(c.custo * f)} <small>por ${un}</small></b></div>
-        ${c.ultimo ? html`<div class="cc-linha"><span>Último custo (${data(c.ultima_data)})</span><b>${custoNota(c.ultimo * f)}</b></div>` : null}
-        ${c.medio ? html`<div class="cc-linha"><span>Custo médio da empresa</span><b>${custoNota(c.medio * f)}</b></div>` : null}
-        <div class="cc-dif">⚠ ${textoDif(c)}</div>
+        <div class="cc-dif"><span aria-hidden="true">${d.sinal}</span><span><b>${d.forte}:</b> ${d.resto}</span></div>
+        <div class="cc-lancado"><span>Você está lançando</span><b>${custoNota(c.custo * f)}</b><small>por ${un}</small></div>
+        ${c.ultimo || c.medio ? html`<div class="cc-refs">
+          ${c.ultimo ? html`<div><span>Último custo</span><b>${custoNota(c.ultimo * f)}</b><small>em <b class="cc-data">${data(c.ultima_data)}</b></small></div>` : null}
+          ${c.medio ? html`<div><span>Custo médio</span><b>${custoNota(c.medio * f)}</b><small>da empresa</small></div>` : null}
+        </div>` : null}
+        <div class="cc-total"><span>Total deste item na nota</span><b>${moedaNota(total)}</b></div>
       </div>`; })}
-    <p class="nota">Se confirmar, fica registrado que você conferiu.</p>` });
+    <p class="cc-dica"><b>Olhe na nota:</b> o preço é por unidade, milheiro, caixa ou quilo?</p>` });
   return ok ? { ok: true } : { corrigir: achados.l.map((c) => c.indice) };
 }
 

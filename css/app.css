@@ -2654,11 +2654,25 @@ h3:has(> .pg-macs) { flex-wrap: wrap; }
 .rsp-item.rsp-terc { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.3fr); }
 @media (max-width: 640px) { .terc-campos, .rsp-item.rsp-terc { grid-template-columns: minmax(0, 1fr); } .terc-botao { width: 100%; } }
 
-/* VERSÃO 2.54 — aviso "Confira o preço antes de gravar" no recebimento */
+/* VERSÃO 2.54/2.55 — aviso "Confira o preço antes de gravar" e "Corrigir preço" */
 [data-preco] { display: block; }
-.custo-conf { border: 1px solid var(--borda); border-left: 4px solid var(--laranja); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
-.custo-conf .cc-prod { display: block; margin-bottom: 6px; }
-.custo-conf .cc-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; }
-.custo-conf .cc-linha b { white-space: nowrap; }
-.custo-conf .cc-digitado b { font-size: 1.2rem; }
-.custo-conf .cc-dif { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: var(--laranja-f); font-weight: 700; }
+.custo-conf { border: 1px solid var(--borda); border-radius: 12px; padding: 14px; margin: 0 0 12px; }
+.custo-conf .cc-prod { display: block; font-size: 1.05rem; margin-bottom: 10px; }
+.custo-conf .cc-dif { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--vermelho-f); color: var(--vermelho); }
+.custo-conf.cc-novo .cc-dif { background: var(--laranja-f); color: var(--laranja); }
+.custo-conf .cc-lancado { text-align: center; padding: 14px 0 12px; }
+.custo-conf .cc-lancado > * { display: block; }
+.custo-conf .cc-lancado > b { font-size: 2.1rem; line-height: 1.15; color: var(--vermelho); white-space: nowrap; }
+.custo-conf.cc-novo .cc-lancado > b { color: var(--laranja); }
+.custo-conf .cc-refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.custo-conf .cc-refs > div { text-align: center; padding: 10px 6px; border-radius: 8px; background: var(--verde-f); }
+.custo-conf .cc-refs > div > * { display: block; }
+.custo-conf .cc-refs > div > b { font-size: 1.3rem; color: var(--verde); white-space: nowrap; }
+.custo-conf .cc-data { color: var(--azul); }
+.custo-conf .cc-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borda); }
+.custo-conf .cc-total b { white-space: nowrap; }
+.cc-dica { margin: 0; text-align: center; }
+.preco-antes-depois th[scope=row] { text-align: left; font-weight: 600; }
+.precos-rec { display: grid; gap: 8px; margin-bottom: 12px; }
+.precos-rec .pr-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--borda); border-radius: 8px; padding: 8px 12px; }
+.precos-rec .btn { flex: none; }

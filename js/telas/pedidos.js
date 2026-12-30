@@ -6,6 +6,7 @@ import { Exportar } from '../exportar.js';
 import { HistoricoAuditoria } from '../historico.js';
 import { Icone } from '../icones.js';
 import { resumoPedido, AvisoRecebimentos } from '../resumos.js';
+import { PrecosDoRecebimento } from './corrigir-preco.js';
 export { resumoPedido };   // (mudou para resumos.js: o Início usa sem carregar esta tela inteira)
 
 export const COR_STATUS = { aberto: 'azul', parcial: 'laranja', recebido: 'verde', cancelado: 'cinza', encerrado: 'cinza' };
@@ -264,7 +265,8 @@ function DarCiencia({ rec, aoFechar }) {
   return html`<${Modal} titulo="Dar ciência da divergência" aoFechar=${aoFechar}
     rodape=${html`<button class="btn btn-sec" onClick=${aoFechar}>Voltar</button><button class="btn btn-pri" disabled=${ocupado} onClick=${salvar}>Confirmar: estou ciente</button>`}>
     <ul class="lista-simples">${String(rec.divergencia_detalhe || '').split('\n').map((l) => html`<li>${l}</li>`)}</ul>
-    <p><b>Ressalva de ${dados.mapa.perfil.get(rec.usuario_id)?.nome}:</b> ${rec.observacao}</p>
+    <p><b>Ressalva de ${dados.mapa.perfil.get(rec.usuario_id)?.nome}:</b> ${rec.observacao || '–'}</p>
+    <${PrecosDoRecebimento} rec=${rec} />
     <${Campo} rotulo="Comentário (opcional)"><input class="entrada" value=${obs} onInput=${(e) => setObs(e.target.value)} placeholder="ex.: autorizei por telefone; vou negociar o preço" /></${Campo}>
     <p class="nota">Isto registra, com seu usuário, data e hora, que você foi informado e está ciente da divergência. O estoque já foi atualizado no recebimento.</p>
   </${Modal}>`;

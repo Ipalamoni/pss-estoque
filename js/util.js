@@ -105,6 +105,7 @@ export const PERMISSOES = {
   saida_almox: ['admin', 'almoxarifado', 'recebimento'],
   inventario: ['admin', 'almoxarifado', 'recebimento'],
   corrigir: ['admin', 'almoxarifado'],
+  corrigir_preco: ['admin', 'comprador'],
   implantacao: ['admin'],
   contagem_inicial: ['admin', 'almoxarifado'],
   usuarios: ['admin'],

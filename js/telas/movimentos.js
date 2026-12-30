@@ -1,10 +1,11 @@
 // Movimentações (extrato do estoque) e correção de lançamentos
 import { html, useState, useMemo, useEffect, useApp, Modal, Campo, Escolher, QtdUnidade, Etiqueta, Cabecalho, Tabela, Carregando, Cartao, useAcao, avisar, n, Filtros, useFiltroMudou, MultiEscolha, casaVarios, useFiltroSalvo, BotaoLimparItem } from '../ui.js';
-import { veValores, TIPOS_MOV, ETAPAS_TRANSF, MOTIVOS_INVENTARIO, qtd, moeda, data, dataHora, hojeISO, somarDias, fator, numeroPedido, mensagemErro, diaLocal, qu, plural, pl, nomeUsuario } from '../util.js';
+import { veValores, TIPOS_MOV, ETAPAS_TRANSF, MOTIVOS_INVENTARIO, qtd, moeda, moedaUnit, data, dataHora, hojeISO, somarDias, fator, numeroPedido, mensagemErro, diaLocal, qu, plural, pl, nomeUsuario } from '../util.js';
 import { Exportar } from '../exportar.js';
 import { Icone } from '../icones.js';
 import { AvisoRecebimentos } from '../resumos.js';
 import { nomeLocal } from '../producao-util.js';
+import { CorrigirPreco, HistoricoPreco, temPrecoParaCorrigir } from './corrigir-preco.js';
 
 const COR_TIPO = { implantacao: 'cinza', entrada: 'verde', saida_receita: 'azul', saida_avulsa: 'laranja', saida_almox: 'azul', inventario: 'roxo', correcao: 'vermelho',
   transferencia: 'cinza', consumo: 'azul', entrada_producao: 'verde', perda: 'vermelho', entrada_manual: 'verde' };
@@ -125,7 +126,8 @@ export function TelaMovimentos() {
 }
 
 function DetalheMovimento({ mov, podeCorrigir, aoFechar }) {
-  const { dados, api, papeis } = useApp();
+  const { dados, api, papeis, podeFazer } = useApp();
+  const [preco, setPreco] = useState(false);
   const [corr, setCorr] = useState(null);
   const [corrigir, setCorrigir] = useState(false);
   const [original, setOriginal] = useState(null);
@@ -135,15 +137,17 @@ function DetalheMovimento({ mov, podeCorrigir, aoFechar }) {
     if (mov.corrige_id) api.listar('movimentos', { eq: { id: mov.corrige_id } }).then((l) => setOriginal(l[0])).catch(() => {});
   }, [mov.id]);
   if (corrigir) return html`<${CorrigirMovimento} mov=${mov} aoFechar=${(ok) => (ok ? aoFechar(true) : setCorrigir(false))} />`;
+  if (preco) return html`<${CorrigirPreco} mov=${mov} aoFechar=${(ok) => (ok ? aoFechar(true) : setPreco(false))} />`;
   const linha = (rot, val) => val !== null && val !== undefined && val !== '' && html`<div><small>${rot}</small><b>${val}</b></div>`;
   return html`<${Modal} titulo=${`Lançamento #${mov.id}`} aoFechar=${() => aoFechar(false)}
     rodape=${html`<button class="btn btn-sec" onClick=${() => aoFechar(false)}>Fechar</button>
-      ${podeCorrigir && html`<button class="btn btn-pri" onClick=${() => setCorrigir(true)}>Corrigir este lançamento</button>`}`}>
+      ${podeFazer('corrigir_preco') && temPrecoParaCorrigir(mov, p) && html`<button class="btn btn-pri" onClick=${() => setPreco(true)}>Corrigir preço</button>`}
+      ${podeCorrigir && html`<button class="btn btn-pri" onClick=${() => setCorrigir(true)}>Corrigir quantidade</button>`}`}>
     <div class="info-grade">
       ${linha('Produto', `${p?.codigo} · ${p?.descricao}`)}${linha('Tipo', TIPOS_MOV[mov.tipo])}${linha('Data/hora', dataHora(mov.data_hora))}
       ${linha('Quantidade', `${qu(mov.quantidade, p?.unidade_estoque)}`)}
       ${mov.qtd_informada !== null && mov.unidade_informada && mov.unidade_informada !== p?.unidade_estoque && linha('Digitado', `${qu(mov.qtd_informada, mov.unidade_informada)}`)}
-      ${veValores(papeis) && html`${linha('Custo unitário', moeda(mov.custo_unitario))}${linha('Valor', moeda(mov.valor))}`}${linha('Saldo depois', `${qu(mov.saldo_apos, p?.unidade_estoque)}`)}
+      ${veValores(papeis) && html`${linha('Custo unitário', moedaUnit(mov.custo_unitario))}${linha('Valor', moeda(mov.valor))}`}${linha('Saldo depois', `${qu(mov.saldo_apos, p?.unidade_estoque)}`)}
       ${linha('Local', mov.local_id ? nomeLocal(dados, mov.local_id) : '')}${linha('Etapa', mov.etapa ? ETAPAS_TRANSF[mov.etapa] || mov.etapa : '')}
       ${linha('No local', mov.local_id && mov.qtd_local != null ? qu(mov.qtd_local, p?.unidade_estoque) : '')}${linha('Saldo no local depois', mov.saldo_local_apos != null ? qu(mov.saldo_local_apos, p?.unidade_estoque) : '')}
       ${linha('Padeiro', dados.mapa.operador.get(mov.operador_id)?.nome)}${linha('Transferência', mov.transferencia_id ? `nº ${mov.transferencia_id}` : '')}${linha('Batelada', mov.batelada_id ? `nº ${mov.batelada_id}` : '')}
@@ -153,6 +157,7 @@ function DetalheMovimento({ mov, podeCorrigir, aoFechar }) {
     ${mov.tipo === 'transferencia' && html`<p class="nota"><b>Transferência não se corrige.</b> Se o destino ainda não recebeu, quem enviou pode cancelar na tela
       Transferências (a mercadoria volta para a origem). Depois de recebida e conferida pelo destino, não pode mais ser alterada: diferenças se acertam por inventário.</p>`}
     ${original && html`<p class="nota">Esta linha corrige o lançamento <b>#${original.id}</b> (${TIPOS_MOV[original.tipo]}, ${qu(original.quantidade, p?.unidade_estoque)}, ${dataHora(original.data_hora)}).</p>`}
+    <${HistoricoPreco} mov=${mov} />
     ${corr && corr.length > 0 && html`<h3>Correções deste lançamento</h3><ul class="lista-simples">${corr.map((c) => html`<li>#${c.id} · ${dataHora(c.data_hora)} · ${c.quantidade > 0 ? '+' : ''}${qu(c.quantidade, p?.unidade_estoque)}
       · ${dados.mapa.perfil.get(c.usuario_id)?.nome}<br /><small>${c.observacao} — Motivo: ${c.motivo}</small></li>`)}</ul>`}
   </${Modal}>`;

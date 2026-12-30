@@ -7,6 +7,16 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 30/12/2026 · v2.55.0 (app + banco v2.55) · CORRIGIR PREÇO DA ENTRADA E NOVO VISUAL DO AVISO
+- Aviso do recebimento redesenhado: preço lançado grande em vermelho, último custo (data em azul) e custo médio em verde,
+  total do item, e "Corrigir o preço" como botão principal.
+- "Corrigir preço" (administrador e comprador, com motivo): no Kardex (clicar na entrada) e no "Dar ciência" do recebimento.
+  Mostra antes e depois, refaz o custo médio e o custo dos lançamentos seguintes; a quantidade não muda. Histórico em
+  `correcoes_preco` e na auditoria. "Corrigir este lançamento" virou "Corrigir quantidade".
+- Preço fora do normal confirmado no recebimento passa a avisar o comprador também quando há pedido.
+- Banco: `corrigir_preco_entrada` (só grava se a conta refeita bater com o custo médio atual). O extrato continua protegido:
+  só custo e valor mudam, e só dentro dessa função. Pesagens e bateladas já feitas guardam o custo do dia.
+
 ## 30/12/2026 · v2.54.0 (app + banco v2.54) · CONFIRA O PREÇO ANTES DE GRAVAR O RECEBIMENTO
 - Pedido do dono: preço por unidade mais de 10% acima ou abaixo do último custo abre um aviso no recebimento (com ou sem
   pedido) com o preço lançado, o último custo (com a data) e o custo médio. Botões "Corrigir o preço" (volta direto ao campo)
