@@ -7,6 +7,14 @@ resumo, o item fica resumido. "App" = site (telas); "Banco" = atualização do b
 
 ---
 
+## 30/12/2026 · v2.54.0 (app + banco v2.54) · CONFIRA O PREÇO ANTES DE GRAVAR O RECEBIMENTO
+- Pedido do dono: preço por unidade mais de 10% acima ou abaixo do último custo abre um aviso no recebimento (com ou sem
+  pedido) com o preço lançado, o último custo (com a data) e o custo médio. Botões "Corrigir o preço" (volta direto ao campo)
+  e "Conferi, está certo". Produto sem custo anterior: pede para conferir a primeira entrada.
+- Banco: `conferir_custos_recebimento` faz a conta (converte unidade; entrada zerada por correção não serve de referência);
+  `registrar_recebimento` só grava com a confirmação e guarda em `recebimentos.custo_conferido` (e no detalhe que o comprador
+  vê, quando há divergência). Limite no parâmetro `alerta_custo_pct` (Configurações).
+
 ## 30/12/2026 · v2.53.0 (app) · CUSTOS UNITÁRIOS NO ESTOQUE POR LOCAL
 - Resumo da empresa: colunas "C. médio" (custo médio por unidade) e "Últ. custo" (último custo de entrada) antes do valor,
   também no Excel e no PDF. Só para quem vê custos (administrador e diretoria). Sem mudança no banco.

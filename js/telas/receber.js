@@ -1,6 +1,6 @@
 // Recebimento de mercadoria (pensado para o celular), com divergência
 import { html, AreaProtegida, protegido, useRef, useState, useMemo, useEffect, useApp, Campo, Numero, Escolher, QtdUnidade, Busca, Cabecalho, Vazio, Modal, useAcao, confirmar, avisar, n } from '../ui.js';
-import { numeroPedido, data, qtd, moeda, moedaNota, contem, fator, qu, pl, plural, UNIDADES_ESTOQUE } from '../util.js';
+import { numeroPedido, data, qtd, moeda, moedaNota, custoNota, contem, fator, qu, pl, plural, UNIDADES_ESTOQUE } from '../util.js';
 import { resumoPedido, PrazoEtiqueta } from './pedidos.js';
 
 // Para onde vai (local) e, se o produto conta por volume (ex.: bobina), quantos volumes
@@ -91,6 +91,37 @@ function pedirAvisoComprador() {
   if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); }
 }
 
+// v2.54 (dono, 30/12): PREÇO MUITO DIFERENTE DO ÚLTIMO CUSTO (mais de 10%, parâmetro alerta_custo_pct). O banco faz a conta
+// com o mesmo pacote do recebimento e só grava com custos_conferidos. Devolve { ok } ou { corrigir: [índices dos itens] }.
+const irParaPreco = (k) => setTimeout(() => {   // leva direto ao campo do preço que precisa de correção
+  const el = document.querySelector(`[data-preco="${k}"] input`);
+  if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); el.select(); }
+}, 150);
+function textoDif(c) {
+  if (c.pct === null) return 'Primeira entrada com preço deste produto. Confira com atenção.';
+  const base = c.ultimo ? 'último custo' : 'custo médio'; const vezes = c.custo / (c.ultimo || c.medio);
+  if (vezes >= 2) return `MUITO ACIMA: ${vezes.toLocaleString('pt-BR', { maximumFractionDigits: vezes < 10 ? 1 : 0 })} vezes o ${base}`;
+  const p = Math.abs(Number(c.pct)).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+  return c.pct > 0 ? `${p}% ACIMA do ${base}` : `${p}% ABAIXO do ${base}`;
+}
+async function conferirCustos({ api, dados, executar, pacote, unidadeDe }) {
+  const achados = await executar(() => api.rpc('conferir_custos_recebimento', { p: pacote }).then((l) => ({ l: l || [] })));
+  if (!achados) return null;
+  if (!achados.l.length) return { ok: true };
+  const ok = await confirmar({ titulo: 'Confira o preço antes de gravar', cancelar: 'Corrigir o preço', ok: 'Conferi, está certo', grande: true, mensagem: html`
+    <p>O preço ${achados.l.length === 1 ? 'deste item está' : 'destes itens está'} fora do normal. <b>Olhe na nota: o preço é por qual unidade?</b></p>
+    ${achados.l.map((c) => { const p = dados.mapa.produto.get(Number(c.produto_id)); const un = unidadeDe(c.indice); const f = fator(p, un);
+      return html`<div class="custo-conf" key=${c.indice}>
+        <b class="cc-prod">${p?.codigo} · ${p?.descricao}</b>
+        <div class="cc-linha cc-digitado"><span>Você está lançando</span><b>${custoNota(c.custo * f)} <small>por ${un}</small></b></div>
+        ${c.ultimo ? html`<div class="cc-linha"><span>Último custo (${data(c.ultima_data)})</span><b>${custoNota(c.ultimo * f)}</b></div>` : null}
+        ${c.medio ? html`<div class="cc-linha"><span>Custo médio da empresa</span><b>${custoNota(c.medio * f)}</b></div>` : null}
+        <div class="cc-dif">⚠ ${textoDif(c)}</div>
+      </div>`; })}
+    <p class="nota">Se confirmar, fica registrado que você conferiu.</p>` });
+  return ok ? { ok: true } : { corrigir: achados.l.map((c) => c.indice) };
+}
+
 function ConferirPedido({ pedido, aoVoltar }) {
   const { dados, recarregar, api } = useApp();
   const r = resumoPedido(pedido, dados);
@@ -138,6 +169,21 @@ function ConferirPedido({ pedido, aoVoltar }) {
     if (temDiv && !obs.trim()) return avisar('Recebimento com divergência: escreva a ressalva antes de confirmar.', 'erro');
     if (temDiv && !avisado) return pedirAvisoComprador();
     const its = [...linhas, ...extras.filter((e) => e.produto_id)];
+    const pacote = { pedido_id: pedido.id, nota_fiscal: semNota ? null : nf.trim(), motivo_sem_nota: semNota ? motivoNota.trim() : null, observacao: obs, comprador_avisado: avisado,
+      encerrar_pendente: analise.falta && restante === 'encerrar',
+      itens: its.map((l) => {
+        const it = l.pedido_item_id ? item(l) : null; const p = dados.mapa.produto.get(l.produto_id);
+        // preço da nota é digitado por unidade do pedido; envia na unidade da quantidade
+        const precoNota = it && l.mudarPreco ? (n(l.preco) || 0) * fator(p, l.unidade) / fator(p, it.unidade) : null;
+        return { produto_id: l.produto_id, pedido_item_id: l.pedido_item_id || null, quantidade: n(l.quantidade) || 0, unidade: l.unidade, preco_nota: precoNota, ...extraDestino(dados, l, p) };
+      }) };
+    const custos = await conferirCustos({ api, dados, executar, pacote, unidadeDe: (i) => (its[i].pedido_item_id ? item(its[i]).unidade : its[i].unidade) });
+    if (!custos) return;
+    if (custos.corrigir) {   // abre o campo do preço da nota nos itens apontados
+      const ks = custos.corrigir.map((i) => its[i].k);
+      setLinhas((l) => l.map((x) => (ks.includes(x.k) ? { ...x, mudarPreco: true, conferido: false } : x)));
+      return irParaPreco(ks[0]);
+    }
     const ok = await confirmar({ titulo: temDiv ? 'Confirmar recebimento COM DIVERGÊNCIA' : 'Confirmar recebimento', ok: 'Dar entrada no estoque', mensagem: html`
       <p>Pedido <b>${numeroPedido(pedido.id)}</b> · ${r.fornecedor?.nome} · ${semNota ? 'SEM NOTA FISCAL' : `NF ${nf}`}</p>
       <ul class="lista-simples">${its.filter((l) => n(l.quantidade) > 0).map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${dados.mapa.produto.get(l.produto_id)?.descricao}</li>`)}</ul>
@@ -147,14 +193,7 @@ function ConferirPedido({ pedido, aoVoltar }) {
       ${temDiv && html`<div class="alerta"><b>Divergências:</b><ul class="lista-simples">${analise.div.map((d) => html`<li>${d}</li>`)}</ul>
         O pedido ficará marcado como <b>recebido com divergência</b> até o comprador dar ciência no sistema.</div>`}` });
     if (!ok) return;
-    const res = await executar(() => api.rpc('registrar_recebimento', { p: { pedido_id: pedido.id, nota_fiscal: semNota ? null : nf.trim(), motivo_sem_nota: semNota ? motivoNota.trim() : null, observacao: obs, comprador_avisado: avisado,
-      encerrar_pendente: analise.falta && restante === 'encerrar',
-      itens: its.map((l) => {
-        const it = l.pedido_item_id ? item(l) : null; const p = dados.mapa.produto.get(l.produto_id);
-        // preço da nota é digitado por unidade do pedido; envia na unidade da quantidade
-        const precoNota = it && l.mudarPreco ? (n(l.preco) || 0) * fator(p, l.unidade) / fator(p, it.unidade) : null;
-        return { produto_id: l.produto_id, pedido_item_id: l.pedido_item_id || null, quantidade: n(l.quantidade) || 0, unidade: l.unidade, preco_nota: precoNota, ...extraDestino(dados, l, p) };
-      }) } }), temDiv ? 'Recebido com divergência. O comprador vai ver o aviso no sistema.' : semNota ? 'Recebimento registrado sem nota. O comprador vai ver o aviso no sistema.' : 'Recebimento registrado. Estoque atualizado!');
+    const res = await executar(() => api.rpc('registrar_recebimento', { p: { ...pacote, custos_conferidos: true } }), temDiv ? 'Recebido com divergência. O comprador vai ver o aviso no sistema.' : semNota ? 'Recebimento registrado sem nota. O comprador vai ver o aviso no sistema.' : 'Recebimento registrado. Estoque atualizado!');
     if (res) { await recarregar(); aoVoltar(); }
   }
 
@@ -178,7 +217,7 @@ function ConferirPedido({ pedido, aoVoltar }) {
           <${Destino} p=${p} l=${l} aoMudar=${(ch) => mudar(l.k, ch)} />
           ${Math.abs(dif) > 0.0005 && html`<div class="conf-dif">${dif < 0 ? `Faltando ${qu(-dif, l.unidade)}` : `Veio ${qu(dif, l.unidade)} a mais`}</div>`}
           <label class="check"><input type="checkbox" checked=${l.mudarPreco} onChange=${(e) => mudar(l.k, { mudarPreco: e.target.checked })} /> Preço da nota diferente do pedido</label>
-          ${l.mudarPreco && html`<${Campo} rotulo=${`Preço na nota (por ${it.unidade})`}><${Numero} valor=${l.preco} aoMudar=${(v) => mudar(l.k, { preco: v })} /></${Campo}>`}
+          ${l.mudarPreco && html`<${Campo} rotulo=${`Preço na nota (por ${it.unidade})`}><span data-preco=${l.k}><${Numero} valor=${l.preco} aoMudar=${(v) => mudar(l.k, { preco: v })} /></span></${Campo}>`}
           <div class="conf-total"><span>Total do item</span><b>${moedaNota(totalItem(l))}</b></div>
         </div>`; })}
     </div>
@@ -248,6 +287,11 @@ function ReceberSemPedido({ aoVoltar }) {
     if (semPreco) return avisar(`Informe o preço de ${prod(semPreco.produto_id)?.descricao} (produto novo, ainda sem custo).`, 'erro');
     if (!obs.trim()) return avisar('Escreva a ressalva: por que chegou sem pedido e com quem foi combinado.', 'erro');
     if (!avisado) return pedirAvisoComprador();
+    const pacote = { fornecedor_id: forn, nota_fiscal: semNota ? null : nf.trim(), motivo_sem_nota: semNota ? motivoNota.trim() : null, observacao: obs, comprador_avisado: avisado,
+      itens: its.map((l) => ({ produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: l.unidade, custo_unitario: n(l.custo), ...extraDestino(dados, l, prod(l.produto_id)) })) };
+    const custos = await conferirCustos({ api, dados, executar, pacote, unidadeDe: (i) => its[i].unidade });
+    if (!custos) return;
+    if (custos.corrigir) return irParaPreco(its[custos.corrigir[0]].k);
     const ok = await confirmar({ titulo: 'Confirmar recebimento SEM PEDIDO', ok: 'Dar entrada no estoque', mensagem: html`
       <p>${dados.mapa.fornecedor.get(forn)?.nome} · ${semNota ? 'SEM NOTA FISCAL' : `NF ${nf}`}</p>
       <ul class="lista-simples">${its.map((l) => html`<li><b>${qu(n(l.quantidade), l.unidade)}</b> ${prod(l.produto_id)?.descricao}${n(l.custo) > 0 ? ` · ${moedaNota(totalLinha(l))}` : ''}</li>`)}</ul>
@@ -255,8 +299,7 @@ function ReceberSemPedido({ aoVoltar }) {
       ${semNota && html`<div class="alerta">Sem nota fiscal: o comprador vai receber o aviso <b>${AVISO_SEM_NOTA}</b></div>`}
       <div class="alerta">Entra no estoque agora e fica marcado como <b>recebido sem pedido</b> até o comprador dar ciência no sistema.</div>` });
     if (!ok) return;
-    const res = await executar(() => api.rpc('registrar_recebimento', { p: { fornecedor_id: forn, nota_fiscal: semNota ? null : nf.trim(), motivo_sem_nota: semNota ? motivoNota.trim() : null, observacao: obs, comprador_avisado: avisado,
-      itens: its.map((l) => ({ produto_id: l.produto_id, quantidade: n(l.quantidade), unidade: l.unidade, custo_unitario: n(l.custo), ...extraDestino(dados, l, prod(l.produto_id)) })) } }), 'Recebido sem pedido. O comprador vai ver o aviso no sistema.');
+    const res = await executar(() => api.rpc('registrar_recebimento', { p: { ...pacote, custos_conferidos: true } }), 'Recebido sem pedido. O comprador vai ver o aviso no sistema.');
     if (res) { await recarregar(); aoVoltar(); }
   }
   // de terceiros: aparecem os produtos do cliente e os que ainda não têm custo (o que a empresa compra fica fora)
@@ -312,7 +355,7 @@ function ReceberSemPedido({ aoVoltar }) {
           ${p?.pre_cadastro && html`<small class="texto-laranja">Pré-cadastro: o comprador vai completar o cadastro.</small>`}
         </div>
         <label class="rsp-campo"><span>Quantidade</span><${QtdUnidade} produto=${p} valor=${l.quantidade} unidade=${l.unidade} desabilitado=${!p} aoMudar=${(v, u) => mudar(l.k, { quantidade: v, unidade: u })} /></label>
-        ${!terc && html`<label class="rsp-campo"><span>Preço por ${l.unidade || 'unidade'}${p?.pre_cadastro ? ' *' : ' (opcional)'}</span><${Numero} valor=${l.custo} aoMudar=${(v) => mudar(l.k, { custo: v })} placeholder="0,00" /></label>
+        ${!terc && html`<label class="rsp-campo"><span>Preço por ${l.unidade || 'unidade'}${p?.pre_cadastro ? ' *' : ' (opcional)'}</span><span data-preco=${l.k}><${Numero} valor=${l.custo} aoMudar=${(v) => mudar(l.k, { custo: v })} placeholder="0,00" /></span></label>
         <div class="rsp-campo rsp-total"><span>Total</span><b>${totalLinha(l) > 0 ? moedaNota(totalLinha(l)) : '–'}</b></div>`}
         <${Destino} p=${p} l=${l} aoMudar=${(ch) => mudar(l.k, ch)} />
         ${linhas.length > 1 && html`<button type="button" class="btn btn-sec btn-peq rsp-remover" onClick=${() => setLinhas((x) => x.filter((y) => y.k !== l.k))}>✕ Tirar item</button>`}

@@ -2653,3 +2653,12 @@ h3:has(> .pg-macs) { flex-wrap: wrap; }
 .terc-campos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 14px; max-width: 760px; }
 .rsp-item.rsp-terc { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.3fr); }
 @media (max-width: 640px) { .terc-campos, .rsp-item.rsp-terc { grid-template-columns: minmax(0, 1fr); } .terc-botao { width: 100%; } }
+
+/* VERSÃO 2.54 — aviso "Confira o preço antes de gravar" no recebimento */
+[data-preco] { display: block; }
+.custo-conf { border: 1px solid var(--borda); border-left: 4px solid var(--laranja); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.custo-conf .cc-prod { display: block; margin-bottom: 6px; }
+.custo-conf .cc-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; }
+.custo-conf .cc-linha b { white-space: nowrap; }
+.custo-conf .cc-digitado b { font-size: 1.2rem; }
+.custo-conf .cc-dif { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: var(--laranja-f); font-weight: 700; }

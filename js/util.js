@@ -180,6 +180,9 @@ export const moedaUnit = (v) =>
 // Usar SÓ no total do item e no total da nota do recebimento; o resto continua com moeda() (R$ escondido da operação).
 export const moedaNota = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// v2.54 (dono, 30/12): preço por unidade no aviso "confira o preço" do recebimento (até 4 casas, visível para quem recebe)
+export const custoNota = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
 // "1.234,5" -> 1234.5 ; "2,5" -> 2.5 ; "2.5" -> 2.5
 export function lerNumero(txt) {
   if (txt === null || txt === undefined) return null;

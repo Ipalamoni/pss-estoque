@@ -344,6 +344,8 @@ producao_tolerancia_batelada_min, producao_tolerancia_min.
 - **Compras**: recebimento com diferença de quantidade/preço exige ressalva; sem pedido entra no estoque e fica
   "divergente"; o comprador (ou admin) dá ciência (`dar_ciencia_divergencia`). Pré-cadastro no recebimento é revisado
   pelo comprador. Sugestão de compra e mínimo calculado pelo consumo médio (janela, nível de serviço, prazo).
+- **Preço no recebimento** (v2.54): variou mais que `alerta_custo_pct` (10%) do último custo de entrada = quem recebe confere
+  com a nota e confirma; o banco (`conferir_custos_recebimento`) não grava sem `custos_conferidos`.
 - **Estoque de terceiros** (v2.51): mercadoria do cliente (ex.: embalagem com a marca dele); `produtos.de_terceiros` +
   `terceiro_nome`; entra só por `registrar_recebimento_terceiros`, sempre sem custo; fora de pedidos, sugestão de compra,
   avisos do comprador e financeiro (o banco recusa custo e pedido de compra).
