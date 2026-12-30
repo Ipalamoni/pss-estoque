@@ -5,6 +5,13 @@ técnico do repositório (decisão do dono, 25/11/2026).
 
 Arquivo público: sem nomes de pessoas, senhas, tokens ou dados da empresa.
 
+## 🟡 30/12/2026 · PEDIDO DO DONO, AGUARDANDO OK DA PROPOSTA · Preço corrigido amarrado ao pagamento
+- Regra pedida: valor de entrada corrigido tem que refletir no valor a pagar e aparecer para o financeiro conferir.
+- Situação hoje: "Pedidos a pagar" só lê PEDIDOS de compra (valor do pedido); recebimento sem pedido não aparece lá e a
+  correção de preço não avisa o financeiro.
+- Proposta: a tela passa a mostrar também as NOTAS recebidas (valor da nota = recebimento), com "Conferido" pelo financeiro;
+  correção de preço muda o valor, mostra antes → depois e derruba o "Conferido"/"Lançado" para conferir de novo.
+
 ## ✅ 30/12/2026 · v2.56.0 NO AR · Mais tela para o relatório + custo no Kardex (app + banco)
 - Estoque por local: a tabela começa 104 px mais alto em 1903 px; ganho parecido nas outras telas de lista. 34 telas
   conferidas em 390/800/1280/1903 px, sem erros. Kardex: 690 de 690 lançamentos de produção com o custo médio provado.
